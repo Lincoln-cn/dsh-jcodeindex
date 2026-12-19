@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
     // —— 运行时 UI 字典（中文 / English，key 集合完全一致）——
     const zh = {
       'card.heading': '项目与索引设置',
-      'card.subtitle': '选择要索引的 Java 项目并调整运行参数。保存后由宿主重新加载插件。',
+      'card.subtitle': '选择要索引的 Java 项目并调整运行参数。保存后由宿主校验并热应用配置。',
       'mode.legend': '索引范围',
       'mode.single': '单个项目',
       'mode.single.desc': '直接索引一个 Java 项目；工具不带 project 参数。',
@@ -86,12 +86,12 @@ window.__ModuleLoader__.load({
       'error.envDuplicate': '环境变量 {key} 重复出现。',
       'error.toolLoading': '请选择按需加载或全部加载。',
       'error.fixFields': '请先修正标出的问题再保存。',
-      'hint.footer': '保存会写入插件配置并重启 MCP 服务；已加载的按需工具可能需要重新加载。',
+      'hint.footer': '保存会写入插件配置并按需热切换 MCP 服务，无需重启插件；按需加载的工具在服务切换后可能需重新加载。',
     }
 
     const en = {
       'card.heading': 'Project and index settings',
-      'card.subtitle': 'Choose the Java projects to index and tune how the server runs. Saving reloads the plugin in DSH.',
+      'card.subtitle': 'Choose the Java projects to index and tune how the server runs. Saving applies the configuration and hot-swaps the MCP server on demand.',
       'mode.legend': 'Index scope',
       'mode.single': 'Single project',
       'mode.single.desc': 'Index one Java project directly. Tools take no project argument.',
@@ -154,7 +154,7 @@ window.__ModuleLoader__.load({
       'error.envDuplicate': 'The environment variable {key} appears more than once.',
       'error.toolLoading': 'Choose either on-demand or every tool.',
       'error.fixFields': 'Fix the highlighted fields before saving.',
-      'hint.footer': 'Saving writes the plugin config and restarts the MCP server. On-demand tools may need to be loaded again.',
+      'hint.footer': 'Saving validates and hot-applies the settings. The MCP server is re-registered only when needed, with no plugin restart; on-demand tools may need to be loaded again after a swap.',
     }
 
     // —— 纯逻辑：配置值 <-> 可编辑草稿 / 客户端校验 / 最小写入 ops ——

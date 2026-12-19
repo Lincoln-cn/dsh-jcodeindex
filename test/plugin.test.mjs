@@ -46,7 +46,12 @@ function withEnv(vars, fn) {
 }
 
 function makeCtx({ mcpThrows = false, skillThrows = false } = {}) {
-  const state = { loggerName: '', mcp: [], inject: [], skills: [], info: [], warn: [], error: [] }
+  const state = {
+    loggerName: '', mcp: [], inject: [], skills: [], info: [], warn: [], error: [],
+    settingsConfigure: [], listeners: new Map(), effectLabels: [], disposed: 0,
+  }
+  const fiber = { marker: 'jcodeindex-fiber' }
+  state.fiber = fiber
   const logger = {
     info: (message) => state.info.push(String(message)),
     warn: (message) => state.warn.push(String(message)),
@@ -54,27 +59,61 @@ function makeCtx({ mcpThrows = false, skillThrows = false } = {}) {
     debug: () => {},
   }
   const ctx = {
+    fiber,
     logger(name) {
       state.loggerName = name
       return logger
     },
     inject(deps, callback) {
       state.inject.push(deps)
-      callback({
-        skills: {
-          register(skill) {
-            if (skillThrows) throw new Error('skills boom')
-            state.skills.push(skill)
-            return () => {}
+      if (deps.includes('skills')) {
+        callback({
+          skills: {
+            register(skill) {
+              if (skillThrows) throw new Error('skills boom')
+              state.skills.push(skill)
+              return () => {}
+            },
           },
-        },
-      })
+        })
+      }
+      if (deps.includes('settings')) {
+        callback({
+          effect(fn, label) {
+            state.effectLabels.push(label)
+            const dispose = fn()
+            return typeof dispose === 'function' ? dispose : () => {}
+          },
+          settings: {
+            configure(presentation, owner) {
+              state.settingsConfigure.push({ presentation, owner })
+              return () => {}
+            },
+          },
+        })
+      }
+    },
+    effect(fn, label) {
+      state.effectLabels.push(label)
+      const dispose = fn()
+      return typeof dispose === 'function' ? dispose : () => {}
+    },
+    on(event, callback) {
+      state.listeners.set(event, callback)
+      return () => {
+        if (state.listeners.get(event) === callback) state.listeners.delete(event)
+      }
     },
     mcpManager: {
       register(name, entry) {
         state.mcp.push({ name, entry })
         if (mcpThrows) throw new Error('mcp boom')
-        return () => {}
+        let active = true
+        return () => {
+          if (!active) return
+          active = false
+          state.disposed += 1
+        }
       },
     },
   }
@@ -93,7 +132,7 @@ test('apply without any configured project warns, skips MCP and still registers 
     })
     assert.equal(state.loggerName, 'dsh-jcodeindex')
     assert.deepEqual(state.mcp, [])
-    assert.deepEqual(state.inject, [['skills']])
+    assert.deepEqual(state.inject, [['skills'], ['settings']])
     assert.equal(state.skills.length, 1)
     assert.equal(state.skills[0].name, 'jcodeindex')
     assert.equal(typeof state.skills[0].description, 'string')
@@ -102,6 +141,10 @@ test('apply without any configured project warns, skips MCP and still registers 
     assert.ok(state.skills[0].content.length > 1000)
     assert.equal('invocation' in state.skills[0], false)
     assert.equal('provider' in state.skills[0], false)
+    assert.equal(state.settingsConfigure.length, 1)
+    assert.deepEqual(state.settingsConfigure[0].presentation, { auto: false })
+    assert.equal(state.settingsConfigure[0].owner, state.fiber)
+    assert.equal(state.listeners.has('loader/volatile-update'), true)
     assert.equal(state.warn.length, 1)
     assert.match(state.warn[0], /尚未配置要索引的 Java 项目/)
     assert.equal(state.info.length, 0)
@@ -131,7 +174,7 @@ test('apply throws a helpful error when a configured Java executable is missing,
   }
 })
 
-test('apply wraps errors thrown by mcpManager.register and does not continue to register skills', () => {
+test('apply registers the skill before MCP and wraps errors thrown by mcpManager.register', () => {
   if (!realJava) return
   const t = makeTemp()
   try {
@@ -151,8 +194,8 @@ test('apply wraps errors thrown by mcpManager.register and does not continue to 
       )
     })
     assert.equal(state.mcp.length, 1)
-    assert.equal(state.skills.length, 0)
-    assert.equal(state.inject.length, 0)
+    assert.equal(state.skills.length, 1)
+    assert.deepEqual(state.inject, [['skills'], ['settings']])
   } finally {
     t.cleanup()
   }
@@ -283,6 +326,101 @@ test('a failing scope.skills.register only logs a warning and does not break MCP
     assert.equal(state.warn.length, 1)
     assert.match(state.warn[0], /注册内置技能 "jcodeindex" 失败：skills boom/)
     assert.equal(state.info.length, 1)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('volatile config updates hot-swap the MCP registration and invalid values withdraw it safely', { skip: skipNoJava }, () => {
+  const t = makeTemp()
+  try {
+    const demoA = join(t.dir, 'demo-a')
+    const demoB = join(t.dir, 'demo-b')
+    mkdirSync(demoA)
+    mkdirSync(demoB)
+    const jar = join(t.dir, 'fake.jar')
+    writeFileSync(jar, 'x')
+    const { ctx, state } = makeCtx()
+    const current = {
+      projectRoot: demoA,
+      projects: [],
+      javaPath: realJava,
+      jarPath: jar,
+      toolLoading: 'on-demand',
+      startupTimeoutMs: 60_000,
+      toolCallTimeoutMs: 600_000,
+      env: {},
+    }
+    // Cordis Volatile refs are stable objects whose get() reflects committed updates.
+    const refs = Object.fromEntries(Object.keys(current).map((key) => [key, { get: () => current[key] }]))
+    const emit = () => state.listeners.get('loader/volatile-update')([['projectRoot']])
+
+    withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
+      apply(ctx, refs)
+      assert.equal(state.mcp.length, 1)
+      assert.equal(state.disposed, 0)
+      assert.equal(state.mcp[0].entry.cwd, demoA)
+
+      // A launch-relevant volatile change commits into the refs; the old server is disposed before the new one is registered.
+      current.projectRoot = demoB
+      assert.doesNotThrow(emit)
+      assert.equal(state.mcp.length, 2)
+      assert.equal(state.disposed, 1)
+      assert.equal(state.mcp[1].entry.cwd, demoB)
+      assert.deepEqual(state.mcp[1].entry.args, ['-jar', jar, '--project-root', demoB])
+      assert.equal(state.skills.length, 1, 'skill must not be registered again on config updates')
+      assert.equal(state.settingsConfigure.length, 1, 'settings presentation configured once')
+      assert.equal(state.warn.length, 0)
+      assert.equal(state.info.length, 2)
+
+      // The same launch plan does not restart the server.
+      emit()
+      assert.equal(state.mcp.length, 2)
+      assert.equal(state.disposed, 1)
+
+      // Engine budgets and env also hot-swap.
+      current.toolLoading = 'eager'
+      current.env = { INDEXER_THREADS: '2' }
+      emit()
+      assert.equal(state.mcp.length, 3)
+      assert.equal(state.disposed, 2)
+      assert.equal(state.mcp[2].entry.toolLoading, 'eager')
+      assert.deepEqual(state.mcp[2].entry.env, { INDEXER_THREADS: '2' })
+
+      // Clearing the project withdraws the server but keeps the skill and plugin active.
+      current.projectRoot = ''
+      assert.doesNotThrow(emit)
+      assert.equal(state.mcp.length, 3)
+      assert.equal(state.disposed, 3)
+      assert.match(state.warn.at(-1), /尚未配置要索引的 Java 项目/)
+      assert.equal(state.skills.length, 1)
+
+      // A bad path reports a warning instead of throwing out of the settings update.
+      current.toolLoading = 'on-demand'
+      current.env = {}
+      emit()
+      assert.equal(state.mcp.length, 3, 'still unconfigured, so no new server')
+      assert.equal(state.disposed, 3)
+      current.projectRoot = demoA
+      emit()
+      assert.equal(state.mcp.length, 4)
+      assert.equal(state.disposed, 3)
+      assert.equal(state.mcp[3].entry.toolLoading, 'on-demand')
+      assert.deepEqual(state.mcp[3].entry.env, {})
+      current.javaPath = join(t.dir, 'missing-java.exe')
+      assert.doesNotThrow(emit)
+      assert.equal(state.disposed, 4)
+      assert.equal(state.mcp.length, 4)
+      assert.match(state.warn.at(-1), /配置无效，MCP 服务器 "jcodeindex" 未启动：.*未找到可用的 Java 21\+/)
+
+      // Fixing the value in place starts a fresh server without an app reload.
+      current.javaPath = realJava
+      emit()
+      assert.equal(state.mcp.length, 5)
+      assert.equal(state.mcp[4].entry.cwd, demoA)
+    })
+    assert.ok(state.effectLabels.includes('dsh-jcodeindex: settings form'))
+    assert.ok(state.effectLabels.includes('dsh-jcodeindex: volatile config listener'))
   } finally {
     t.cleanup()
   }

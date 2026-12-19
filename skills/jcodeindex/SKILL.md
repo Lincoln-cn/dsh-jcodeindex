@@ -70,7 +70,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ## 五、结果使用与排错
 
 - 首次查询为空时：换关键词（限定名换成简单名、加 `*` 通配符）、去掉过窄的过滤条件或换工具再试；多项目时确认 `project` 未选错。
-- 报错提示连接、启动失败或 `mcp-manager`：确认插件已启用且项目路径存在、`java -version` 主版本不低于 21、内置 jar 未被安全软件隔离；让用户在插件设置中修改并重启插件后，再调用 `health`。
+- 报错提示连接、启动失败或 `mcp-manager`：确认插件已启用且项目路径存在、`java -version` 主版本不低于 21、内置 jar 未被安全软件隔离；让用户在插件设置中修改并保存（配置会自动热应用，无需重启插件）后，再调用 `health`。
 - 查询异常或 `reindex` 报 `SQLITE_CORRUPT_VTAB`、`database disk image is malformed`：旧索引缓存损坏（索引可重建，不会影响源码）。让用户先禁用插件，将 `<projectRoot>/.jindexer/` 下的 `index.db`、`index.db-shm`、`index.db-wal` 移到备份目录（多项目时对每个需要恢复的项目根分别处理），再启用插件并调用 `reindex`。
 - 工具调用超时：大项目首次 `reindex` 可在插件配置里调大 `toolCallTimeoutMs`；或等待文件监听器的增量索引完成后再查 `index_status`。
 - 不要为了“刷新索引”在每次查询前都调用 `reindex`；先看 `index_status`。

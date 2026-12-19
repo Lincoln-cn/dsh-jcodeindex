@@ -1,6 +1,6 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "JCodeIndex for DeepSeek Harness: a bundled MCP server, usage skill and settings card in the plugin manager for local Java code indexing (symbols, references, call graphs, API routes, Spring beans and metrics). Requires Java 21+ and a configured project root.",
   "type": "module",
   "main": "./lib/index.js",

@@ -12,7 +12,7 @@ JCodeIndex parses Java source locally and builds a SQLite index, so the agent ca
 - **Usage skill `jcodeindex`**: registered into the global skills layer when the plugin activates. It teaches the model which tools to reach for (symbols, references, call graph, implementations/overrides, type hierarchy, API routes, bean dependencies, config bindings, declared dependencies, related tests, complexity and metrics), how multi-project parameters work, and how to recover from common failures. The tool count depends on the mode: 29 tools are registered in single-project mode; multi-project mode adds `list_projects` and `search_all_projects` for 31 in total.
 - **Single project or multi-project**: a single `projectRoot` is passed through directly; a non-empty `projects` list gets a generated workspace config containing only `projects:` and is loaded by JCodeIndex multi-project mode.
 - **Preflight checks**: probes the Java major version (21+) and verifies the jar before registering; a missing project root produces a clear warning instead of a silent plugin crash.
-- **Visual settings page**: a "Project and index settings" card is embedded in the JCodeIndex detail page of the DSH plugin manager, so common options can be edited as a form. Saving validates through the host and restarts the plugin; both Chinese and English are supported.
+- **Visual settings page**: a "Project and index settings" card is embedded in the JCodeIndex detail page of the DSH plugin manager, so common options can be edited as a form. Saving validates through the host and hot-swaps the MCP server without restarting the plugin; both Chinese and English are supported.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ After installation the plugin is enabled; the host loads `lib/index.js` and inse
 
 ## Configuration
 
-Open DSH Settings → Plugins → **JCodeIndex**. Its detail page contains the "Project and index settings" card (saving a field restarts the plugin so the change takes effect). The card offers:
+Open DSH Settings → Plugins → **JCodeIndex**. Its detail page contains the "Project and index settings" card (saved fields are validated and hot-applied by the host without a plugin restart). The card offers:
 
 - **Index scope**: switch between "Single project" and "Multiple projects"; in multi-project mode add, edit or remove project names and roots row by row.
 - **Tool loading**: load on demand (recommended) or load all tools.
@@ -95,7 +95,7 @@ Project source resolution:
 }
 ```
 
-If none of the four yields a project root, the plugin stays enabled, registers the skill only, and logs a warning; the MCP server is not started. Add the configuration and restart the plugin.
+If none of the four yields a project root, the plugin stays enabled, registers the skill only, and logs a warning; the MCP server is not started. Add the configuration and save; it starts automatically with no plugin restart.
 
 > DSH profile configuration is an official user override layer: an entry keyed `id: dsh-jcodeindex` with a `config:` block replaces the plugin's whole configuration (patches are not deep-merged), so spell out every field you need. Regular users should use the settings page; the plugin itself never rewrites profile files.
 
@@ -154,14 +154,14 @@ To reproduce: build JCodeIndex v2.1.1 with JDK 21 and use `target/java-code-inde
 
 | Symptom | What to do |
 | --- | --- |
-| No `mcp__jcodeindex__*` tools | Make sure the plugin is enabled and read its log: missing project root, or a failed Java/jar check. Fix the setting, then restart the plugin |
+| No `mcp__jcodeindex__*` tools | Make sure the plugin is enabled and read its log: missing project root, or a failed Java/jar check. Fix the setting and save; it is hot-applied automatically |
 | Java version rejected | Install JDK 21+ and point `javaPath` at its executable; fixing `JAVA_HOME` also works if DSH can see it |
 | Bundled jar not found | Reinstall the plugin, or point `jarPath` at a JCodeIndex 2.1.1 `java-code-indexer-2.1.1.jar` |
 | Empty results on first search | Large projects may still be indexing: check `index_status`, wait, or call `reindex`; keep `toolCallTimeoutMs` at 600000 or more at first |
 | Tool call timed out | Raise `toolCallTimeoutMs`; `reindex` is synchronous and slow on large projects; avoid piling concurrent queries on a cold index |
 | Results stale after edits | The file watcher updates incrementally by default; otherwise call `reindex` or restart the plugin |
 | Queries fail or `reindex` reports `SQLITE_CORRUPT_VTAB` / `database disk image is malformed` | The cached index is corrupt (indexes are rebuildable; source files are not touched): disable the plugin, move `<projectRoot>/.jindexer/index.db`, `index.db-shm` and `index.db-wal` to a backup folder, re-enable the plugin and call `reindex` |
-| Settings seem ignored | Non-volatile fields require a plugin restart (the settings page normally restarts it); after editing the fallback JSON manually, restart the plugin or DSH |
+| Settings seem ignored | Saving in the settings card hot-applies automatically. If the fallback JSON was edited by hand, enter and save the value in the settings card instead, or restart the plugin/DSH so the fallback is read again |
 
 ## Development
 

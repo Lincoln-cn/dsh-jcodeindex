@@ -106,16 +106,46 @@ test('normalizeConfig rejects malformed projects', () => {
 
 test('Config schema resolves defaults and validates', { skip: Config === undefined ? 'schemastery unavailable' : false }, () => {
   const resolved = Config({})
-  assert.equal(resolved.toolLoading, 'on-demand')
-  assert.deepEqual(resolved.projects, [])
-  assert.deepEqual(resolved.env, {})
-  assert.equal(resolved.startupTimeoutMs, 60000)
-  assert.equal(resolved.toolCallTimeoutMs, 600000)
-  assert.equal(resolved.projectRoot, '')
+  const value = (field) => (field !== null && field !== undefined && typeof field.get === 'function' ? field.get() : field)
+  assert.equal(value(resolved.toolLoading), 'on-demand')
+  assert.deepEqual(value(resolved.projects), [])
+  assert.deepEqual(value(resolved.env), {})
+  assert.equal(value(resolved.startupTimeoutMs), 60000)
+  assert.equal(value(resolved.toolCallTimeoutMs), 600000)
+  assert.equal(value(resolved.projectRoot), '')
   assert.throws(() => Config({ toolLoading: 'lazy' }))
   const custom = Config({ projects: [{ name: 'a', root: 'D:/a' }], env: { INDEXER_THREADS: '2' } })
-  assert.deepEqual(custom.projects, [{ name: 'a', root: 'D:/a' }])
-  assert.deepEqual(custom.env, { INDEXER_THREADS: '2' })
+  assert.deepEqual(value(custom.projects), [{ name: 'a', root: 'D:/a' }])
+  assert.deepEqual(value(custom.env), { INDEXER_THREADS: '2' })
+  // DSH's settings service only serves a row whose schema has volatile fields.
+  for (const key of ['projectRoot', 'projects', 'javaPath', 'jarPath', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'env']) {
+    assert.equal(Config.dict[key].meta.volatile, true, `${key} must be volatile`)
+    assert.equal(typeof resolved[key].get, 'function', `${key} must resolve to a readable volatile ref`)
+  }
+})
+
+test('normalizeConfig reads volatile Cordis Refs through get()', () => {
+  const ref = (value) => ({ get: () => value })
+  const cfg = normalizeConfig({
+    projectRoot: ref('  D:/demo  '),
+    projects: ref([{ name: 'alpha', root: 'D:/alpha' }]),
+    javaPath: ref('D:/jdk-21/bin/java.exe'),
+    jarPath: ref(''),
+    toolLoading: ref('eager'),
+    startupTimeoutMs: ref(45_000),
+    toolCallTimeoutMs: ref(120_000),
+    env: ref({ INDEXER_THREADS: '4' }),
+  })
+  assert.deepEqual(cfg, {
+    projectRoot: 'D:/demo',
+    projects: [{ name: 'alpha', root: 'D:/alpha' }],
+    javaPath: 'D:/jdk-21/bin/java.exe',
+    jarPath: '',
+    toolLoading: 'eager',
+    startupTimeoutMs: 45_000,
+    toolCallTimeoutMs: 120_000,
+    env: { INDEXER_THREADS: '4' },
+  })
 })
 
 test('parseJavaVersion understands modern and legacy version strings', () => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-19
+
+- 修复设置卡片不显示：全部配置字段标记为 Cordis volatile，并配置 `settings.configure({ auto: false })`，使 DSH 的设置服务能向 `configForms` 发布本插件的表单。设置卡片现已在真实 DSH Desktop 中显示并可保存。
+- 配置保存后无需重载插件：Host 监听 `loader/volatile-update`，解包 volatile 引用并用新的配置热切换 MCP 服务（先注销旧注册，再按需注册新进程）；无效配置只停用 MCP 并给出警告，不使已注册的技能失效。
+- 单元测试增至 47 项（新增 volatile 引用读取、配置热切换、无效配置回退等用例）。
+- 更新文档/客户端提示：从「保存后重启插件」改为准确的「保存后校验并热应用配置」。
+
 ## 0.2.0 — 2026-12-19
 
 - 新增插件详情页内嵌的「项目与索引设置」卡片（`client.js`，经 DSH 官方 `configForms` 与 `plugins.bundle.config` 插槽注册）：支持单项目/多项目切换、多项目行的增删、按需加载/全部加载选择。
