@@ -182,7 +182,7 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
 })
 
 test('代码索引面板派生：体积、耗时、筛选与汇总只统计新鲜可读的数据', () => {
-  const { formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice } = loadClient().mod.__test
+  const { formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice } = loadClient().mod.__test
   assert.equal(formatBytes(0), '0 B')
   assert.equal(formatBytes(-1), '—')
   assert.equal(formatBytes(1024), '1.0 KB')
@@ -291,6 +291,29 @@ test('代码索引面板派生：体积、耗时、筛选与汇总只统计新�
   assert.equal(checkFailed.kind, 'error')
   assert.match(checkFailed.text, /disk is busy/)
   assert.equal(autoMaintenanceNotice(null, tv), null)
+  // —— 2.6.3：AST 用法证据状态（ast_usage_missing / ast_usage_incomplete）——
+  const astMissing = freshnessNotice({ state: 'stale', freshness: { detection: 'ast_usage_missing', astUsageVersion: null, astUsageExpectedVersion: '1', astUsageComplete: false, astUsagePendingFiles: null, astUsagePendingSample: [], reason: 'ast_usage_version 缺失' } }, tv)
+  assert.match(astMissing, /^panel\.fresh\.astUsageMissing\[/)
+  assert.match(astMissing, /"version":"panel\.unknown"/)
+  assert.match(astMissing, /"expected":"1"/)
+  assert.match(astMissing, /panel\.fresh\.detail/)
+  const astMismatch = freshnessNotice({ state: 'stale', freshness: { detection: 'ast_usage_version_mismatch', astUsageVersion: '2', astUsageExpectedVersion: '1', astUsageComplete: false, reason: '版本不匹配' } }, tv)
+  assert.match(astMismatch, /^panel\.fresh\.astUsageMissing\[.*"version":"2"/)
+  const astPending = freshnessNotice({ state: 'stale', freshness: { detection: 'ast_usage_incomplete', astUsageComplete: false, astUsagePendingFiles: 3, astUsagePendingSample: ['src/A.java', 'src/B.java'], reason: '有 3 个文件解析失败' } }, tv)
+  assert.match(astPending, /^panel\.fresh\.astUsageIncomplete\[/)
+  assert.match(astPending, /"count":3/)
+  assert.match(astPending, /panel\.fresh\.pendingSample\[.*src\/A\.java、src\/B\.java/)
+  assert.match(astPending, /panel\.fresh\.detail/)
+  const astPendingUnknownCount = freshnessNotice({ state: 'stale', freshness: { detection: 'ast_usage_incomplete', astUsageComplete: false, astUsagePendingFiles: null } }, tv)
+  assert.equal(astPendingUnknownCount, 'panel.fresh.astUsageIncompleteFallback')
+  // 即使核心只返回 fresh + ast_usage_complete:false，也不显示通用“已过期”文案，而是明示 AST 证据不完整。
+  assert.equal(freshnessNotice({ state: 'stale', freshness: { detection: 'fresh', astUsageComplete: false } }, tv), 'panel.fresh.astUsageEvidenceIncomplete')
+  // 旧核心没有 AST 字段：原有语义不变。
+  assert.equal(freshnessNotice({ state: 'stale', freshness: { detection: 'legacy' } }, tv), 'panel.fresh.legacy')
+  assert.equal(freshnessNotice({ state: 'stale', freshness: { astUsageComplete: null } }, tv), 'panel.staleNotice')
+  assert.deepEqual(jobDiagnostics({ warnings: ['w1', 3, '  '], errors: ['A.java: 解析失败'], astUsagePendingFiles: ['A.java'] }), { warnings: ['w1'], errors: ['A.java: 解析失败'], pending: ['A.java'] })
+  assert.deepEqual(jobDiagnostics({ warnings: 'n/a', errors: null, astUsagePendingFiles: undefined }), { warnings: [], errors: [], pending: [] })
+  assert.deepEqual(jobDiagnostics(null), { warnings: [], errors: [], pending: [] })
 })
 
 test('代码索引面板只展示核心报告的真实阶段/计数，并在运行时缺失或控制面不可用时禁用重建', () => {
@@ -298,7 +321,17 @@ test('代码索引面板只展示核心报告的真实阶段/计数，并在运�
   assert.equal(SOURCE.includes('function formatJobProgress(job)'), true)
   assert.equal(SOURCE.includes('function overviewPollInterval(overview, error)'), true)
   assert.equal(SOURCE.includes("role: project.state === 'stale' ? 'status' : 'alert'"), true)
-  assert.equal(SOURCE.includes("const stateKey = configError ? 'panel.state.configError' : `panel.state.${project.state || 'unindexed'}`"), true)
+  assert.equal(SOURCE.includes("const stateKey = configError ? 'panel.state.configError' : astEvidenceStale ? 'panel.state.staleAst' : `panel.state.${project.state || 'unindexed'}`"), true)
+  assert.equal(SOURCE.includes('function jobDiagnostics(job)'), true)
+  assert.equal(SOURCE.includes("`jci-index-job${hasRemarks ? ' jci-index-job-warn' : ''}`"), true)
+  assert.equal(SOURCE.includes("panel.finishedPending"), true)
+  assert.equal(SOURCE.includes("panel.finishedWithWarnings"), true)
+  assert.equal(SOURCE.includes("panel.jobDetails"), true)
+  assert.equal(SOURCE.includes("panel.job.warnings"), true)
+  assert.equal(SOURCE.includes("panel.job.errors"), true)
+  assert.equal(SOURCE.includes("panel.job.pending"), true)
+  assert.equal(SOURCE.includes("panel.state.staleAst"), true)
+  assert.equal(SOURCE.includes("remarks.pending.length > 0"), true)
   assert.equal(SOURCE.includes("'panel.staleNotice'"), true)
   assert.equal(SOURCE.includes("'panel.unavailableNotice'"), true)
   assert.equal(SOURCE.includes("'panel.unknownNotice'"), true)

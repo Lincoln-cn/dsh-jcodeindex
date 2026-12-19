@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import {
-  createControlCenter, deriveProjectState, inspectIndexStorage, normalizeConfig, normalizeCoreJob,
+  corePresentationState, createControlCenter, deriveProjectState, inspectIndexStorage, normalizeConfig, normalizeCoreJob,
   normalizeCoreMaintenance, normalizeCoreReceipt, normalizeCoreStorage, readIndexStats,
 } from '../lib/index.js'
 
@@ -87,7 +87,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '2.6.1')
+  assert.equal(result.version, '2.6.3')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
@@ -163,6 +163,24 @@ test('core 2.5.0 normalizers preserve storage, maintenance receipts, triggers an
   assert.equal(job.maintenance.trigger, 'manual')
   assert.equal(job.maintenance.busy, true)
   assert.equal(normalizeCoreJob({ state: 'running', started_at: 1 }, { root: 'D:/old' }).maintenance, null)
+  // 旧核心没有 diagnostics 字段：归一化仍提供空数组，展示层无需额外判断。
+  assert.deepEqual(job.warnings, [])
+  assert.deepEqual(job.errors, [])
+  assert.deepEqual(job.astUsagePendingFiles, [])
+  // 2.6.3：warnings / Java 解析 errors / 待重试 AST 文件只作为诊断保留，状态仍是成功。
+  const remarkJob = normalizeCoreJob({
+    job_id: 'job-263', project: 'alpha', trigger: 'manual', status: 'succeeded', phase: 'done',
+    current: 20, total: 20, started_at: 100, finished_at: 260, files_processed: 20, files_updated: 3,
+    warnings: ['解析器提示', '  '], errors: ['src/Broken.java: 解析失败'],
+    ast_usage_pending_files: ['src/Broken.java', 'src/Other.java'],
+  }, { name: 'alpha', root: 'D:/alpha' })
+  assert.equal(remarkJob.state, 'success')
+  assert.equal(remarkJob.error, '')
+  assert.deepEqual(remarkJob.warnings, ['解析器提示'])
+  assert.deepEqual(remarkJob.errors, ['src/Broken.java: 解析失败'])
+  assert.deepEqual(remarkJob.astUsagePendingFiles, ['src/Broken.java', 'src/Other.java'])
+  const garbageJob = normalizeCoreJob({ status: 'succeeded', warnings: 'n/a', errors: [1], ast_usage_pending_files: {} })
+  assert.deepEqual([garbageJob.warnings, garbageJob.errors, garbageJob.astUsagePendingFiles], [[], [], []])
 })
 
 test('overview trusts a live 2.5 core for freshness, scope, storage, maintenance and terminal job receipt', async (t) => {
@@ -298,4 +316,92 @@ test('checkpointWal routes to the live core only, targets the right project and 
     assert.equal(error.busy, true)
     return true
   })
+})
+
+test('2.6.3 的 AST 用法证据元数据进入 overview freshness，证据不完整的项目绝不呈现为就绪', async (t) => {
+  // 纯函数判定：元数据在顶层或 health 内、或仅 detection 标明不完整时，都按 stale 呈现；旧核心不受影响。
+  assert.equal(corePresentationState({ state: 'fresh' }, null), 'ready')
+  assert.equal(corePresentationState({ state: 'fresh', ast_usage_complete: false }, null), 'stale')
+  assert.equal(corePresentationState({ state: 'fresh', health: { ast_usage_complete: false } }, null), 'stale')
+  assert.equal(corePresentationState({ state: 'fresh', detection: 'ast_usage_incomplete' }, null), 'stale')
+  assert.equal(corePresentationState({ state: 'fresh', health: { detection: 'ast_usage_missing' } }, null), 'stale')
+  assert.equal(corePresentationState({ state: 'fresh', indexing: true, ast_usage_complete: false }, null), 'indexing')
+  assert.equal(corePresentationState({ state: 'fresh', ast_usage_complete: null }, null), 'ready')
+
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-263-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dirs = {}
+  for (const name of ['ok', 'missing', 'pending', 'indexing']) {
+    dirs[name] = join(root, name)
+    mkdirSync(dirs[name])
+  }
+  const base = (name, extra) => ({
+    name, root: dirs[name], state: 'fresh', detection: 'fresh', indexing: false, symbols: 5, files: 2, chunks: 7,
+    index_format_version: 4, ast_usage_version: '1', ast_usage_expected_version: '1', ast_usage_complete: true,
+    ast_usage_pending_files: 0, ast_usage_pending_sample: [], ...extra,
+  })
+  const pendingJob = {
+    job_id: 'job-pending', project: 'pending', trigger: 'manual', status: 'succeeded', phase: 'done',
+    current: 20, total: 20, started_at: 100, finished_at: 260, files_processed: 20, files_updated: 3, symbols_count: 5,
+    errors: ['src/Broken.java: 解析失败'], warnings: ['解析器提示'], ast_usage_pending_files: ['src/Broken.java'],
+  }
+  const coreOverview = {
+    version: '2.6.3', mode: 'multi', default_project: 'ok',
+    projects: [
+      base('ok', {}),
+      base('missing', { state: 'stale', detection: 'ast_usage_missing', ast_usage_version: null, ast_usage_complete: false, ast_usage_pending_files: null, notice: '缺少 AST 用法证据，请重建索引' }),
+      base('pending', { state: 'stale', detection: 'ast_usage_incomplete', ast_usage_complete: false, ast_usage_pending_files: 1, ast_usage_pending_sample: ['src/Broken.java'], notice: '有 1 个 Java 文件 AST 用法提取失败', job: pendingJob }),
+      base('indexing', { indexing: true, ast_usage_complete: false, ast_usage_pending_files: null, job: { ...pendingJob, job_id: 'job-running', status: 'running', started_at: 300, finished_at: null, errors: [], warnings: [], ast_usage_pending_files: [] } }),
+    ],
+  }
+  const raw = normalizeConfig({
+    runtimeMode: 'java', javaPath: join(root, 'fake-java.exe'),
+    projects: ['ok', 'missing', 'pending', 'indexing'].map((name) => ({ name, root: dirs[name] })),
+  })
+  const options = {
+    env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'),
+    probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }),
+    runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
+    spawn: () => { throw new Error('overview must not spawn a CLI process') },
+    coreClient: { overview: async () => coreOverview },
+  }
+  const center = createControlCenter({}, raw, null, options)
+  t.after(() => center.dispose())
+  const view = await center.dispatch({ action: 'overview' })
+  assert.equal(view.ok, true)
+  assert.equal(view.version, '2.6.3')
+  assert.deepEqual(view.projects.map((project) => project.state), ['ready', 'stale', 'stale', 'indexing'])
+
+  const [okProject, missingProject, pendingProject, indexingProject] = view.projects
+  assert.equal(okProject.freshness.detection, 'fresh')
+  assert.equal(okProject.freshness.astUsageVersion, '1')
+  assert.equal(okProject.freshness.astUsageExpectedVersion, '1')
+  assert.equal(okProject.freshness.astUsageComplete, true)
+  assert.equal(okProject.freshness.astUsagePendingFiles, 0)
+  assert.deepEqual(okProject.freshness.astUsagePendingSample, [])
+  assert.equal(okProject.job, null)
+
+  assert.equal(missingProject.freshness.detection, 'ast_usage_missing')
+  assert.equal(missingProject.freshness.astUsageVersion, null)
+  assert.equal(missingProject.freshness.astUsageExpectedVersion, '1')
+  assert.equal(missingProject.freshness.astUsageComplete, false)
+  assert.equal(missingProject.freshness.astUsagePendingFiles, null)
+  assert.deepEqual(missingProject.freshness.astUsagePendingSample, [])
+  assert.match(missingProject.freshness.reason, /AST 用法证据/)
+
+  assert.equal(pendingProject.freshness.detection, 'ast_usage_incomplete')
+  assert.equal(pendingProject.freshness.astUsageComplete, false)
+  assert.equal(pendingProject.freshness.astUsagePendingFiles, 1)
+  assert.deepEqual(pendingProject.freshness.astUsagePendingSample, ['src/Broken.java'])
+  assert.match(pendingProject.freshness.reason, /AST 用法提取失败/)
+  // 成功但有告警/待重试：job 仍是 success，诊断字段完整透传给面板。
+  assert.equal(pendingProject.job.state, 'success')
+  assert.equal(pendingProject.job.error, '')
+  assert.deepEqual(pendingProject.job.warnings, ['解析器提示'])
+  assert.deepEqual(pendingProject.job.errors, ['src/Broken.java: 解析失败'])
+  assert.deepEqual(pendingProject.job.astUsagePendingFiles, ['src/Broken.java'])
+
+  // 后台索引进行中：即使 AST 元数据暂不完整也呈现“索引中”，不判失败。
+  assert.equal(indexingProject.state, 'indexing')
+  assert.equal(indexingProject.job.state, 'running')
 })

@@ -71,7 +71,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-  'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.6.1',
+  'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.6.3',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -139,7 +139,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-  'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.6.1',
+  'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.6.3',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -342,7 +342,7 @@ window.__ModuleLoader__.load({
       'panel.stat.projects': '跟踪的工作区', 'panel.stat.ready': '已就绪', 'panel.stat.indexing': '索引中', 'panel.stat.stale': '索引已过期', 'panel.stat.unavailable': '不可用 / 未知', 'panel.stat.symbols': '已就绪符号', 'panel.stat.files': '已就绪文件', 'panel.stat.storage': '索引占用',
       'panel.filter.all': '全部 {n}', 'panel.filter.ready': '已就绪 {n}', 'panel.filter.indexing': '索引中 {n}', 'panel.filter.stale': '已过期 {n}', 'panel.filter.unavailable': '不可用 {n}', 'panel.filter.unindexed': '未索引 {n}', 'panel.filter.error': '异常 {n}',
       'panel.filterEmpty': '此筛选下没有项目。',
-      'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.stale': '已过期', 'panel.state.unavailable': '实时状态不可用', 'panel.state.unknown': '新鲜度未知', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
+      'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.stale': '已过期', 'panel.state.staleAst': 'AST 证据不完整', 'panel.state.unavailable': '实时状态不可用', 'panel.state.unknown': '新鲜度未知', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
       'panel.symbols': '符号', 'panel.files': '文件', 'panel.refs': '引用', 'panel.chunks': '代码块', 'panel.storage': '索引占用', 'panel.lastIndexed': '上次索引',
       'panel.neverIndexed': '尚未索引', 'panel.unknown': '—', 'panel.statsUnavailable': '无法读取索引数据库：{reason}',
       'panel.staleNotice': '此索引已过期：工作区有改动尚未建立索引，或索引由旧版核心生成，不能视为最新。请重建索引。',
@@ -355,7 +355,7 @@ window.__ModuleLoader__.load({
       'panel.removeBusy': '正在移除…', 'panel.addBusy': '正在添加…', 'panel.close': '关闭',
       'panel.running': '正在后台建立/更新索引，已用时 {time}。离开页面后任务会继续运行。',
       'panel.stage': '当前阶段：{phase}', 'panel.progress': '已处理：{progress}',
-      'panel.finished': '最近一次索引成功，用时 {time}。', 'panel.failed': '索引失败：{message}', 'panel.log': '查看本次日志', 'panel.noLog': '任务没有输出日志。',
+      'panel.finished': '最近一次索引成功，用时 {time}。', 'panel.finishedPending': '最近一次索引已完成，用时 {time}，但仍有 {count} 个 Java 文件的 AST 用法待重试；证据不完整，详见下方明细。', 'panel.finishedWithWarnings': '最近一次索引已完成，用时 {time}，但有 {count} 条解析告警或 Java 解析错误；详见下方明细。', 'panel.jobDetails': '查看本次告警与待重试明细', 'panel.job.warnings': '解析告警（{count}）', 'panel.job.errors': 'Java 解析错误（{count}）', 'panel.job.pending': '待重试 AST 用法文件（{count}）', 'panel.failed': '索引失败：{message}', 'panel.log': '查看本次日志', 'panel.noLog': '任务没有输出日志。',
       'panel.started': '已开始索引：{name}', 'panel.removed': '已取消跟踪：{name}',
       'panel.added': '已添加工作区：{name}', 'panel.addedIndexStarted': '已添加工作区并开始后台索引：{name}',
       'panel.addedIndexFailed': '已添加工作区，但未能自动开始索引：{name}（{error}）。可点击“开始索引”重试。',
@@ -368,6 +368,11 @@ window.__ModuleLoader__.load({
       'panel.fresh.configErrorFallback': '扫描范围配置非法，当前沿用上一次有效配置。请修正项目配置；若修复后范围与建索引时一致，无需重建；空结果不能当作项目没有引用或调用。',
       'panel.fresh.configErrorHint': '请先修正扫描范围配置。修正后若范围与建索引时一致，无需重建；在恢复前，空结果不能当作项目没有引用或调用。',
       'panel.fresh.detail': '核心说明：{reason}',
+      'panel.fresh.astUsageMissing': 'AST 用法证据未回填或版本不匹配（已记录 {version}，期望 {expected}）：引用结果与死代码结论不可信，空引用结果不能当作没有引用。请重建索引完成 AST 用法回填。',
+      'panel.fresh.astUsageIncomplete': '上次索引有 {count} 个 Java 文件的 AST 用法提取失败：这些文件的引用证据不完整，空引用结果与死代码结论不可信。请查看下方解析错误，修复后重建索引；增量索引会定向重试。',
+      'panel.fresh.astUsageIncompleteFallback': '部分 Java 文件的 AST 用法提取失败：引用证据不完整，空引用结果与死代码结论不可信。请查看下方解析错误，修复后重建索引；增量索引会定向重试。',
+      'panel.fresh.astUsageEvidenceIncomplete': 'AST 用法证据不完整：引用结果与死代码结论不可信，空引用结果不能当作没有引用。请重建索引完成 AST 用法回填。',
+      'panel.fresh.pendingSample': '待重试文件示例：{files}',
       'panel.storage.title': '索引存储明细',
       'panel.storage.db': '主库', 'panel.storage.wal': 'WAL 待合并', 'panel.storage.shm': 'SHM', 'panel.storage.total': '物理总占用', 'panel.storage.freeEstimate': '主库空闲页估算',
       'panel.storage.walHint': 'WAL 是预写事务日志：待合并量非零是正常现象，合并并截断后可释放其中的帧。', 'panel.storage.freeHint': '空闲页需要核心执行深度压缩（VACUUM）才会释放；清理 WAL 不会缩小主库。',
@@ -395,7 +400,7 @@ window.__ModuleLoader__.load({
       'panel.stat.projects': 'Tracked workspaces', 'panel.stat.ready': 'Ready', 'panel.stat.indexing': 'Indexing', 'panel.stat.stale': 'Stale', 'panel.stat.unavailable': 'Unavailable / unknown', 'panel.stat.symbols': 'Symbols (ready)', 'panel.stat.files': 'Files (ready)', 'panel.stat.storage': 'Index storage',
       'panel.filter.all': 'All {n}', 'panel.filter.ready': 'Ready {n}', 'panel.filter.indexing': 'Indexing {n}', 'panel.filter.stale': 'Stale {n}', 'panel.filter.unavailable': 'Unavailable {n}', 'panel.filter.unindexed': 'Not indexed {n}', 'panel.filter.error': 'Issues {n}',
       'panel.filterEmpty': 'No projects match this filter.',
-      'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.stale': 'Stale', 'panel.state.unavailable': 'Live status unavailable', 'panel.state.unknown': 'Freshness unknown', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
+      'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.stale': 'Stale', 'panel.state.staleAst': 'AST evidence incomplete', 'panel.state.unavailable': 'Live status unavailable', 'panel.state.unknown': 'Freshness unknown', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
       'panel.symbols': 'Symbols', 'panel.files': 'Files', 'panel.refs': 'References', 'panel.chunks': 'Chunks', 'panel.storage': 'Storage', 'panel.lastIndexed': 'Last indexed',
       'panel.neverIndexed': 'Never indexed', 'panel.unknown': '—', 'panel.statsUnavailable': 'Cannot read the index database: {reason}',
       'panel.staleNotice': 'This index is stale: workspace changes are not indexed yet, or it was produced by an older core. Do not treat it as up to date. Rebuild the index.',
@@ -408,7 +413,7 @@ window.__ModuleLoader__.load({
       'panel.removeBusy': 'Removing…', 'panel.addBusy': 'Adding…', 'panel.close': 'Close',
       'panel.running': 'A background index job is building/updating this workspace. Elapsed {time}. It keeps running when you leave this page.',
       'panel.stage': 'Phase: {phase}', 'panel.progress': 'Processed: {progress}',
-      'panel.finished': 'The latest index run succeeded in {time}.', 'panel.failed': 'Indexing failed: {message}', 'panel.log': 'Show this run’s log', 'panel.noLog': 'The job produced no log output.',
+      'panel.finished': 'The latest index run succeeded in {time}.', 'panel.finishedPending': 'The latest index run finished in {time}, but AST usage is still pending for {count} Java file(s). Evidence is incomplete; see the details below.', 'panel.finishedWithWarnings': 'The latest index run finished in {time} with {count} parse warning(s) or Java parse error(s). See the details below.', 'panel.jobDetails': 'Show this run’s warnings and pending retries', 'panel.job.warnings': 'Parse warnings ({count})', 'panel.job.errors': 'Java parse errors ({count})', 'panel.job.pending': 'Files pending AST usage retry ({count})', 'panel.failed': 'Indexing failed: {message}', 'panel.log': 'Show this run’s log', 'panel.noLog': 'The job produced no log output.',
       'panel.started': 'Indexing started: {name}', 'panel.removed': 'Stopped tracking: {name}',
       'panel.added': 'Workspace added: {name}', 'panel.addedIndexStarted': 'Workspace added and background indexing started: {name}',
       'panel.addedIndexFailed': 'Workspace added, but indexing could not start: {name} ({error}). Click “Start indexing” to retry.',
@@ -421,6 +426,11 @@ window.__ModuleLoader__.load({
       'panel.fresh.configErrorFallback': 'The indexing scope configuration is invalid. The last valid configuration is still in effect. Fix the project configuration; if the scope matches the indexed scope afterwards, no rebuild is needed. Treat empty results as unreliable until this is resolved.',
       'panel.fresh.configErrorHint': 'Fix the indexing scope configuration first. If the scope matches the indexed scope afterwards, no rebuild is needed; until resolved, do not treat empty results as proof that no references or calls exist.',
       'panel.fresh.detail': 'Core details: {reason}',
+      'panel.fresh.astUsageMissing': 'AST usage evidence is not backfilled or its version does not match (recorded {version}, expected {expected}). Reference results and dead-code conclusions are unreliable; empty results do not prove there are no references. Rebuild the index to backfill AST usage evidence.',
+      'panel.fresh.astUsageIncomplete': 'AST usage extraction failed for {count} Java file(s) in the last index run: reference evidence for these files is incomplete, so empty reference results and dead-code conclusions are unreliable. Review the parse errors below and rebuild after fixing them; the next incremental index retries these files.',
+      'panel.fresh.astUsageIncompleteFallback': 'AST usage extraction failed for some Java files: reference evidence is incomplete, so empty reference results and dead-code conclusions are unreliable. Review the parse errors below and rebuild after fixing them; the next incremental index retries these files.',
+      'panel.fresh.astUsageEvidenceIncomplete': 'AST usage evidence is incomplete: reference results and dead-code conclusions are unreliable, and empty results do not prove there are no references. Rebuild the index to backfill AST usage evidence.',
+      'panel.fresh.pendingSample': 'Files pending retry (sample): {files}',
       'panel.storage.title': 'Index storage details',
       'panel.storage.db': 'Main database', 'panel.storage.wal': 'WAL to checkpoint', 'panel.storage.shm': 'SHM', 'panel.storage.total': 'Physical total', 'panel.storage.freeEstimate': 'Free-page estimate',
       'panel.storage.walHint': 'WAL is the write-ahead transaction log. A non-zero pending size is normal; checkpointing and truncating can release its frames.', 'panel.storage.freeHint': 'Free pages require an explicit VACUUM to release; a WAL cleanup does not shrink the main database.',
@@ -764,7 +774,10 @@ window.__ModuleLoader__.load({
 .jci-index-job { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .jci-index-job-running { color: var(--dsw-alias-state-business-primary); }
 .jci-index-job-error { color: var(--dsw-alias-state-error-primary); }
+.jci-index-job-warn { color: var(--dsw-alias-state-warn-primary); }
 .jci-index-job-detail { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jci-index-remark { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.jci-index-remark-title { color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; }
 .jci-index-freshness { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
 .jci-index-freshness strong { color: var(--dsw-alias-state-warn-primary); font-weight: 600; white-space: pre-line; }
 .jci-index-log { margin-top: 3px; }
@@ -1999,11 +2012,39 @@ window.__ModuleLoader__.load({
       if (!service || service.available === true) return true
       return service.legacyFallback === true
     }
+    function jobDiagnostics(job) {
+      const list = (value) => Array.isArray(value)
+        ? value.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim())
+        : []
+      if (!job || typeof job !== 'object') return { warnings: [], errors: [], pending: [] }
+      return { warnings: list(job.warnings), errors: list(job.errors), pending: list(job.astUsagePendingFiles) }
+    }
     function freshnessNotice(project, t) {
       if (!project || typeof t !== 'function') return ''
       const freshness = project.freshness && typeof project.freshness === 'object' ? project.freshness : {}
       const detection = freshness.detection || ''
       const reason = typeof freshness.reason === 'string' ? freshness.reason.trim() : ''
+      const astIncomplete = freshness.astUsageComplete === false
+      const rawPending = Number(freshness.astUsagePendingFiles)
+      const pendingCount = Number.isFinite(rawPending) && rawPending > 0 ? Math.floor(rawPending) : 0
+      const pendingSample = Array.isArray(freshness.astUsagePendingSample)
+        ? freshness.astUsagePendingSample.filter((item) => typeof item === 'string' && item.trim())
+        : []
+      const coreDetail = () => {
+        const lines = []
+        if (pendingSample.length > 0) lines.push(t('panel.fresh.pendingSample', { files: pendingSample.join('、') }))
+        if (reason) lines.push(t('panel.fresh.detail', { reason }))
+        return lines.length > 0 ? `\n${lines.join('\n')}` : ''
+      }
+      if (project.state === 'stale' && (detection === 'ast_usage_missing' || detection === 'ast_usage_version_mismatch')) {
+        const version = freshness.astUsageVersion == null || freshness.astUsageVersion === '' ? t('panel.unknown') : String(freshness.astUsageVersion)
+        const expected = freshness.astUsageExpectedVersion == null || freshness.astUsageExpectedVersion === '' ? '1' : String(freshness.astUsageExpectedVersion)
+        return t('panel.fresh.astUsageMissing', { version, expected }) + coreDetail()
+      }
+      if (project.state === 'stale' && (detection === 'ast_usage_incomplete' || detection === 'ast_usage_pending_files')) {
+        return (pendingCount > 0 ? t('panel.fresh.astUsageIncomplete', { count: pendingCount }) : t('panel.fresh.astUsageIncompleteFallback')) + coreDetail()
+      }
+      if (project.state === 'stale' && astIncomplete) return t('panel.fresh.astUsageEvidenceIncomplete') + coreDetail()
       if (project.state === 'stale' && detection === 'scope_changed') {
         return t('panel.fresh.scopeChanged') + (reason ? `\n${t('panel.fresh.detail', { reason })}` : '')
       }
@@ -2253,8 +2294,10 @@ window.__ModuleLoader__.load({
         const stats = project.stats || { available: false }
         const storage = project.storage || {}
         const thisBusy = busyKey === key
-        const configError = project.state === 'unknown' && project.freshness && project.freshness.detection === 'config_error'
-        const stateKey = configError ? 'panel.state.configError' : `panel.state.${project.state || 'unindexed'}`
+        const viewFreshness = project.freshness && typeof project.freshness === 'object' ? project.freshness : {}
+        const configError = project.state === 'unknown' && viewFreshness.detection === 'config_error'
+        const astEvidenceStale = project.state === 'stale' && (viewFreshness.astUsageComplete === false || ['ast_usage_missing', 'ast_usage_incomplete', 'ast_usage_version_mismatch', 'ast_usage_pending_files'].includes(viewFreshness.detection))
+        const stateKey = configError ? 'panel.state.configError' : astEvidenceStale ? 'panel.state.staleAst' : `panel.state.${project.state || 'unindexed'}`
         const actionLabel = running ? t('panel.reindexing') : project.state === 'unindexed' || project.state === 'empty' ? t('panel.start') : project.state === 'error' ? t('panel.retry') : t('panel.rebuild')
         const actionTitle = !overview.runtimeReady ? t('panel.rebuildDisabled') : !canSchedule ? t('panel.serviceDisabled') : undefined
         const metric = (label, value) => h('div', { className: 'jci-index-metric' }, h('dt', null, label), h('dd', null, value))
@@ -2276,7 +2319,15 @@ window.__ModuleLoader__.load({
         } else if (job && job.state === 'error') {
           jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.failed', { message: job.error || '—' })))
         } else if (job && job.state === 'success' && job.startedAt && job.finishedAt) {
-          jobNode = h('div', { className: 'jci-index-job' }, h('span', null, t('panel.finished', { time: formatElapsed(job.finishedAt - job.startedAt) })))
+          const remarks = jobDiagnostics(job)
+          const elapsed = formatElapsed(job.finishedAt - job.startedAt)
+          const hasRemarks = remarks.warnings.length > 0 || remarks.errors.length > 0 || remarks.pending.length > 0
+          const summary = remarks.pending.length > 0
+            ? t('panel.finishedPending', { time: elapsed, count: remarks.pending.length })
+            : hasRemarks
+              ? t('panel.finishedWithWarnings', { time: elapsed, count: remarks.warnings.length + remarks.errors.length })
+              : t('panel.finished', { time: elapsed })
+          jobNode = h('div', { className: `jci-index-job${hasRemarks ? ' jci-index-job-warn' : ''}`, role: 'status' }, h('span', null, summary))
         }
         if (!jobNode && project.state === 'error' && stats.reason) jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.statsUnavailable', { reason: stats.reason })))
         let freshnessNode = null
@@ -2287,7 +2338,18 @@ window.__ModuleLoader__.load({
           )
         }
         if (jobNode && job) {
-          jobNode = h(React.Fragment, null, jobNode, job.output ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.log')), h('pre', { className: 'jci-output' }, job.output)) : null)
+          const remarks = jobDiagnostics(job)
+          const remarkBlocks = [
+            ['panel.job.warnings', remarks.warnings],
+            ['panel.job.errors', remarks.errors],
+            ['panel.job.pending', remarks.pending],
+          ].filter(([, items]) => items.length > 0)
+          jobNode = h(React.Fragment, null, jobNode,
+            remarkBlocks.length > 0 ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.jobDetails')),
+              ...remarkBlocks.map(([key, items]) => h('div', { key, className: 'jci-index-remark' }, h('span', { className: 'jci-index-remark-title' }, t(key, { count: items.length })), h('pre', { className: 'jci-output' }, items.join('\n')))),
+            ) : null,
+            job.output ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.log')), h('pre', { className: 'jci-output' }, job.output)) : null,
+          )
         }
         const storageNode = h('div', { className: 'jci-index-storage' },
           h('h3', { className: 'jci-index-storage-title' }, t('panel.storage.title')),
@@ -2576,7 +2638,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID },
     }
   },
 })

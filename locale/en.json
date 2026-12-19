@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Query a local Java/Spring index in DSH: symbols, references, call graphs, API routes, Spring beans, config bindings, freshness, tests and metrics. The Code Index panel shows real state, phases, DB/WAL/SHM sizes and logs, and can add workspaces, rebuild in background or merge WAL. Settings check Java 21+ and GraalVM and support projectRoot, projects, hot switching and on-demand tools. Bundled core 2.6.1 adds compact/full output, pagination, AST reference evidence and calibrated dead-code candidates; no native download until official 2.6.1 builds ship. No MCP starts until configured."
+    "description": "Query a local Java/Spring index in DSH: symbols, references, call graphs, routes, beans, config bindings, freshness. The Code Index panel shows real state, phases, DB/WAL sizes, logs, adds workspaces, rebuilds, merges WAL. Settings check Java 21+ and GraalVM, with projectRoot, projects, hot switching, on-demand tools. Core 2.6.3 adds compact/full output, pagination, AST references, dead-code candidates, reindex warnings/pending AST files and AST evidence status; incomplete evidence leaves projects unready, dead-code candidates uncertain. Native download disabled; use Java 21+ or nativePath."
   }
 }

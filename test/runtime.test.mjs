@@ -23,15 +23,15 @@ const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: '
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
 const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('unpublished 2.6.1 native assets are not fabricated or confused with older compatible binaries', () => {
-  assert.equal(JCODEINDEX_VERSION, '2.6.1')
+test('2.6.3 managed native downloads are not fabricated or confused with older compatible binaries', () => {
+  assert.equal(JCODEINDEX_VERSION, '2.6.3')
   assert.deepEqual(Object.keys(NATIVE_TARGETS), [])
   assert.equal(nativeTarget('win32', 'x64'), null)
-  assert.equal(nativeAssetUrl({ archive: 'future.zip' }), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.6.1/future.zip')
+  assert.equal(nativeAssetUrl({ archive: 'future.zip' }), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.6.3/future.zip')
   assert.equal(nativeTarget('freebsd', 'x64'), null)
 })
 
-test('resolveDshHome stays stable and managedNativeInfo reports unpublished native downloads', (t) => {
+test('resolveDshHome stays stable and managedNativeInfo reports disabled managed downloads', (t) => {
   assert.equal(resolveDshHome({ DSH_HOME: ' C:/dsh-data ' }, '/work', '/home/u'), resolve('C:/dsh-data'))
   assert.equal(resolveDshHome({}, '/work', '/home/u'), join('/home/u', '.dsh'))
   const dir = tempDir(t)
@@ -40,7 +40,7 @@ test('resolveDshHome stays stable and managedNativeInfo reports unpublished nati
   assert.equal(info.published, false)
   assert.equal(info.installed, false)
   assert.equal(info.path, undefined)
-  assert.match(info.reason, /2\.6\.1.*尚未发布/)
+  assert.match(info.reason, /2\.6\.3.*未接入本插件的已校验下载/)
   assert.match(info.reason, /2\.2\.0\+/)
   const unsupported = managedNativeInfo(dir, 'win32', 'arm64')
   assert.equal(unsupported.supported, false)
@@ -67,8 +67,8 @@ test('resolveNative accepts explicit 2.2+ binaries and rejects legacy native bin
   assert.equal(calls, 1)
 
   assert.throws(() => resolveNative({ nativePath: join(dir, 'missing.exe') }, { ...unix, dshHome: dir }), /nativePath 指向的原生可执行文件不存在/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /2\.6\.1 原生版尚未发布/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /尚未发布或不支持 win32-arm64/)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /2\.6\.3 原生版未接入本插件的已校验下载/)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /未接入本插件的已校验下载，或不支持 win32-arm64/)
   assert.throws(
     () => resolveNative({ nativePath: explicit }, { ...unix, dshHome: dir, probeNative: () => ({ ok: true, version: 'java-code-indexer v2.1.1', reason: '' }) }),
     /版本不兼容.*需要 JCodeIndex 2\.2\.0\+.*2\.1\.1/,
@@ -239,7 +239,7 @@ test('inspectRuntimes is non-throwing and reports active, fallback and managed s
   assert.equal(auto.error, '')
   assert.equal(auto.managed.supported, false)
   assert.equal(auto.managed.installed, false)
-  assert.match(auto.managed.reason, /原生版尚未发布/)
+  assert.match(auto.managed.reason, /原生版未接入本插件的已校验下载/)
 
   const native = inspectRuntimes({ runtimeMode: 'native', javaPath: java, nativePath: exe }, {
     ...options, probe: () => ({ ok: false, version: '', major: Number.NaN, reason: 'no java' }),
@@ -281,9 +281,9 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
     platform: 'win32', arch: 'x64', dshHome: dir, target, probeNative: () => nativeOk,
     fetchImpl: async (url, init) => {
       requests += 1
-      assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.6.1/fake-native.zip')
+      assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.6.3/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-      assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/0.7.0')
+      assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/0.7.2')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })

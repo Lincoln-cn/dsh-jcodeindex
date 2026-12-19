@@ -155,7 +155,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.0' },
+    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.2' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
@@ -299,18 +299,32 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '2.6.1')
+    assert.equal(health.version, '2.6.3')
     assert.equal(health.projects, 1)
 
     await callTool(client, 'index_status')
     const reindexed = await reindexWithRetry(client, {})
     assert.equal(reindexed.project, 'demo')
+    // 2.6.3 的 job 诊断字段：成功任务也可能带 warnings / Java 解析 errors / 待重试 AST 文件，它们是数组且不改变成功状态。
+    assert.equal(reindexed.status, 'succeeded')
+    assert.ok(Array.isArray(reindexed.warnings), `job.warnings 应为数组：${clip(JSON.stringify(reindexed))}`)
+    assert.ok(Array.isArray(reindexed.errors), 'job.errors 应为数组（2.6.3 起含 Java 解析错误）')
+    assert.deepEqual(reindexed.ast_usage_pending_files, [], '干净 fixture 不应有 AST 用法提取失败文件')
+    assert.deepEqual(reindexed.errors, [], '干净 fixture 不应有 Java 解析错误')
+    assert.deepEqual(reindexed.warnings, [], '干净 fixture 不应有解析告警')
+    assert.equal(reindexed.status, 'succeeded', 'warnings/待重试字段的存在不改变 job 成功状态')
 
     const status = await callTool(client, 'index_status')
     assert.ok((status.symbols ?? 0) > 0, `index_status.symbols 应大于 0：${clip(JSON.stringify(status))}`)
     assert.ok((status.files ?? 0) >= 3, `index_status.files 应至少包含 3 个 Java 文件：${status.files}`)
     assert.equal(status.state, 'fresh')
     assert.equal(status.index_format_version, '4')
+    // 2.6.3 项目条目新增的 AST 用法证据元数据。
+    assert.equal(String(status.ast_usage_version), '1', `ast_usage_version=${status.ast_usage_version}`)
+    assert.equal(String(status.ast_usage_expected_version), '1', `ast_usage_expected_version=${status.ast_usage_expected_version}`)
+    assert.equal(status.ast_usage_complete, true, `ast_usage_complete=${status.ast_usage_complete}`)
+    assert.equal(status.ast_usage_pending_files, 0, `ast_usage_pending_files=${status.ast_usage_pending_files}`)
+    assert.ok(Array.isArray(status.ast_usage_pending_sample) && status.ast_usage_pending_sample.length === 0, 'ast_usage_pending_sample 应为空数组')
 
     const search = await callTool(client, 'search_symbols', { query: 'Greeter' })
     assert.ok(Array.isArray(search.symbols) && search.symbols.length > 0, 'search_symbols 应命中 Greeter 相关符号')
@@ -348,17 +362,26 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     const deadDefault = await callTool(client, 'detect_dead_code', {}, REQUEST_TIMEOUT_MS, true)
     assert.equal(deadDefault.summary.uncertain_expanded, false)
     assert.equal('uncertain' in deadDefault, false, 'uncertain 默认应折叠为计数')
+    assert.equal(deadDefault.summary.usage_status, 'complete', `usage_status=${deadDefault.summary.usage_status}`)
+    assert.equal(deadDefault.summary.usage_evidence_complete, true, '证据完整时 usage_evidence_complete 应为 true')
+    assert.equal('warning' in deadDefault, false, '证据完整时不应有 usage 不完整 warning')
     const dead = await callTool(client, 'detect_dead_code', { include_uncertain: true, detail: 'full' }, REQUEST_TIMEOUT_MS, true)
     assert.ok(dead.summary.usages_indexed >= 1, `usages_indexed=${dead.summary.usages_indexed}`)
     assert.equal(typeof dead.summary.unresolved_usages, 'number')
     assert.equal(dead.summary.uncertain_expanded, true)
+    assert.equal(dead.summary.usage_status, 'complete')
+    assert.equal(dead.summary.usage_evidence_complete, true)
+    assert.equal(String(dead.summary.ast_usage_version), '1')
+    assert.equal(String(dead.summary.ast_usage_expected_version), '1')
+    assert.equal(dead.summary.ast_usage_pending_files, 0)
+    assert.equal('warning' in dead, false, '证据完整时不应有 warning')
     assert.ok(Array.isArray(dead.uncertain))
     assert.ok(Array.isArray(dead.dead_code) && dead.dead_code.length > 0)
     assert.ok(dead.dead_code.some((item) => item.name === 'Calculator'), '公开 API 无内部引用应作为待复核候选')
     assert.equal(typeof dead.dead_code[0].evidence?.exact_usages, 'number')
     assert.ok(typeof dead.pagination?.dead_code?.next_offset !== 'undefined' || 'has_more' in dead.pagination?.dead_code)
     assert.ok('uncertain' in dead.pagination, '多列表工具应给出各自的分页信息')
-    console.log(`✓ 2.6.1 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，未展开不确定项默认统计`)
+    console.log(`✓ 2.6.3 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计`)
 
     const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
     if (client.stray.length > 0) console.warn(`  ! 忽略了 ${client.stray.length} 行非 JSON 输出：${clip(client.stray[0], 120)}`)
@@ -432,8 +455,21 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
 
     const alphaReindex = await reindexWithRetry(client, { project: 'alpha' })
     assert.equal(alphaReindex.project, 'alpha')
+    assert.deepEqual(alphaReindex.ast_usage_pending_files, [], 'alpha 不应有待重试 AST 文件')
+    assert.equal(alphaReindex.status, 'succeeded')
     const betaReindex = await reindexWithRetry(client, { project: 'beta' })
     assert.equal(betaReindex.project, 'beta')
+    assert.deepEqual(betaReindex.ast_usage_pending_files, [], 'beta 不应有待重试 AST 文件')
+    assert.equal(betaReindex.status, 'succeeded')
+    // list_projects 的项目条目经 attachIndexReadiness 附带 AST 用法证据子集
+    // （ast_usage_version / ast_usage_complete / ast_usage_pending_files）；
+    // 期望版本与待重试样例只在 index_status 的完整结构中出现，上面已断言。
+    const projectsAfter = await callTool(client, 'list_projects', {}, REQUEST_TIMEOUT_MS, true)
+    for (const entry of projectsAfter.projects) {
+      assert.equal(String(entry.ast_usage_version), '1', `${entry.name}.ast_usage_version=${entry.ast_usage_version}`)
+      assert.equal(entry.ast_usage_complete, true, `${entry.name}.ast_usage_complete=${entry.ast_usage_complete}`)
+      assert.equal(entry.ast_usage_pending_files, 0, `${entry.name}.ast_usage_pending_files=${entry.ast_usage_pending_files}`)
+    }
 
     const inAlpha = await callTool(client, 'search_symbols', { project: 'alpha', query: 'OrderService' })
     assert.ok(JSON.stringify(inAlpha).includes('OrderService'), 'alpha 项目应命中 OrderService')
@@ -469,7 +505,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.6.1 进程）')
+console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.6.3 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1
