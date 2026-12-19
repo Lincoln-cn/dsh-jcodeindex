@@ -42,7 +42,7 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 | --- | --- | --- | --- |
 | `projectRoot` | string | `""` | 单项目根目录（绝对路径或相对 DSH 进程工作目录）。索引在 `<projectRoot>/.jindexer/` 下 |
 | `projects` | `[{name, root}]` | `[]` | 多项目列表。**非空时优先于 `projectRoot`，即使只有一项也运行在多项目模式**；`name` 唯一，`root` 为项目根目录。对每个项目，索引仍写入它自己的 `<root>/.jindexer/` |
-| `javaPath` | string | `""` | 指定 Java 可执行文件（需要 21+）。留空时自动探测：`env.JCODEINDEX_JAVA` → `env.JAVA_HOME/bin/java` → `PATH` 中的 `java`；低于 21 的候选会被跳过 |
+| `javaPath` | string | `""` | 指定 Java 可执行文件（需要 21+）。填写后作为唯一候选：不合格（含主版本低于 21）立即报错、不回退，也不再尝试环境变量。留空时若设置了 `JCODEINDEX_JAVA`，则只使用它，它同样是严格候选（不合格立即报错）；两者都未设置时才依次尝试 `JAVA_HOME/bin/java` 与 `PATH` 中的 `java`，其中 `JAVA_HOME` 低于 21 会被跳过并继续尝试 `PATH` |
 | `jarPath` | string | `""` | 覆盖内置的 JCodeIndex MCP 服务器 jar。留空使用随包附带的 2.1.1 版本 |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | `on-demand`：工具需先经 `mcp__jcodeindex__load_tools` 加载（按需注入，节省上下文）；`eager`：所有 MCP 工具一开始就可见 |
 | `startupTimeoutMs` | number | `60000` | MCP 服务器启动超时（1000–300000） |
@@ -123,7 +123,7 @@ DSH Host
 - **不 import 内置 MCP 包**：插件只调用运行期注入的 `mcpManager` 与 `skills` 服务，因此不依赖 `@deepseek-ai/dsh-mcp-client` 的模块解析；`@deepseek-ai/schemastery` 为可选 peer，用动态 import 尝试加载，加载不到时 `Config` 为 `undefined`（宿主跳过表单校验），插件本身照常运行。
 - **内置 jar 定位**：`new URL('../vendor/java-code-indexer-2.1.1.jar', import.meta.url)`，不依赖进程 cwd。
 - **多项目 workspace**：位于 `%DSH_HOME%/jcodeindex/workspaces/projects-<指纹>/`，仅包含插件生成的 `.jindexer/config.yaml`（`projects:` 列表，YAML 双引号转义）。指纹是规范化 `[[name, root], …]` 的 SHA-256 前 16 位；内容未变不重写。JCodeIndex 加载该文件后仍把各项目索引写入各自 `<root>/.jindexer/`。
-- **路径探测**：显式 `javaPath` 不合格立即报错；`JAVA_HOME` 版本低于 21 则跳过并继续尝试 `PATH`。没有任何 Java 满足 21+ 时，注册失败并列出每个候选及原因。
+- **路径探测**：`javaPath` 优先；它与（在其留空时的）`JCODEINDEX_JAVA` 都是严格的首选候选，不合格立即报错、不回退。只有两者都未设置时才依次探测 `JAVA_HOME/bin/java` 与 `PATH` 中的 `java`，`JAVA_HOME` 版本低于 21 则跳过并继续尝试 `PATH`。没有任何候选满足 21+ 时，注册失败并列出每个尝试候选及原因。
 
 ## 随包二进制与完整性
 

@@ -9,7 +9,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ## 一、先确认工具可用
 
 - 工具名统一以 `mcp__jcodeindex__` 开头，例如 `mcp__jcodeindex__find_symbol`。
-- 若工具列表里只有 `mcp__jcodeindex__load_tools`：说明服务器运行在按需加载模式。先调用它，参数 `tools` 是**原始工具名数组**，例如 `{"tools":["index_status","reindex","find_symbol","search_symbols"]}`；不要带 `mcp__jcodeindex__` 前缀。加载后，这些工具在下一轮请求中才会出现。只加载本次需要的工具，不要一次全加载。
+- 若工具列表里只有 `mcp__jcodeindex__load_tools`：说明服务器运行在按需加载模式。先调用它，参数 `tools` 是**原始工具名数组**，例如 `{"tools":["index_status","reindex","find_symbol","search_symbols"]}`；不要带 `mcp__jcodeindex__` 前缀。加载后，这些工具在下一轮请求中才会出现。只加载本次需要的工具，不要一次全加载。如果当前是单项目模式（未配置 `projects`），只注册 29 个原始工具，即下方速查表中未标注“仅多项目模式注册”的那些；`list_projects` 与 `search_all_projects` 在单项目模式下不存在，不要请求。
 - 若完全看不到 `mcp__jcodeindex__` 工具：插件未启用、未配置项目根目录、Java 不满足要求或 JVM 启动失败。此时向用户说明原因，请其检查插件设置里的 `projectRoot` / `projects` / `javaPath`（需要 Java 21+）并在修改后重试。在索引不可用期间可以退回 `read` / `grep` / shell 搜索，但要明确告知结果不是来自 JCodeIndex 索引。
 
 ## 二、推荐工作顺序
@@ -30,7 +30,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 > 参数名、可选值与默认值以本轮工具实际返回的 JSON Schema 为准；下表列出常用参数，未列出的可选参数按需参考 schema。
 
 ### 项目与索引
-- `list_projects`：列出已配置项目（多项目时先调用）。
+- `list_projects`：列出已配置项目（仅多项目模式注册；多项目时先调用）。
 - `list_modules`：列出当前 Java 项目的模块/子模块。
 - `health`：健康检查；返回服务版本、项目数、运行时与各项目统计。
 - `index_status`：索引状态；最近索引时间、符号/代码块/文件/配置/依赖数量。
@@ -56,7 +56,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - `find_config_bindings`：按 `config_prefix` 查配置属性绑定（`@ConfigurationProperties` 等）；`limit`。
 - `search_config`：按 `query` 搜索配置项；`config_type`（`YAML` / `PROPERTIES` / `ENV`）、`limit`。
 - `find_dependencies`：按 `query` 查 Maven/Gradle 依赖声明；`dep_type`（`POM` / `GRADLE`）、`limit`。
-- `search_all_projects`：跨项目搜索代码；`query`、`limit`（每个项目的返回上限）。
+- `search_all_projects`：跨项目搜索代码（仅多项目模式注册）；`query`、`limit`（每个项目的返回上限）。
 
 ### 文件、测试与度量
 - `search_code`：按 `query` 全文/代码模式搜索（支持 `*` 通配）、`limit`；适合按字符串或代码片段定位文件。
@@ -71,6 +71,6 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 - 首次查询为空时：换关键词（限定名换成简单名、加 `*` 通配符）、去掉过窄的过滤条件或换工具再试；多项目时确认 `project` 未选错。
 - 报错提示连接、启动失败或 `mcp-manager`：确认插件已启用且项目路径存在、`java -version` 主版本不低于 21、内置 jar 未被安全软件隔离；让用户在插件设置中修改并重启插件后，再调用 `health`。
-- 查询异常或 `reindex` 报 `SQLITE_CORRUPT_VTAB`、`database disk image is malformed`：旧索引缓存损坏（索引可重建，不会影响源码）。让用户先禁用插件，将 `<projectRoot>/.jindexer/` 下的 `index.db`、`index.db-shm`、`index.db-wal` 移到备份目录，再启用插件并调用 `reindex`。
+- 查询异常或 `reindex` 报 `SQLITE_CORRUPT_VTAB`、`database disk image is malformed`：旧索引缓存损坏（索引可重建，不会影响源码）。让用户先禁用插件，将 `<projectRoot>/.jindexer/` 下的 `index.db`、`index.db-shm`、`index.db-wal` 移到备份目录（多项目时对每个需要恢复的项目根分别处理），再启用插件并调用 `reindex`。
 - 工具调用超时：大项目首次 `reindex` 可在插件配置里调大 `toolCallTimeoutMs`；或等待文件监听器的增量索引完成后再查 `index_status`。
 - 不要为了“刷新索引”在每次查询前都调用 `reindex`；先看 `index_status`。

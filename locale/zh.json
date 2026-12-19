@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "通过 MCP 与内置使用技能，在 DSH 中查询 Java 项目的本地代码索引：符号定义、引用、调用图、API 路由、Spring Bean 依赖、配置绑定、相关测试与代码度量，无需离开对话。随插件附带 JCodeIndex 2.1.1 MCP 服务 jar，需要 Java 21+，并在插件设置中填写项目根目录（projectRoot 或 projects）。"
+    "description": "通过本地 MCP 服务器与内置技能，在 DSH 中查询 Java/Spring 代码索引：符号、引用、调用图、API 路由、Spring Bean 依赖、配置绑定、相关测试与度量。使用：打开 DSH 设置 → 插件 → JCodeIndex，填写 projectRoot（单项目）或 projects（多项目）并保存（插件会重启），随后在对话中让助手使用 JCodeIndex（jcodeindex 技能会自动触发；工具默认按需加载）。随包附带 JCodeIndex 2.1.1 服务 jar，需要 Java 21+；未配置项目时插件保持启用并注册技能，但不启动 MCP 服务器。"
   }
 }

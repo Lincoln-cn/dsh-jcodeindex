@@ -42,7 +42,7 @@ Open DSH Settings → Plugins → **JCodeIndex** and fill in the fields. Saving 
 | --- | --- | --- | --- |
 | `projectRoot` | string | `""` | Single project root (absolute, or relative to the DSH process working directory). Index data goes to `<projectRoot>/.jindexer/` |
 | `projects` | `[{name, root}]` | `[]` | Multi-project list. **Takes precedence over `projectRoot` when non-empty, even with one entry.** `name` must be unique; `root` is the project root. Each project still keeps its index in its own `<root>/.jindexer/` |
-| `javaPath` | string | `""` | Explicit Java executable (must be 21+). When empty the plugin tries `env.JCODEINDEX_JAVA` → `env.JAVA_HOME/bin/java` → `java` on `PATH`, skipping candidates older than 21 |
+| `javaPath` | string | `""` | Explicit Java executable (must be 21+). When set it is the only candidate: if it fails (including a major version below 21), activation fails immediately with no fallback and environment variables are not tried. When it is empty, `JCODEINDEX_JAVA` is used if set and is also strict (invalid → immediate error, no fallback). Only when both are unset does the plugin try `JAVA_HOME/bin/java`, then `java` on `PATH`; a `JAVA_HOME` candidate older than 21 is skipped so `PATH` is still tried |
 | `jarPath` | string | `""` | Override the bundled JCodeIndex MCP server jar. Leave empty to use the shipped 2.1.1 build |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | `on-demand`: tools must first be loaded through `mcp__jcodeindex__load_tools` (keeps context small). `eager`: all MCP tools are visible from the start |
 | `startupTimeoutMs` | number | `60000` | MCP server startup timeout (1000–300000) |
@@ -121,7 +121,7 @@ DSH Host
 - **No import of built-in MCP packages**: the plugin only calls the injected `mcpManager` and `skills` services, so it does not depend on resolving `@deepseek-ai/dsh-mcp-client`. `@deepseek-ai/schemastery` is an optional peer loaded with dynamic import; if it is unavailable, `Config` is `undefined` (the host skips form validation) and the plugin still runs.
 - **Bundled jar lookup**: `new URL('../vendor/java-code-indexer-2.1.1.jar', import.meta.url)`, independent of process cwd.
 - **Multi-project workspace**: `%DSH_HOME%/jcodeindex/workspaces/projects-<fingerprint>/` holds only the generated `.jindexer/config.yaml` (`projects:` list with YAML double-quoted strings). The fingerprint is the first 16 hex characters of the SHA-256 of the normalized `[[name, root], …]`; an unchanged workspace is not rewritten. JCodeIndex still writes each project's index into that project's own `<root>/.jindexer/`.
-- **Java probing**: an explicit `javaPath` that fails aborts immediately; a `JAVA_HOME` older than 21 is skipped so `java` on `PATH` can still be used. If no candidate is 21+, activation fails with each candidate and the reason it was rejected.
+- **Java probing**: `javaPath` takes precedence. It, or `JCODEINDEX_JAVA` when `javaPath` is empty, is a strict explicit candidate: an invalid value (including a major version below 21) aborts immediately with no fallback. Only when both are unset does the plugin probe `JAVA_HOME/bin/java`, then `java` on `PATH`, skipping a `JAVA_HOME` candidate older than 21 so `PATH` can still be used. If no candidate satisfies 21+, activation fails with every attempted candidate and the reason it was rejected.
 
 ## Bundled binary and integrity
 
