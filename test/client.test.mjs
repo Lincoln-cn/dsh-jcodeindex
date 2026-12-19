@@ -182,7 +182,7 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
 })
 
 test('代码索引面板派生：体积、耗时、筛选与汇总只统计新鲜可读的数据', () => {
-  const { formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval } = loadClient().mod.__test
+  const { formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice } = loadClient().mod.__test
   assert.equal(formatBytes(0), '0 B')
   assert.equal(formatBytes(-1), '—')
   assert.equal(formatBytes(1024), '1.0 KB')
@@ -196,18 +196,24 @@ test('代码索引面板派生：体积、耗时、筛选与汇总只统计新�
   assert.equal(formatIndexTime(0), '')
   assert.equal(formatIndexTime(null), '')
   assert.match(formatIndexTime(1797669037566), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+  assert.equal(formatDurationMs(0), '0 ms')
+  assert.equal(formatDurationMs(182.6), '183 ms')
+  assert.equal(formatDurationMs(1500), '1s')
+  assert.equal(formatDurationMs(65_000), '1m 05s')
+  assert.equal(formatDurationMs(-1), '—')
+  assert.equal(formatDurationMs('n/a'), '—')
   const projects = [
-    { state: 'ready', storage: { totalBytes: 2048 }, stats: { available: true, symbols: 10, files: 2 } },
+    { state: 'ready', storage: { totalBytes: 2048, walBytes: 128, freeBytesEstimate: 64 }, stats: { available: true, symbols: 10, files: 2 } },
     { state: 'indexing', storage: { totalBytes: 512 }, stats: { available: true, symbols: 5, files: 1 } },
-    { state: 'stale', storage: { totalBytes: 700 }, stats: { available: true, symbols: 100, files: 20 } },
-    { state: 'unknown', storage: { totalBytes: 300 }, stats: { available: true, symbols: 3, files: 1 } },
-    { state: 'unavailable', storage: { totalBytes: 50 }, stats: { available: true, symbols: 8, files: 2 } },
+    { state: 'stale', storage: { totalBytes: 700, walBytes: 200, freeBytesEstimate: 100 }, stats: { available: true, symbols: 100, files: 20 } },
+    { state: 'unknown', storage: { totalBytes: 300, walBytes: 8 }, stats: { available: true, symbols: 3, files: 1 } },
+    { state: 'unavailable', storage: { totalBytes: 50, walBytes: 2 }, stats: { available: true, symbols: 8, files: 2 } },
     { state: 'error', storage: { totalBytes: 100 }, stats: { available: true, symbols: 4, files: 1 } },
     { state: 'unindexed', storage: { totalBytes: 0 }, stats: { available: false, symbols: 0, files: 0 } },
-    { state: 'empty', storage: { totalBytes: 100 }, stats: { available: true, symbols: 0, files: 0 } },
+    { state: 'empty', storage: { totalBytes: 100, walBytes: 16, freeBytesEstimate: 32 }, stats: { available: true, symbols: 0, files: 0 } },
     null,
   ]
-  assert.deepEqual(summarizeProjects(projects), { total: 8, ready: 1, indexing: 1, stale: 1, unavailable: 2, unindexed: 2, error: 1, totalBytes: 3810, totalSymbols: 10, totalFiles: 2 })
+  assert.deepEqual(summarizeProjects(projects), { total: 8, ready: 1, indexing: 1, stale: 1, unavailable: 2, unindexed: 2, error: 1, totalBytes: 3810, totalWalBytes: 354, totalFreeBytes: 196, totalSymbols: 10, totalFiles: 2 })
   // 数据可读但不再新鲜的统计不能进入“已就绪符号/文件”总数；磁盘占用仍按实际文件汇总。
   assert.equal(summarizeProjects([{ state: 'ready', stats: { available: false, symbols: 99, files: 8 } }]).totalSymbols, 0)
   assert.equal(filterOverviewProjects(projects, 'all').length, 8)
@@ -244,6 +250,47 @@ test('代码索引面板派生：体积、耗时、筛选与汇总只统计新�
   assert.equal(overviewPollInterval({ service: { available: true }, projects: [{ state: 'ready' }] }, ''), 0)
   assert.equal(overviewPollInterval({ service: { available: true }, projects: [{ state: 'indexing' }] }, ''), 1500)
   assert.equal(overviewPollInterval({ service: { available: false }, projects: [{ state: 'indexing' }] }, ''), 1500)
+  assert.equal(overviewPollInterval({ service: { available: true }, projects: [{ state: 'ready', maintenance: { state: 'checkpointing' } }] }, ''), 1500)
+  assert.equal(overviewPollInterval({ service: { available: true }, projects: [{ state: 'ready', maintenance: { state: 'idle' } }] }, ''), 0)
+
+  const tv = (key, vars) => vars ? `${key}[${JSON.stringify(vars)}]` : key
+  assert.equal(freshnessNotice({ state: 'ready' }, tv), '')
+  const scope = freshnessNotice({ state: 'stale', freshness: { detection: 'scope_changed', reason: 'includes changed' } }, tv)
+  assert.match(scope, /^panel\.fresh\.scopeChanged\npanel\.fresh\.detail\[/)
+  assert.match(scope, /includes changed/)
+  assert.equal(freshnessNotice({ state: 'stale', freshness: { detection: 'legacy' } }, tv), 'panel.fresh.legacy')
+  assert.equal(freshnessNotice({ state: 'stale' }, tv), 'panel.staleNotice')
+  assert.equal(freshnessNotice({ state: 'unavailable' }, tv), 'panel.unavailableNotice')
+  assert.equal(freshnessNotice({ state: 'unknown' }, tv), 'panel.unknownNotice')
+  const configReason = freshnessNotice({ state: 'unknown', freshness: { detection: 'config_error', reason: 'bad include pattern' } }, tv)
+  assert.match(configReason, /^panel\.fresh\.configError\[/)
+  assert.match(configReason, /bad include pattern/)
+  assert.match(freshnessNotice({ state: 'unknown', freshness: { detection: 'config_error' } }, tv), /panel\.fresh\.configErrorFallback/)
+  assert.equal(maintenanceStatusLabel({ status: 'done' }, tv), 'panel.maintenance.status.done')
+  assert.equal(maintenanceStatusLabel({ status: 'partial' }, tv), 'panel.maintenance.status.partial')
+  assert.equal(maintenanceStatusLabel({ status: 'failed' }, tv), 'panel.maintenance.status.failed')
+  assert.equal(maintenanceStatusLabel({ status: 'custom' }, tv), 'custom')
+  assert.equal(maintenanceStatusLabel(null, tv), 'panel.unknown')
+  assert.equal(maintenanceTriggerLabel('auto_reindex', tv), 'panel.maintenance.trigger.auto_reindex')
+  assert.equal(maintenanceTriggerLabel('manual', tv), 'panel.maintenance.trigger.manual')
+  assert.match(maintenanceTriggerLabel('watcher', tv), /^panel\.maintenance\.trigger\.other\[/)
+  assert.equal(canCheckpointWal(null), false)
+  assert.equal(canCheckpointWal({ state: 'ready', maintenance: { state: 'idle' } }), true)
+  assert.equal(canCheckpointWal({ state: 'stale', maintenance: { state: 'idle' } }), true)
+  assert.equal(canCheckpointWal({ state: 'indexing', maintenance: { state: 'idle' } }), false)
+  assert.equal(canCheckpointWal({ state: 'unavailable', maintenance: { state: 'idle' } }), false)
+  assert.equal(canCheckpointWal({ state: 'ready', maintenance: { state: 'checkpointing' } }), false)
+  assert.equal(canCheckpointWal({ state: 'ready', maintenance: null }), false)
+  const checkDone = autoMaintenanceNotice({ status: 'done', reclaimedBytes: 2048 }, tv)
+  assert.equal(checkDone.kind, 'success')
+  assert.match(checkDone.text, /panel\.maintenance\.autoDone.*2\.0 KB/)
+  const checkPartial = autoMaintenanceNotice({ status: 'partial', reclaimedBytes: 1024 }, tv)
+  assert.equal(checkPartial.kind, 'warning')
+  assert.match(checkPartial.text, /panel\.maintenance\.autoPartial.*1\.0 KB/)
+  const checkFailed = autoMaintenanceNotice({ status: 'failed', message: 'disk is busy' }, tv)
+  assert.equal(checkFailed.kind, 'error')
+  assert.match(checkFailed.text, /disk is busy/)
+  assert.equal(autoMaintenanceNotice(null, tv), null)
 })
 
 test('代码索引面板只展示核心报告的真实阶段/计数，并在运行时缺失或控制面不可用时禁用重建', () => {
@@ -251,7 +298,7 @@ test('代码索引面板只展示核心报告的真实阶段/计数，并在运�
   assert.equal(SOURCE.includes('function formatJobProgress(job)'), true)
   assert.equal(SOURCE.includes('function overviewPollInterval(overview, error)'), true)
   assert.equal(SOURCE.includes("role: project.state === 'stale' ? 'status' : 'alert'"), true)
-  assert.equal(SOURCE.includes("const stateKey = `panel.state.${project.state || 'unindexed'}`"), true)
+  assert.equal(SOURCE.includes("const stateKey = configError ? 'panel.state.configError' : `panel.state.${project.state || 'unindexed'}`"), true)
   assert.equal(SOURCE.includes("'panel.staleNotice'"), true)
   assert.equal(SOURCE.includes("'panel.unavailableNotice'"), true)
   assert.equal(SOURCE.includes("'panel.unknownNotice'"), true)
@@ -260,6 +307,11 @@ test('代码索引面板只展示核心报告的真实阶段/计数，并在运�
   assert.equal(SOURCE.includes("action: 'reindex'"), true)
   assert.equal(SOURCE.includes("action: 'addWorkspace'"), true)
   assert.equal(SOURCE.includes("action: 'removeWorkspace'"), true)
+  assert.equal(SOURCE.includes("action: 'checkpointWal'"), true)
+  assert.equal(SOURCE.includes("const automatic = autoMaintenanceNotice(job && job.maintenance, t)"), true)
+  assert.equal(SOURCE.includes("const freshnessText = freshnessNotice(project, t)"), true)
+  assert.equal(SOURCE.includes("!canCheckpointWal(project)"), true)
+  assert.equal(SOURCE.includes("mode: 'reindex'"), false)
   assert.equal(SOURCE.includes("const styleSheet = h('style', null, CSS)"), true)
   assert.equal((SOURCE.match(/styleSheet/g) || []).length, 4)
   // 主面板根容器必须自己成为滚动区：DSH 的 main 槽位会裁剪超出视口的内容。

@@ -65,13 +65,13 @@ window.__ModuleLoader__.load({
       'toolLoading.recommended': '推荐',
       'toolLoading.onDemand.desc': '工具默认不占用每轮上下文；模型先调用 mcp__jcodeindex__load_tools，再使用需要的索引工具。',
       'toolLoading.eager.title': '全部加载',
-      'toolLoading.eager.desc': '启动后直接暴露全部索引工具（单项目 29 个，多项目 31 个），每轮占用更多上下文。',
+      'toolLoading.eager.desc': '启动后直接暴露全部索引工具（单项目 31 个，多项目 33 个），每轮占用更多上下文。',
       'advanced.summary': '高级设置',
       'advanced.javaPath.label': 'Java 21+ 可执行文件',
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.1.1',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.5.0',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -133,13 +133,13 @@ window.__ModuleLoader__.load({
       'toolLoading.recommended': 'Recommended',
       'toolLoading.onDemand.desc': 'Tools take no per-turn context by default. The model first calls mcp__jcodeindex__load_tools, then uses the index tools it needs.',
       'toolLoading.eager.title': 'Load all tools',
-      'toolLoading.eager.desc': 'Exposes every index tool immediately (29 in single-project mode, 31 in multi-project mode), using more context on every turn.',
+      'toolLoading.eager.desc': 'Exposes every index tool immediately (31 in single-project mode, 33 in multi-project mode), using more context on every turn.',
       'advanced.summary': 'Advanced settings',
       'advanced.javaPath.label': 'Java 21+ executable',
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.1.1',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.5.0',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -360,7 +360,28 @@ window.__ModuleLoader__.load({
       'panel.added': '已添加工作区：{name}', 'panel.addedIndexStarted': '已添加工作区并开始后台索引：{name}',
       'panel.addedIndexFailed': '已添加工作区，但未能自动开始索引：{name}（{error}）。可点击“开始索引”重试。',
       'panel.error': '操作失败：{message}', 'panel.rebuildDisabled': '没有可用运行时，暂时无法开始索引。请在设置中配置运行时。', 'panel.serviceDisabled': '实时索引服务不可用，暂时无法开始索引。请刷新状态或检查运行时。',
-      'panel.footnote': '索引保存在各项目自己的 .jindexer 目录中，不会上传源代码。运行期间每 1.5 秒刷新阶段与进度；离开本页后任务会继续在后台运行。',
+      'panel.footnote': '索引保存在各项目自己的 .jindexer 目录中，不会上传源代码。索引或维护运行期间每 1.5 秒刷新状态；离开本页后任务会继续在后台运行。',
+      'panel.state.configError': '扫描范围配置待修正',
+      'panel.fresh.scopeChanged': '扫描范围配置已变化：现有的 include/exclude 或 .gitignore 规则与构建索引时不同，需要完整重建后才能代表当前范围。',
+      'panel.fresh.legacy': '索引由旧版核心生成，缺少当前索引格式的完整数据；请完整重建一次（增量索引不会补齐这些数据）。',
+      'panel.fresh.configError': '{message}',
+      'panel.fresh.configErrorFallback': '扫描范围配置非法，当前沿用上一次有效配置。请修正项目配置；若修复后范围与建索引时一致，无需重建；空结果不能当作项目没有引用或调用。',
+      'panel.fresh.configErrorHint': '请先修正扫描范围配置。修正后若范围与建索引时一致，无需重建；在恢复前，空结果不能当作项目没有引用或调用。',
+      'panel.fresh.detail': '核心说明：{reason}',
+      'panel.storage.title': '索引存储明细',
+      'panel.storage.db': '主库', 'panel.storage.wal': 'WAL 待合并', 'panel.storage.shm': 'SHM', 'panel.storage.total': '物理总占用', 'panel.storage.freeEstimate': '主库空闲页估算',
+      'panel.storage.walHint': 'WAL 是预写事务日志：待合并量非零是正常现象，合并并截断后可释放其中的帧。', 'panel.storage.freeHint': '空闲页需要核心执行深度压缩（VACUUM）才会释放；清理 WAL 不会缩小主库。',
+      'panel.maintenance.idle': '维护空闲', 'panel.maintenance.checkpointing': '正在合并 WAL…', 'panel.maintenance.title': '空间维护',
+      'panel.maintenance.last': '上次维护回执', 'panel.maintenance.none': '暂无维护回执。下次重建成功或手动合并后，核心会在这里返回实际回收量。',
+      'panel.maintenance.trigger.auto_reindex': '重建后自动', 'panel.maintenance.trigger.manual': '手动触发', 'panel.maintenance.trigger.other': '{trigger}',
+      'panel.maintenance.status.done': '已完成', 'panel.maintenance.status.partial': '部分完成（被占用）', 'panel.maintenance.status.failed': '失败',
+      'panel.maintenance.reclaimed': '实际回收', 'panel.maintenance.finishedAt': '完成时间', 'panel.maintenance.duration': '维护耗时', 'panel.maintenance.frames': '已合并帧 {done} / 日志帧 {log}', 'panel.maintenance.busyFlag': '数据库被占用',
+      'panel.maintenance.cleanup': '合并 WAL', 'panel.maintenance.cleanupTitle': '让 JCodeIndex 核心合并并截断可释放的 WAL；索引中或维护进行中时不可用。此操作不会缩小主库，也不删除 SQLite 文件。',
+      'panel.maintenance.cleanupBusy': '正在合并 WAL…', 'panel.maintenance.cleanupDone': 'WAL 合并完成，实际回收 {bytes}。',
+      'panel.maintenance.cleanupPartial': 'WAL 仅部分合并（仍被占用），实际回收 {bytes}。索引数据仍可用，请稍后重试。',
+      'panel.maintenance.cleanupBusyError': '项目正在索引或执行维护，请稍后重试。', 'panel.maintenance.cleanupFailed': 'WAL 合并失败：{message}',
+      'panel.maintenance.autoDone': '自动 WAL 合并已完成，实际回收 {bytes}。', 'panel.maintenance.autoPartial': '索引成功，但 WAL 暂被占用，仅部分合并（实际回收 {bytes}）；可稍后重试。', 'panel.maintenance.autoFailed': '索引成功，但自动 WAL 收尾维护失败：{message}',
+      'panel.maintenance.reason': '核心说明：{message}', 'panel.maintenance.busyHint': '项目正在索引或维护中，操作暂不可用。',
     }
     const panelEn = {
       'panel.title': 'Code Index', 'panel.subtitle': 'Inspect JCodeIndex status for your workspaces, and build, rebuild or remove indexes in the background.',
@@ -392,7 +413,28 @@ window.__ModuleLoader__.load({
       'panel.added': 'Workspace added: {name}', 'panel.addedIndexStarted': 'Workspace added and background indexing started: {name}',
       'panel.addedIndexFailed': 'Workspace added, but indexing could not start: {name} ({error}). Click “Start indexing” to retry.',
       'panel.error': 'Operation failed: {message}', 'panel.rebuildDisabled': 'No runtime is available, so indexing cannot start. Configure a runtime in settings.', 'panel.serviceDisabled': 'The live indexing service is unavailable, so indexing cannot start. Refresh status or check the runtime.',
-      'panel.footnote': 'Indexes live in each project’s own .jindexer directory; source code is never uploaded. Phase and progress refresh every 1.5 s while running; jobs keep going in the background when you leave this page.',
+      'panel.footnote': 'Indexes live in each project’s own .jindexer directory; source code is never uploaded. Status refreshes every 1.5 s while indexing or maintenance runs; jobs keep going in the background when you leave this page.',
+      'panel.state.configError': 'Scope config needs fixing',
+      'panel.fresh.scopeChanged': 'Scope configuration changed: the include/exclude or .gitignore rules differ from those used to build this index. Rebuild it to reflect the current scope.',
+      'panel.fresh.legacy': 'This index was produced by an older core and lacks data required by the current index format. Run a full rebuild; an incremental update will not backfill it.',
+      'panel.fresh.configError': '{message}',
+      'panel.fresh.configErrorFallback': 'The indexing scope configuration is invalid. The last valid configuration is still in effect. Fix the project configuration; if the scope matches the indexed scope afterwards, no rebuild is needed. Treat empty results as unreliable until this is resolved.',
+      'panel.fresh.configErrorHint': 'Fix the indexing scope configuration first. If the scope matches the indexed scope afterwards, no rebuild is needed; until resolved, do not treat empty results as proof that no references or calls exist.',
+      'panel.fresh.detail': 'Core details: {reason}',
+      'panel.storage.title': 'Index storage details',
+      'panel.storage.db': 'Main database', 'panel.storage.wal': 'WAL to checkpoint', 'panel.storage.shm': 'SHM', 'panel.storage.total': 'Physical total', 'panel.storage.freeEstimate': 'Free-page estimate',
+      'panel.storage.walHint': 'WAL is the write-ahead transaction log. A non-zero pending size is normal; checkpointing and truncating can release its frames.', 'panel.storage.freeHint': 'Free pages require an explicit VACUUM to release; a WAL cleanup does not shrink the main database.',
+      'panel.maintenance.idle': 'Maintenance idle', 'panel.maintenance.checkpointing': 'Checkpointing WAL…', 'panel.maintenance.title': 'Space maintenance',
+      'panel.maintenance.last': 'Latest maintenance receipt', 'panel.maintenance.none': 'No maintenance receipt yet. After the next successful rebuild or manual checkpoint, the core reports the actual bytes reclaimed here.',
+      'panel.maintenance.trigger.auto_reindex': 'Automatic after rebuild', 'panel.maintenance.trigger.manual': 'Manual', 'panel.maintenance.trigger.other': '{trigger}',
+      'panel.maintenance.status.done': 'Done', 'panel.maintenance.status.partial': 'Partial (busy)', 'panel.maintenance.status.failed': 'Failed',
+      'panel.maintenance.reclaimed': 'Actually reclaimed', 'panel.maintenance.finishedAt': 'Finished', 'panel.maintenance.duration': 'Maintenance time', 'panel.maintenance.frames': 'Frames merged {done} / log frames {log}', 'panel.maintenance.busyFlag': 'Database busy',
+      'panel.maintenance.cleanup': 'Merge WAL', 'panel.maintenance.cleanupTitle': 'Ask the JCodeIndex core to checkpoint and truncate releasable WAL. Unavailable while indexing or another maintenance task runs. This never shrinks the main database or deletes SQLite files.',
+      'panel.maintenance.cleanupBusy': 'Merging WAL…', 'panel.maintenance.cleanupDone': 'WAL merged; {bytes} actually reclaimed.',
+      'panel.maintenance.cleanupPartial': 'WAL was only partially checkpointed (still busy); {bytes} actually reclaimed. The index remains usable; try again later.',
+      'panel.maintenance.cleanupBusyError': 'The project is indexing or running maintenance. Try again later.', 'panel.maintenance.cleanupFailed': 'WAL merge failed: {message}',
+      'panel.maintenance.autoDone': 'Automatic WAL checkpoint completed; {bytes} actually reclaimed.', 'panel.maintenance.autoPartial': 'Index succeeded, but the WAL was partially busy and only partly checkpointed ({bytes} reclaimed). You can retry later.', 'panel.maintenance.autoFailed': 'Index succeeded, but automatic WAL maintenance failed: {message}',
+      'panel.maintenance.reason': 'Core details: {message}', 'panel.maintenance.busyHint': 'The project is indexing or running maintenance; this action is temporarily unavailable.',
     }
     Object.assign(zh, panelZh)
     Object.assign(en, panelEn)
@@ -724,10 +766,28 @@ window.__ModuleLoader__.load({
 .jci-index-job-error { color: var(--dsw-alias-state-error-primary); }
 .jci-index-job-detail { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .jci-index-freshness { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
-.jci-index-freshness strong { color: var(--dsw-alias-state-warn-primary); font-weight: 600; }
+.jci-index-freshness strong { color: var(--dsw-alias-state-warn-primary); font-weight: 600; white-space: pre-line; }
 .jci-index-log { margin-top: 3px; }
 .jci-index-log .jci-output { max-height: 220px; }
 .jci-index-note { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-index-storage { display: flex; flex-direction: column; gap: 9px; padding-top: 11px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.jci-index-storage-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.jci-index-storage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px 16px; margin: 0; }
+.jci-index-storage-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.jci-index-storage-item dt { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+.jci-index-storage-item dd { margin: 0; color: var(--dsw-alias-label-primary); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jci-index-storage-wal { color: var(--dsw-alias-state-warn-primary); }
+.jci-index-maint { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-interactive-bg-hover); }
+.jci-index-maint-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.jci-index-maint-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.jci-index-maint-state { font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+.jci-index-maint-state-run { color: var(--dsw-alias-state-business-primary); }
+.jci-index-maint-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.55; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jci-index-maint-receipt strong { color: var(--dsw-alias-label-primary); font-weight: 500; }
+.jci-index-maint-tag { display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; line-height: 1.65; }
+.jci-index-maint-tag-done { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
+.jci-index-maint-tag-partial, .jci-index-maint-tag-failed { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
+.jci-index-maint-message { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .jci-index-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 42px 24px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 12px; text-align: center; color: var(--dsw-alias-label-secondary); }
 .jci-index-empty h2 { margin: 6px 0 0; font-size: 16px; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .jci-index-empty p { margin: 0; max-width: 480px; color: var(--dsw-alias-label-tertiary); font-size: 12.5px; }
@@ -745,6 +805,7 @@ window.__ModuleLoader__.load({
 .jci-index-notice { margin: 0; padding: 9px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .jci-index-notice-success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
 .jci-index-notice-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+.jci-index-notice-warning { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
 .jci-index-spin { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; opacity: .8; }
 ` 
 
@@ -813,8 +874,13 @@ window.__ModuleLoader__.load({
         headers: { 'content-type': 'application/json', [CONTROL_HEADER]: '1' },
         body: JSON.stringify(payload),
       }).then((response) => response.json().catch(() => null).then((data) => {
-        if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`)
-        if (!data || data.ok !== true) throw new Error((data && data.error) || 'control request failed')
+        if (!response.ok || !data || data.ok !== true) {
+          const failure = new Error((data && data.error) || `HTTP ${response.status}`)
+          failure.httpStatus = response.status
+          if (data && typeof data.code === 'string') failure.code = data.code
+          if (data && data.busy === true) failure.busy = true
+          throw failure
+        }
         return data
       }))
     }
@@ -1868,9 +1934,15 @@ window.__ModuleLoader__.load({
       const pad = (v) => String(v).padStart(2, '0')
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
     }
+    function formatDurationMs(ms) {
+      const n = Number(ms)
+      if (!Number.isFinite(n) || n < 0) return '—'
+      if (n < 1000) return `${Math.round(n)} ms`
+      return formatElapsed(n)
+    }
     function summarizeProjects(projects) {
       const list = Array.isArray(projects) ? projects.filter(Boolean) : []
-      const summary = { total: list.length, ready: 0, indexing: 0, stale: 0, unavailable: 0, unindexed: 0, error: 0, totalBytes: 0, totalSymbols: 0, totalFiles: 0 }
+      const summary = { total: list.length, ready: 0, indexing: 0, stale: 0, unavailable: 0, unindexed: 0, error: 0, totalBytes: 0, totalWalBytes: 0, totalFreeBytes: 0, totalSymbols: 0, totalFiles: 0 }
       for (const project of list) {
         if (project.state === 'ready') summary.ready += 1
         else if (project.state === 'indexing') summary.indexing += 1
@@ -1881,6 +1953,8 @@ window.__ModuleLoader__.load({
         const storage = project.storage || {}
         const stats = project.stats || {}
         summary.totalBytes += Number(storage.totalBytes) || 0
+        summary.totalWalBytes += Number(storage.walBytes) || 0
+        summary.totalFreeBytes += Number(storage.freeBytesEstimate) || 0
         // 只汇总已由实时控制面确认新鲜、且数据库可读的统计量。
         // 过期、未知、正在重建或读取失败的历史数字不能冒充当前总数。
         if (project.state === 'ready' && stats.available) {
@@ -1925,11 +1999,51 @@ window.__ModuleLoader__.load({
       if (!service || service.available === true) return true
       return service.legacyFallback === true
     }
+    function freshnessNotice(project, t) {
+      if (!project || typeof t !== 'function') return ''
+      const freshness = project.freshness && typeof project.freshness === 'object' ? project.freshness : {}
+      const detection = freshness.detection || ''
+      const reason = typeof freshness.reason === 'string' ? freshness.reason.trim() : ''
+      if (project.state === 'stale' && detection === 'scope_changed') {
+        return t('panel.fresh.scopeChanged') + (reason ? `\n${t('panel.fresh.detail', { reason })}` : '')
+      }
+      if (project.state === 'stale' && detection === 'legacy') {
+        return t('panel.fresh.legacy') + (reason ? `\n${t('panel.fresh.detail', { reason })}` : '')
+      }
+      if (project.state === 'unknown' && detection === 'config_error') {
+        if (!reason) return t('panel.fresh.configErrorFallback')
+        return `${t('panel.fresh.configError', { message: reason })}\n${t('panel.fresh.configErrorHint')}`
+      }
+      if (project.state === 'stale') return t('panel.staleNotice')
+      if (project.state === 'unavailable') return t('panel.unavailableNotice')
+      if (project.state === 'unknown') return t('panel.unknownNotice')
+      return ''
+    }
+    function maintenanceStatusLabel(entry, t) {
+      const status = entry && typeof entry.status === 'string' ? entry.status : ''
+      if (status === 'done' || status === 'partial' || status === 'failed') return t(`panel.maintenance.status.${status}`)
+      return status || t('panel.unknown')
+    }
+    function maintenanceTriggerLabel(trigger, t) {
+      if (trigger === 'auto_reindex' || trigger === 'manual') return t(`panel.maintenance.trigger.${trigger}`)
+      return t('panel.maintenance.trigger.other', { trigger: trigger || t('panel.unknown') })
+    }
+    function canCheckpointWal(project) {
+      if (!project || project.state === 'indexing' || project.state === 'unavailable') return false
+      const maintenance = project.maintenance
+      return Boolean(maintenance && typeof maintenance === 'object' && maintenance.state === 'idle')
+    }
+    function autoMaintenanceNotice(receipt, t) {
+      if (!receipt || typeof receipt !== 'object' || !receipt.status) return null
+      if (receipt.status === 'done') return { kind: 'success', text: t('panel.maintenance.autoDone', { bytes: formatBytes(receipt.reclaimedBytes) }) }
+      if (receipt.status === 'partial') return { kind: 'warning', text: t('panel.maintenance.autoPartial', { bytes: formatBytes(receipt.reclaimedBytes) }) }
+      return { kind: 'error', text: t('panel.maintenance.autoFailed', { message: receipt.message || receipt.status }) }
+    }
     function overviewPollInterval(overview, error) {
       // 索引运行期间及时刷新真实阶段；服务刚启动、不可用或请求失败时持续轻量重试。
       if (!overview || error) return 2000
       const projects = Array.isArray(overview.projects) ? overview.projects : []
-      if (projects.some((p) => p && p.state === 'indexing')) return 1500
+      if (projects.some((p) => p && (p.state === 'indexing' || (p.maintenance && p.maintenance.state === 'checkpointing')))) return 1500
       const service = overview.service
       if (!service || service.available !== true || service.legacyFallback === true) return 2500
       return 0
@@ -1960,6 +2074,7 @@ window.__ModuleLoader__.load({
       const [addOpen, setAddOpen] = React.useState(false)
       const [confirmRemove, setConfirmRemove] = React.useState(null)
       const aliveRef = React.useRef(true)
+      const announcedMaintenanceRef = React.useRef('')
       const projects = overview && Array.isArray(overview.projects) ? overview.projects : []
       const summary = summarizeProjects(projects)
       const pollInterval = overviewPollInterval(overview, error)
@@ -1990,15 +2105,57 @@ window.__ModuleLoader__.load({
         const timer = setInterval(() => { setNow(Date.now()); load(true) }, pollInterval)
         return () => clearInterval(timer)
       }, [pollInterval])
+      // 核心在索引任务结束时才补上自动 WAL 收尾回执；完成后单独播报，尤其不能掩盖 partial/failed。
+      React.useEffect(() => {
+        if (!overview) return
+        for (const project of projects) {
+          const receipt = project && project.job && project.job.maintenance
+          const automatic = autoMaintenanceNotice(receipt, t)
+          if (!automatic) continue
+          const stamp = [pathKey(project.root), receipt.finishedAt ?? '', receipt.status, receipt.reclaimedBytes, receipt.trigger].join('|')
+          if (announcedMaintenanceRef.current === stamp) continue
+          announcedMaintenanceRef.current = stamp
+          setNotice(automatic)
+          break
+        }
+      }, [overview])
 
       const reindex = (project) => {
         const key = pathKey(project.root)
         if (busy) return
         setBusy(`reindex:${key}`); setNotice(null)
-        callControl({ action: 'reindex', path: project.root }).then(() => {
-          if (aliveRef.current) setNotice({ kind: 'success', text: t('panel.started', { name: project.name }) })
+        callControl({ action: 'reindex', path: project.root }).then((result) => {
+          if (!aliveRef.current) return
+          const job = result && Array.isArray(result.jobs) ? result.jobs[0] : null
+          const automatic = autoMaintenanceNotice(job && job.maintenance, t)
+          setNotice(automatic || { kind: 'success', text: t('panel.started', { name: project.name }) })
         }, (failure) => {
           if (aliveRef.current) setNotice({ kind: 'error', text: t('panel.error', { message: errorMessage(failure) }) })
+        }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
+      }
+      const checkpointWal = (project) => {
+        const key = pathKey(project.root)
+        if (busy) return
+        setBusy(`maintenance:${key}`); setNotice(null)
+        callControl({ action: 'checkpointWal', path: project.root }).then((result) => {
+          if (!aliveRef.current) return
+          const receipt = result && result.receipt
+          if (!receipt || typeof receipt !== 'object') {
+            setNotice({ kind: 'error', text: t('panel.maintenance.cleanupFailed', { message: t('panel.unknown') }) })
+            return
+          }
+          if (receipt.status === 'done') {
+            setNotice({ kind: 'success', text: t('panel.maintenance.cleanupDone', { bytes: formatBytes(receipt.reclaimedBytes) }) })
+          } else if (receipt.status === 'partial') {
+            setNotice({ kind: 'warning', text: t('panel.maintenance.cleanupPartial', { bytes: formatBytes(receipt.reclaimedBytes) }) })
+          } else {
+            setNotice({ kind: 'error', text: t('panel.maintenance.cleanupFailed', { message: receipt.message || receipt.status || t('panel.unknown') }) })
+          }
+        }, (failure) => {
+          if (!aliveRef.current) return
+          const conflict = Boolean(failure && (failure.code === 'CONTROL_BUSY' || failure.busy === true || failure.httpStatus === 409))
+          const message = conflict ? t('panel.maintenance.cleanupBusyError') : t('panel.maintenance.cleanupFailed', { message: errorMessage(failure) })
+          setNotice({ kind: 'error', text: message })
         }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
       }
       const addWorkspace = (workspace) => {
@@ -2096,7 +2253,8 @@ window.__ModuleLoader__.load({
         const stats = project.stats || { available: false }
         const storage = project.storage || {}
         const thisBusy = busyKey === key
-        const stateKey = `panel.state.${project.state || 'unindexed'}`
+        const configError = project.state === 'unknown' && project.freshness && project.freshness.detection === 'config_error'
+        const stateKey = configError ? 'panel.state.configError' : `panel.state.${project.state || 'unindexed'}`
         const actionLabel = running ? t('panel.reindexing') : project.state === 'unindexed' || project.state === 'empty' ? t('panel.start') : project.state === 'error' ? t('panel.retry') : t('panel.rebuild')
         const actionTitle = !overview.runtimeReady ? t('panel.rebuildDisabled') : !canSchedule ? t('panel.serviceDisabled') : undefined
         const metric = (label, value) => h('div', { className: 'jci-index-metric' }, h('dt', null, label), h('dd', null, value))
@@ -2122,17 +2280,53 @@ window.__ModuleLoader__.load({
         }
         if (!jobNode && project.state === 'error' && stats.reason) jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.statsUnavailable', { reason: stats.reason })))
         let freshnessNode = null
-        if (project.state === 'stale' || project.state === 'unavailable' || project.state === 'unknown') {
-          const noticeKey = project.state === 'stale' ? 'panel.staleNotice' : project.state === 'unavailable' ? 'panel.unavailableNotice' : 'panel.unknownNotice'
-          const reason = project.freshness && typeof project.freshness.reason === 'string' ? project.freshness.reason : ''
+        const freshnessText = freshnessNotice(project, t)
+        if (freshnessText) {
           freshnessNode = h('div', { className: `jci-index-freshness jci-index-freshness-${project.state}`, role: project.state === 'stale' ? 'status' : 'alert' },
-            h('strong', null, t(noticeKey)),
-            reason ? h('span', null, reason) : null,
+            h('strong', null, freshnessText),
           )
         }
         if (jobNode && job) {
           jobNode = h(React.Fragment, null, jobNode, job.output ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.log')), h('pre', { className: 'jci-output' }, job.output)) : null)
         }
+        const storageNode = h('div', { className: 'jci-index-storage' },
+          h('h3', { className: 'jci-index-storage-title' }, t('panel.storage.title')),
+          h('dl', { className: 'jci-index-storage-grid' },
+            h('div', { className: 'jci-index-storage-item' }, h('dt', null, t('panel.storage.db')), h('dd', null, formatBytes(storage.dbBytes))),
+            h('div', { className: 'jci-index-storage-item jci-index-storage-wal' }, h('dt', null, t('panel.storage.wal')), h('dd', null, formatBytes(storage.walBytes))),
+            h('div', { className: 'jci-index-storage-item' }, h('dt', null, t('panel.storage.shm')), h('dd', null, formatBytes(storage.shmBytes))),
+            h('div', { className: 'jci-index-storage-item' }, h('dt', null, t('panel.storage.total')), h('dd', null, formatBytes(storage.totalBytes))),
+            storage.source === 'core' && Number(storage.pageSize) > 0
+              ? h('div', { className: 'jci-index-storage-item' }, h('dt', null, t('panel.storage.freeEstimate')), h('dd', null, formatBytes(storage.freeBytesEstimate)))
+              : null,
+          ),
+          h('p', { className: 'jci-index-note' }, t('panel.storage.walHint')),
+          storage.source === 'core' && Number(storage.pageSize) > 0 ? h('p', { className: 'jci-index-note' }, t('panel.storage.freeHint')) : null,
+        )
+        const maintenance = project.maintenance && typeof project.maintenance === 'object' ? project.maintenance : null
+        const maintenanceBusy = busy === `maintenance:${key}`
+        const maintenanceState = maintenance && maintenance.state === 'checkpointing' ? 'checkpointing' : 'idle'
+        const receipt = maintenance && maintenance.last && typeof maintenance.last === 'object' ? maintenance.last : null
+        const maintenanceDisabled = running || !maintenance || !canCheckpointWal(project) || Boolean(busy) || Boolean(confirmRemove)
+        const maintenanceTitle = !maintenance ? undefined : (busy || running) ? t('panel.maintenance.busyHint') : t('panel.maintenance.cleanupTitle')
+        const maintenanceNode = maintenance ? h('div', { className: 'jci-index-maint' },
+          h('div', { className: 'jci-index-maint-head' },
+            h('h3', { className: 'jci-index-maint-title' }, t('panel.maintenance.title')),
+            h('span', { className: `jci-index-maint-state${maintenanceState === 'checkpointing' ? ' jci-index-maint-state-run' : ''}`, role: 'status' }, t(maintenanceState === 'checkpointing' ? 'panel.maintenance.checkpointing' : 'panel.maintenance.idle')),
+            h('button', { type: 'button', title: maintenanceTitle, className: 'jci-button jci-button-small', disabled: maintenanceDisabled, onClick: () => checkpointWal(project) }, maintenanceBusy || maintenanceState === 'checkpointing' ? t('panel.maintenance.cleanupBusy') : t('panel.maintenance.cleanup')),
+          ),
+          receipt ? h('div', { className: 'jci-index-maint-receipt', role: 'status' },
+            h('strong', null, t('panel.maintenance.last')),
+            h('span', { className: `jci-index-maint-tag jci-index-maint-tag-${receipt.status || 'failed'}` }, maintenanceStatusLabel(receipt, t)),
+            h('span', { className: 'jci-index-maint-tag' }, maintenanceTriggerLabel(receipt.trigger, t)),
+            h('span', null, t('panel.maintenance.reclaimed'), ' ', h('strong', null, formatBytes(receipt.reclaimedBytes))),
+            receipt.finishedAt ? h('span', null, t('panel.maintenance.finishedAt'), ' ', h('strong', null, formatIndexTime(receipt.finishedAt))) : null,
+            Number.isFinite(Number(receipt.durationMs)) ? h('span', null, t('panel.maintenance.duration'), ' ', h('strong', null, formatDurationMs(receipt.durationMs))) : null,
+            h('span', null, t('panel.maintenance.frames', { done: receipt.checkpointedFrames == null ? '—' : receipt.checkpointedFrames, log: receipt.logFrames == null ? '—' : receipt.logFrames })),
+            receipt.busy ? h('span', null, t('panel.maintenance.busyFlag')) : null,
+            receipt.message ? h('p', { className: 'jci-index-maint-message' }, t('panel.maintenance.reason', { message: receipt.message })) : null,
+          ) : h('p', { className: 'jci-index-maint-message' }, t('panel.maintenance.none')),
+        ) : null
         return h('article', { key, className: `jci-index-project jci-index-project-${project.state}` },
           h('div', { className: 'jci-index-project-head' },
             h('div', { className: 'jci-index-project-id' },
@@ -2153,6 +2347,8 @@ window.__ModuleLoader__.load({
             metric(t('panel.storage'), formatBytes(storage.totalBytes)),
             metric(t('panel.lastIndexed'), indexedText),
           ),
+          storageNode,
+          maintenanceNode,
           jobNode,
         )
       })
@@ -2380,7 +2576,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, INDEX_PANEL_ID },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID },
     }
   },
 })

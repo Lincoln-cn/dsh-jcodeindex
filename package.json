@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.5.2",
-  "description": "JCodeIndex 2.2.0 for DeepSeek Harness: a local MCP server, usage skill, settings card and standalone Code Index panel for Java/Spring projects. One core process schedules background indexes and reports freshness, progress and failures; bundled Java 21+ runtime.",
+  "version": "0.6.0",
+  "description": "JCodeIndex 2.5.0 for DeepSeek Harness: a local MCP server, usage skill, settings card and standalone Code Index panel for Java/Spring projects. One core process schedules background indexes and reports freshness, scope, storage, WAL maintenance, progress and failures; bundled Java 21+ runtime.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -19,7 +19,7 @@
     "client.js",
     "cordis.patch.yml",
     "skills/jcodeindex/SKILL.md",
-    "vendor/java-code-indexer-2.2.0.jar",
+    "vendor/java-code-indexer-2.5.0.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",

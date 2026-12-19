@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — 2026-12-19
+
+- 随包核心升级到 JCodeIndex **2.5.0**（`vendor/java-code-indexer-2.5.0.jar`，25,530,881 字节；SHA-256 `E1375737DD3A65CB3801F5669618ABDA57B2425CF76D295B077BDF2D4D88F8FC`）。MCP 启动继续使用 `--no-auto-index-on-start` 并传 `--project-root`，单项目 31 / 多项目 33 个工具，本次未增删工具。
+- 接入 2.5.0 新鲜度与范围指纹：Host 透传 `state/detection/message/notice`、`scope_fingerprint/current_scope_fingerprint`、`index_format_version` 等字段。面板区分最新 `fresh`、`stale` 的具体原因（`legacy` 旧格式、`scope_changed` 范围变化、`git_head`/`mtime` 等）以及 `unknown/config_error`；`config_error` 提示先修正范围配置而非盲重建。只有核心确认新鲜可读项目的统计计入就绪计数。
+- 面板新增存储与 WAL 维护视图：核心实测主库、WAL、SHM、物理总占用与空闲页估算；空闲项目可点「合并 WAL」，经 Host 调用核心 `POST /v1/maintenance`，共享核心项目锁，忙/维护中禁用，409 给出稍后重试提示，认证/应用错误不回退 CLI。展示 `maintenance.state` 与最近回执（保留/部分/失败、自动/手动触发、实际回收、耗时、日志帧数、消息）。全量重建后核心自动 TRUNCATE checkpoint，结果单独播报，部分/失败不掩盖索引成功；旧核心无该字段时优雅隐藏。WAL 清理不删数据库、不缩小主库。
+- 面板修复续：索引中或 WAL 合并期间每 1.5 秒轮询；刚提交任务或核心启动/短暂超时后自动恢复并用实时数据替换告警，空闲稳定时按需刷新。改为核心 2.5.0 后首次启动，已有旧格式/过期索引会如实显示 `stale`，需在面板重建一次以获得范围指纹与自动 WAL 收尾。
+- 测试：新增核心 2.5.0 回环客户端（维护请求、400/401/409/503、忙错误判定）与后端规范化/新鲜度/维护路由测试，更新 UI 帮助函数/文案/契约测试；`npm test` 共 **90** 项通过，`npm run smoke` 在真实 Java 21.0.7 + 2.5.0 jar 上验证单/多项目、异步重建与查询。中英文 README、SKILL、语言元数据、LICENSE、包自检同步到 0.6.0；兼容的最低自定义核心仍为 2.2.0，官方 2.5.0 原生资产未发布前不提供在线下载。
+
 ## 0.5.2 — 2026-12-19
 
 - 修复内置 `jcodeindex` 使用技能在 DSH 中加载失败：运行时注册现在保留正文 `content` 并同时提供必需的 `source: "runtime"`；单元测试的模拟技能注册也校验这两个字段，防止再次漏传。

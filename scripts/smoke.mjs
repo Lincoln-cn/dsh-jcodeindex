@@ -426,7 +426,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.2.0 进程）')
+console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.5.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

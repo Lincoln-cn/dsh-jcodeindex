@@ -6,24 +6,22 @@
 
 索引与查询都在本机完成，不调用大模型，也不需要账号。**正常使用不联网**。
 
-## 0.5.2 提供什么
+## 0.6.0 提供什么
 
-- **JCodeIndex 2.2.0 核心（随包）**：`vendor/java-code-indexer-2.2.0.jar`，Java 21+ 直接运行。2.2.0 的 MCP 服务器同时托管**唯一**的索引调度器；不再由一个 MCP 进程外面再并行启动第二个索引进程。
-- **内置使用技能可正常加载**：运行时注册 `jcodeindex` 时同时提供 DSH 要求的正文与来源字段（`source: "runtime"`），修复新版本 DSH 加载技能时报 `source must be a string` 的问题。真实项目中的引用/死代码等结果边界与省上下文用法已补进随包技能。
-- **独立的左侧栏「代码索引」面板**：默认固定在 DSH 导航栏，可用 DSH 自带功能取消固定。整页展示运行时、真实新鲜度、索引体积与任务阶段；可在面板中刷新、添加/移除 DSH 工作区、开始/重建/重试索引、查看本次日志与耗时。页面由自己的滚动区承载，工作区较多或展开日志后仍可滚轮滚动查看全部项目与页脚。
-- **真实新鲜度，不把旧索引报成“已就绪”**：核心以 `ready`（源码未变且可用的新索引）/ `stale`（索引过期）/ `empty` / `unknown` 等状态报告。面板只有对**新鲜可用**的索引计入「已就绪」和总符号/文件数；过期、不可用与未知分别显示，不混入就绪统计。
-- **真实进度**：不伪造百分比。后台索引显示核心给出的真实阶段（排队/扫描/解析/写入等）、已处理数与总数（核心提供时）、已用时、消息与输出日志。离开面板后任务继续；同项目已有任务会复用，不会重复启动。
-- **一个核心调度**：插件通过带 Bearer 鉴权的本机回环控制面提交/读取任务；MCP `reindex` 与控制面板共享同一任务表。启动时不为已有非空索引重复全量重建；仅为空的旧库通过核心做首次建索引。旧版无控制面的核心才降级到显式 CLI 重新索引，且认证/应用错误不会触发双进程回退。
-- **清晰的降级**：核心不可达、版本不兼容或控制文件尚未出现时，面板显示服务不可用，不把磁盘上的旧库伪装成新鲜；所有计数独立核算。
-- **保留 0.4 的完整能力**：工作区右键菜单（JCodeIndex 品牌图标）启用/重建/移除、内嵌设置卡片、DSH 工作区勾选、多项目、自动索引新加入的工作区、中英文界面。移除索引只取消跟踪，不删除源码或 `.jindexer`。
+- **JCodeIndex 2.5.0 核心（随包）**：`vendor/java-code-indexer-2.5.0.jar`，Java 21+ 直接运行。MCP 服务器同时托管**唯一**的索引调度器；启动参数 `--no-auto-index-on-start` 避免插件另起进程，MCP `reindex` 与面板共享同一个后台任务表。单项目仍为 31 个工具，多项目为 33 个（2.5.0 本次未增删工具）。
+- **新鲜度与范围指纹**：核心以 `state` / `detection` 报告 `fresh`（已确认新鲜）、`stale`（`mtime`/`git_head` 等检测到源码变动、`scope_changed` 范围变化、`legacy` 旧格式、`corrupt` 等）与 `unknown`（如 `config_error`）。面板只把**新鲜且可读**的索引计入「已就绪」及符号/文件总数；卡片展示 `scope_fingerprint` / `current_scope_fingerprint` 对应的范围变化与核心给出的具体原因。旧格式需完整重建；`config_error` 先修正包含/排除配置，恢复后范围未变无需重建。
+- **存储明细与 WAL 维护**：卡片展示核心实测的主库、`-wal`、`-shm` 与物理总占用，以及主库空闲页估算。WAL 待合并量非零是增量写入的正常现象；重建/全量索引完成后核心自动做一次 `TRUNCATE` checkpoint，并回传实际回收字节、状态、耗时与日志帧数。也可在空闲项目上点「合并 WAL」手动触发同一核心维护（不删除文件、不缩小主库；主库空间需核心执行深度压缩才释放）。
+- **独立的左侧栏「代码索引」面板**：默认固定在 DSH 导航栏，可用 DSH 自带功能取消固定。整页展示运行时、新鲜度、存储、真实任务阶段与日志；可添加/移除 DSH 工作区、后台重建、合并 WAL。页面自带纵向滚动区，项目较多或展开日志后仍能滚到全部卡片与页脚。运行中每 1.5 秒自动轮询真实阶段与维护状态；启动尚未就绪或短暂超时会自动恢复，不把历史磁盘统计当作实时新鲜数据。
+- **清晰的降级与实时进度**：不伪造百分比；显示核心给出的真实阶段、已处理/总数、已用时、日志。控制面不可达时提示具体原因，只显示明确标注的历史统计。认证/应用错误（含 `409 project_busy`）不会回退去并行启动 CLI；仅缺少兼容控制面的旧核心才允许显式旧版回退。离开页面后后台任务继续，同项目已有任务会复用。
+- **保留完整插件能力**：随包 `jcodeindex` 技能加载时同时提供 DSH 要求的正文与 `source: "runtime"`、结果边界与省上下文指南、工作区右键菜单（JCodeIndex 品牌图标）、设置卡片、多项目、新加入工作区自动索引、中英文界面与设置热应用。移除只取消跟踪，不删除源码或 `.jindexer`。
 
 ## 环境要求
 
 | 项 | 要求 |
 | --- | --- |
 | DSH | Desktop 0.3.0-rc.4 及以上（本插件在该版本实测） |
-| Java | 内置 2.2.0 jar 需要 Java 21+。`JAVA_HOME` 指向旧版本时，可在设置卡片填写 `javaPath` |
-| GraalVM 原生版（可选） | 需要 **2.2.0+** 的原生 `jindexer`，可在高级设置 `nativePath` 手工指定。**本插件发布时上游尚未发布 2.2.0 官方原生包**，因此设置里的在线下载按钮呈禁用说明，插件不会下载或冒充 2.1.1 为 2.2.0；已有 Java 21+ 即完整可用 |
+| Java | 内置 2.5.0 jar 需要 Java 21+。`JAVA_HOME` 指向旧版本时，可在设置卡片填写 `javaPath` |
+| GraalVM 原生版（可选） | 需要 **2.2.0+** 的原生 `jindexer`（完整新字段建议 2.5.0），可在高级设置 `nativePath` 手工指定。**本插件发布时上游尚未发布 2.5.0 官方原生包**，因此设置里的在线下载按钮呈禁用说明，插件不会下载冒充；已有 Java 21+ 即完整可用 |
 | OS | Windows 实测；其他平台的单元测试覆盖路径/运行时逻辑，但未在真实 DSH Desktop 验证 |
 
 ## 安装与更新
@@ -50,7 +48,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 | `runtimeMode` | `"auto" \| "java" \| "native"` | `"auto"` | 自动先试 Java 21+，否则兼容的原生版；`java`/`native` 只试对应项 |
 | `javaPath` | string | `""` | 首选 Java 可执行文件；填写后是严格候选，不合格不回退；留空才依次看 `JCODEINDEX_JAVA`、`JAVA_HOME`、`PATH` |
 | `nativePath` | string | `""` | 已有的 JCodeIndex 2.2.0+ GraalVM 原生可执行文件；旧版无控制面会被拒绝 |
-| `jarPath` | string | `""` | 覆盖内置核心 jar；留空使用随包 2.2.0。自定义核心必须兼容 2.2.0 控制面 |
+| `jarPath` | string | `""` | 覆盖内置核心 jar；留空使用随包 2.5.0。自定义核心最低兼容 2.2.0 控制面；存储详情、范围指纹和 WAL 维护需要 2.5.0 |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | 按需经 `mcp__jcodeindex__load_tools` 加载，或启动即全部可见 |
 | `startupTimeoutMs` | number | `60000` | MCP 启动超时（1000–300000） |
 | `toolCallTimeoutMs` | number | `600000` | 单次 MCP 工具调用超时（1000–3600000） |
@@ -62,11 +60,14 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 
 对助手说「用 JCodeIndex 查 `OrderService` 的调用链」「哪些配置键绑定到 `PaymentProperties`」「改这个 Bean 前哪些调用方受影响」即可。工具前缀为 `mcp__jcodeindex__`；按需模式下先调用 `mcp__jcodeindex__load_tools({tools:[原始名...]})`。完整速查见 [SKILL.md](skills/jcodeindex/SKILL.md)。
 
-### 2.2.0 的调用约定
+### 2.5.0 的调用约定
 
 - `reindex` 是**异步**的：返回 `status:"accepted"` 与 `job.job_id`；随后用 `index_status({job_id})` 轮询，看嵌套 `job.status` 从 `queued → running → succeeded | failed`。不要仅凭顶层 accepted 判断完成，也无需重复调用 `reindex`（同项目已有任务会复用）。
-- 查询前看 `index_status.state/detection/indexing`。普通查询结果若带 `index_notice`（过期、旧格式或后台索引中），要先提示结果可能不完整，不能把空结果当“没有引用/没有调用”。
-- `legacy` 旧格式索引第一次需要完整重建；`stale` 表示源码较上次索引有变化，可重建更新。
+- 查询前看 `index_status.state/detection/indexing`。普通查询结果若带 `index_notice`（见下方状态说明），要先提示结果可能不完整，不能把空结果当“没有引用/没有调用”。`fresh` 也不代表运行期事实，最终仍需读源码与运行时验证。
+- `state=stale` 的 `detection`：`legacy` 旧格式（`index_format_version` 缺失或 < 3）需要一次完整重建；`scope_changed` 表示包含/排除范围指纹与建索引时不同；`git_head`、`mtime`、`git_commit_and_mtime` 等表示源码变化，重建更新。`unknown/config_error` 先修正范围配置。`fresh/scope_changed/legacy/config_error` 的提示均以核心报告为准。
+- 新增只读展示字段：`index_status`、`/v1/overview` 的项目项与 `health.project_stats[]` 含 `storage`（`dbBytes/walBytes/shmBytes/totalBytes/pageSize/pageCount/freelistPages/freeBytesEstimate`）、`maintenance`（`state:idle|checkpointing` 与 `last` 回执）、`scope_fingerprint/current_scope_fingerprint`、`index_format_version`。这些是观测值，插件不会写 SQLite。
+- 全量重建结束会自动执行 `TRUNCATE` WAL checkpoint 并回传 `job.maintenance` / `index_status.maintenance.last`：`status=done|partial|failed`，`before/after`、`reclaimedBytes`、`logFrames/checkpointedFrames/durationMs/finishedAt/message`、`trigger=auto_reindex|manual`。`partial` 表示 WAL 暂被其他连接占用，索引仍可用，可稍后重试。增量写入不再做阻塞式 TRUNCATE，非零 WAL 属正常。
+- 手动 WAL 合并由插件向核心 `POST /v1/maintenance` 发送 `{action:"checkpoint_truncate", project?}`（单项目可省略 project）。它与核心任务共享项目锁：索引中或维护中返回忙，不会启动 CLI 旁路写入。该操作只合并/截断可释放 WAL，不缩小主库、不删除数据库；空闲页空间要核心深度压缩（VACUUM）才释放。
 - 新增 `find_conditional_beans`（按 `config_overrides` 评估 `@ConditionalOnProperty`；未给属性一律 `unknown`，Bean/missing/class/profile 条件不猜测）与 `trace_config_key`（从配置定义追到 `@ConfigurationProperties`、字段级 `@Value` 和环境字面量读取）。
 - `find_config_bindings` 现在覆盖 `@ConfigurationProperties`、字段级 `@Value`、`Environment` 字面量读取；`get_call_graph` 返回 `match_mode` 与 `coverage.complete=false`，名称级近似会明确提示；`search_code` 支持 `regex`、`include`/`exclude`、`offset`/`limit`、生产/测试分组，并标注是本地扫描结果，不代表运行期行为。
 
@@ -81,11 +82,11 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 
 ## 「代码索引」面板
 
-- 顶栏：刷新状态、添加工作区、打开设置。索引进行中每 1.5 秒自动刷新真实阶段、计数与用时；启动时控制面尚未就绪或请求失败每 2 秒自动重试，旧核心回退每 2.5 秒刷新任务状态；空闲时只在你点击刷新或执行操作后更新。
-- 概览：跟踪项目数、已就绪数、索引中、过期、不可用/未知、已就绪符号总数、文件总数与磁盘占用（`index.db` + WAL/SHM）。只有新鲜就绪项目的统计计入总数。
-- 项目卡片：名称、根目录、状态、符号/文件/引用/代码块数、索引体积、上次索引；显示核心给出的新鲜度原因、阶段和真实计数。过期/不可用/未知有单独提示，不伪装为绿色就绪。
-- 操作：开始/重建索引（异步提交）、重试、移除（二次确认，仅取消跟踪）；核心控制面不可用或无兼容原生时禁用并解释原因。若核心不可达但计划仍可用，界面显示降级说明并允许旧版 CLI 显式索引。
-- 添加工作区对话框只列出尚未跟踪的 DSH 工作区；添加后自动提交索引并显示结果。
+- 顶栏：刷新状态、添加工作区、打开设置。索引进行中或核心正在合并 WAL 时每 1.5 秒自动刷新真实阶段、计数、维护状态与用时；启动时控制面尚未就绪、刚提交任务尚未出现或请求失败时自动重试，恢复后立即用实时数据替换告警，旧核心回退每 2.5 秒刷新任务状态；空闲稳定时只在你点击刷新或执行操作后更新。
+- 概览：跟踪项目数、已就绪数、索引中、过期、不可用/未知、已就绪符号/文件总数、WAL 待合并总量、空闲页估算、物理占用（`index.db` + WAL + SHM）。只有核心确认新鲜就绪且可读项目的统计计入就绪符号/文件总数；磁盘占用仍按实际文件汇总。
+- 项目卡片：名称、根目录、状态、符号/文件/引用/代码块数、上次索引；显示核心的范围变化/旧格式/配置错误等具体原因、阶段和真实计数。新增存储明细（主库、WAL、SHM、物理总计、空闲页估算）与「空间维护」区：维护状态、最近回执（保留/部分/失败标签、触发方式、实际回收、完成时间、耗时、日志帧/已检查帧、忙碌标记、消息）；无回执的旧核心不显示该区。
+- 操作：开始/重建索引（异步提交）、重试、移除（二次确认，仅取消跟踪）、合并 WAL（核心空闲时才可点）；核心控制面不可用或无兼容原生时禁用并解释原因。若核心不可达但计划仍可用，界面显示降级说明并允许旧版 CLI 显式索引。索引结果若带自动 WAL 维护回执，会单独播报回收结果；`partial/failed` 不掩盖索引成功。
+- 添加工作区对话框只列出尚未跟踪的 DSH 工作区；添加后自动提交索引并显示结果。首次启动 `stale`/`legacy` 的既有索引需要用户点一次重建；重建后的全量索引才带范围指纹和自动 WAL 收尾。
 
 ## 架构与隐私
 
@@ -93,16 +94,16 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 DSH Host
  ├─ lib/index.js       Host：MCP/skills、同源 /api/jcodeindex/rpc、配置热应用
  ├─ lib/core-client.js 读取 <dataDir>/control.json，经回环 HTTP+Bearer 访问核心
- ├─ lib/runtime.js     Java 21+ 探测；2.2.0+ 原生兼容检查（官方资产未发布时禁用下载）
+ ├─ lib/runtime.js     Java 21+ 探测；2.2.0+ 原生兼容检查（官方 2.5.0 资产未发布时禁用下载）
  ├─ client.js          设置卡片 + 左侧「代码索引」整页面板 + 右键菜单
- └─ vendor/java-code-indexer-2.2.0.jar
+ └─ vendor/java-code-indexer-2.5.0.jar
         └─ MCP stdio + 127.0.0.1 随机端口控制面 + 单一索引任务表
 ```
 
-- 内置核心是 2.2.0 本地构建的 shaded jar，字节数 **25,472,147**，SHA-256：`7E1296E9233077CDA6E27497A1C68C1818DEFCDD5A8A767CAC53B038349815D9`。它根据本地 JCodeIndex 2.2.0 插件集成约定提供 MCP 与控制面；本插件不声称该 jar 与尚未发布的官方二进制字节相同。
+- 内置核心是 2.5.0 本地构建的 shaded jar，字节数 **25,530,881**，SHA-256：`E1375737DD3A65CB3801F5669618ABDA57B2425CF76D295B077BDF2D4D88F8FC`。它按本地 JCodeIndex 2.5.0 插件集成报告提供 MCP、范围指纹、存储/WAL 观测与 `/v1/maintenance`；本插件不声称该 jar 与尚未发布的官方二进制字节相同。
 - 核心启动时在其顶层数据目录写 `control.json`（回环端口、随机令牌、pid、版本）。插件每次请求都重读，不缓存凭据，不在错误/日志中输出令牌；只接受 `127.0.0.1` 与协议版本 1。旧 2.1.1 核心没有该文件，因此不会新建并行索引进程，只告警并显示不可用/受限的旧版回退。
 - 多项目控制文件位于生成的 workspace 目录下的 `.jindexer/`；各项目自己的数据库仍在 `<root>/.jindexer/`。插件读取 SQLite 只用只读连接，不修改数据库。
-- DSH 页面经同源 `/api/jcodeindex/rpc` 访问 Host，Host 经本机回环访问核心。需要联网的只有你显式触发的原生包下载；**2.2.0 官方原生资产尚未发布，当前不会下载**。
+- DSH 页面经同源 `/api/jcodeindex/rpc` 访问 Host，Host 经本机回环访问核心。需要联网的只有你显式触发的原生包下载；**2.5.0 官方原生资产尚未发布，当前不会下载**。插件最低兼容已有的 2.2.0+ 原生程序，但完整的新鲜度/存储/WAL 能力建议使用 2.5.0；2.1.1 原生程序没有控制面会被拒绝。
 - 禁用/卸载插件不会自动删除源码索引、workspace 配置或下载的原生版。不要把密钥写进 `env`。
 
 ## 排错
@@ -111,9 +112,10 @@ DSH Host
 | --- | --- |
 | 面板显示「服务不可用」/红色 | 查看提示：核心可能在启动中，稍后点刷新；长期不可用检查 DSH 日志、MCP 是否注册、`javaPath`/`jarPath`。认证失败不会自动回退到 CLI；需刷新页面或重启插件 |
 | 卡片是旧样式、没有「代码索引」 | 按 DSH 顶栏刷新按钮重载客户端；Host 更新后浏览器不会凭空更新已加载的 JS |
-| 面板显示「已过期 stale」 | 点卡片的「重建索引」；它是异步任务，观察真实阶段与日志，结束后自动刷新统计 |
+| 面板显示「已过期 stale」 | 点卡片的「重建索引」；它是异步任务，观察真实阶段与日志，结束后自动刷新统计。提示旧格式 `legacy` 时必须完整重建；范围变化 `scope_changed` 也按核心建议重建；配置错误 `config_error` 先修正 `.jindexer/config.yaml` 的范围规则 |
 | 面板显示「不可用/未知」 | 核心新鲜度无法确认，不要当作已就绪；查运行中任务/控制面状态，必要时重建 |
-| 原生下载按钮禁用 | 2.2.0 官方 GraalVM 构建未发布。使用 Java 21+，或自行准备可见的 2.2.0+ `jindexer` 填 `nativePath`；2.1.1 原生程序不兼容 |
+| WAL 待合并量非零 | 这是增量索引后的正常状态，不表示索引损坏；点「合并 WAL」或等下一次全量重建由核心自动收尾。`partial`/忙时稍后重试；主库空闲页需深度压缩才会缩小 |
+| 原生下载按钮禁用 | 2.5.0 官方 GraalVM 构建未发布。使用 Java 21+，或自行准备可见的 2.2.0+ `jindexer` 填 `nativePath`；2.1.1 原生程序不兼容 |
 | 报 Java 版本不足 | 安装 JDK 21+，把 `javaPath` 指向它或修正 `JAVA_HOME` |
 | 工具没有出现 | 确认已跟踪工作区且运行时可用；保存或勾选后会自动热应用 MCP |
 | `reindex` 返回 accepted 但尚未完成 | 正常：用 `index_status` 的 `job.status` 或面板查看进度；无需重复 reindex |

@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import {
-  createControlCenter, deriveProjectState, inspectIndexStorage, normalizeConfig, readIndexStats,
+  createControlCenter, deriveProjectState, inspectIndexStorage, normalizeConfig, normalizeCoreJob,
+  normalizeCoreMaintenance, normalizeCoreReceipt, normalizeCoreStorage, readIndexStats,
 } from '../lib/index.js'
 
 function seedIndex(root, counts = {}) {
@@ -86,7 +87,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '2.2.0')
+  assert.equal(result.version, '2.5.0')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
@@ -109,4 +110,192 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   assert.equal(denied.runtimeReady, false)
   assert.ok(denied.error.length > 0)
   assert.equal(denied.projects.length, 2)
+})
+
+test('core 2.5.0 normalizers preserve storage, maintenance receipts, triggers and job progress fields', () => {
+  const receipt = {
+    project: 'alpha', action: 'checkpoint_truncate', trigger: 'auto_reindex', status: 'done', busy: false,
+    logFrames: 12, checkpointedFrames: 12, durationMs: 3,
+    before: { dbBytes: 300000, walBytes: 12000, totalBytes: 312000 },
+    after: { dbBytes: 300000, walBytes: 0, totalBytes: 300000 },
+    reclaimedBytes: 12000, finishedAt: 1797672600000, message: '',
+  }
+  assert.deepEqual(normalizeCoreReceipt(receipt, { name: 'ignored-when-receipt-has-project' }), receipt)
+  const partial = { ...receipt, project: '', status: 'partial', busy: true, message: 'database is busy', trigger: 'manual' }
+  const named = normalizeCoreReceipt(partial, { name: 'beta' })
+  assert.equal(named.project, 'beta')
+  assert.equal(named.status, 'partial')
+  assert.equal(named.busy, true)
+  assert.equal(named.message, 'database is busy')
+  assert.equal(named.trigger, 'manual')
+  assert.equal(normalizeCoreReceipt(null), null)
+  assert.equal(normalizeCoreReceipt({}, {}).reclaimedBytes, 0)
+  assert.equal(normalizeCoreReceipt({}, {}).durationMs, null)
+
+  assert.deepEqual(normalizeCoreMaintenance({ state: 'idle', last: receipt }, { name: 'alpha' }), { state: 'idle', last: receipt })
+  assert.deepEqual(normalizeCoreMaintenance({ last: null }), { state: 'idle', last: null })
+  assert.equal(normalizeCoreMaintenance(undefined), null)
+  assert.equal(normalizeCoreMaintenance(null), null)
+
+  const fallback = { exists: true, dbBytes: 100, walBytes: 10, shmBytes: 5, totalBytes: 115 }
+  assert.deepEqual(normalizeCoreStorage({ dbBytes: 300000, walBytes: 12000, shmBytes: 32768, totalBytes: 344768, pageSize: 4096, pageCount: 80, freelistPages: 4, freeBytesEstimate: 16384 }, fallback), {
+    exists: true, source: 'core', dbBytes: 300000, walBytes: 12000, shmBytes: 32768, totalBytes: 344768,
+    pageSize: 4096, pageCount: 80, freelistPages: 4, freeBytesEstimate: 16384,
+  })
+  assert.deepEqual(normalizeCoreStorage(undefined, fallback), { ...fallback, source: 'disk' })
+  assert.equal(normalizeCoreStorage({ dbBytes: 0, walBytes: 0, shmBytes: 0 }, { exists: false }).exists, false)
+
+  const job = normalizeCoreJob({
+    job_id: 'job-2.5', project: 'alpha', trigger: 'manual', status: 'succeeded', phase: 'completed_embedding',
+    current: 1055, total: 1055, started_at: 100, finished_at: 250, duration_ms: 150,
+    files_processed: 1055, files_updated: 12, symbols_count: 1706, message: '写入索引',
+    maintenance: partial,
+  }, { name: 'alpha', root: 'D:/alpha', key: 'd:/alpha' })
+  assert.equal(job.state, 'success')
+  assert.equal(job.backend, 'core')
+  assert.equal(job.trigger, 'manual')
+  assert.equal(job.phase, 'completed_embedding')
+  assert.equal(job.current, 1055)
+  assert.equal(job.total, 1055)
+  assert.equal(job.filesUpdated, 12)
+  assert.equal(job.symbolsCount, 1706)
+  assert.equal(job.maintenance.status, 'partial')
+  assert.equal(job.maintenance.trigger, 'manual')
+  assert.equal(job.maintenance.busy, true)
+  assert.equal(normalizeCoreJob({ state: 'running', started_at: 1 }, { root: 'D:/old' }).maintenance, null)
+})
+
+test('overview trusts a live 2.5 core for freshness, scope, storage, maintenance and terminal job receipt', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-250-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const alpha = join(root, 'alpha')
+  const beta = join(root, 'beta')
+  const gamma = join(root, 'gamma')
+  mkdirSync(alpha); mkdirSync(beta); mkdirSync(gamma)
+  seedIndex(alpha, { symbols: 7, files: 3, chunks: 9, references: 11, lastIndexedAt: 1797669037566 })
+  const rawReceipt = {
+    project: 'beta', action: 'checkpoint_truncate', trigger: 'auto_reindex', status: 'partial', busy: true,
+    logFrames: 20, checkpointedFrames: 12, durationMs: 107,
+    before: { dbBytes: 2048, walBytes: 1024, totalBytes: 3072 }, after: { dbBytes: 2048, walBytes: 333, totalBytes: 2381 },
+    reclaimedBytes: 691, finishedAt: 1797672600000, message: 'database is busy; retry later',
+  }
+  const coreOverview = {
+    version: '2.5.0', mode: 'multi', default_project: 'alpha',
+    projects: [
+      {
+        name: 'alpha', root: alpha, state: 'fresh', detection: 'fresh', symbols: 7, files: 3, chunks: 9,
+        last_indexed_at: 1797669037566, index_format_version: 3, indexing: false,
+        scope_fingerprint: 'scope-v1:aaa', current_scope_fingerprint: 'scope-v1:aaa',
+        storage: { dbBytes: 6246400, walBytes: 28872, shmBytes: 32768, totalBytes: 6308040, pageSize: 4096, pageCount: 1525, freelistPages: 12, freeBytesEstimate: 49152 },
+        maintenance: { state: 'idle', last: { ...rawReceipt, project: 'alpha', trigger: 'manual', status: 'done', busy: false, reclaimedBytes: 28872, message: '' } },
+        job: null,
+      },
+      {
+        name: 'beta', root: beta, state: 'stale', detection: 'scope_changed', symbols: 10, files: 2, chunks: 3,
+        last_indexed_at: 1797669000000, index_format_version: 3, indexing: false,
+        scope_fingerprint: 'scope-v1:old', current_scope_fingerprint: 'scope-v1:new',
+        storage: { dbBytes: 2048, walBytes: 333, shmBytes: 32768, totalBytes: 35149, pageSize: 4096, pageCount: 1, freelistPages: 0, freeBytesEstimate: 0 },
+        maintenance: { state: 'idle', last: rawReceipt },
+        job: { job_id: 'job-beta', project: 'beta', trigger: 'auto_reindex', status: 'succeeded', phase: 'completed', current: 20, total: 20, started_at: 100, finished_at: 207, duration_ms: 107, maintenance: rawReceipt },
+      },
+      {
+        name: 'gamma', root: gamma, state: 'unknown', detection: 'config_error', symbols: 0, files: 0, chunks: 0,
+        message: '扫描范围配置非法：include_patterns 必须是字符串列表；沿用上一次有效配置。',
+        storage: { dbBytes: 0, walBytes: 0, shmBytes: 0, totalBytes: 0, pageSize: 4096, pageCount: 0, freelistPages: 0, freeBytesEstimate: 0 },
+        maintenance: { state: 'idle', last: null }, job: null,
+      },
+    ],
+  }
+  const raw = normalizeConfig({ runtimeMode: 'java', javaPath: join(root, 'fake-java.exe'), projects: [{ name: 'alpha', root: alpha }, { name: 'beta', root: beta }, { name: 'gamma', root: gamma }] })
+  const options = {
+    env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'),
+    probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }),
+    runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
+    spawn: () => { throw new Error('overview must not spawn a CLI process') },
+    coreClient: { overview: async () => coreOverview },
+  }
+  const center = createControlCenter({}, raw, null, options)
+  t.after(() => center.dispose())
+  const view = await center.dispatch({ action: 'overview' })
+  assert.equal(view.ok, true)
+  assert.equal(view.version, '2.5.0')
+  assert.equal(view.service.available, true)
+  assert.equal(view.service.version, '2.5.0')
+  assert.equal(view.service.mode, 'multi')
+  assert.deepEqual(view.projects.map((project) => project.state), ['ready', 'stale', 'unknown'])
+
+  const [a, b, g] = view.projects
+  assert.equal(a.storage.source, 'core')
+  assert.equal(a.storage.dbBytes, 6246400)
+  assert.equal(a.storage.walBytes, 28872)
+  assert.equal(a.storage.totalBytes, 6308040)
+  assert.equal(a.storage.pageCount, 1525)
+  assert.equal(a.storage.freelistPages, 12)
+  assert.equal(a.storage.freeBytesEstimate, 49152)
+  assert.equal(a.maintenance.state, 'idle')
+  assert.equal(a.maintenance.last.status, 'done')
+  assert.equal(a.maintenance.last.trigger, 'manual')
+  assert.equal(a.freshness.detection, 'fresh')
+  assert.equal(a.freshness.scopeFingerprint, 'scope-v1:aaa')
+  assert.equal(a.stats.symbols, 7)
+  assert.equal(a.job, null)
+
+  assert.equal(b.maintenance.last.status, 'partial')
+  assert.equal(b.maintenance.last.busy, true)
+  assert.equal(b.maintenance.last.message, 'database is busy; retry later')
+  assert.equal(b.job.state, 'success')
+  assert.equal(b.job.maintenance.status, 'partial')
+  assert.equal(b.job.maintenance.reclaimedBytes, 691)
+  assert.equal(b.freshness.detection, 'scope_changed')
+  assert.equal(b.freshness.scopeFingerprint, 'scope-v1:old')
+  assert.equal(b.freshness.currentScopeFingerprint, 'scope-v1:new')
+
+  assert.equal(g.freshness.detection, 'config_error')
+  assert.match(g.freshness.reason, /扫描范围配置非法/)
+  assert.match(g.stats.reason, /扫描范围配置非法/)
+  assert.equal(g.maintenance.last, null)
+})
+
+test('checkpointWal routes to the live core only, targets the right project and never falls back to CLI', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-maintenance-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const alpha = join(root, 'alpha')
+  mkdirSync(alpha)
+  seedIndex(alpha, { symbols: 1, files: 1 })
+  const raw = normalizeConfig({ runtimeMode: 'java', javaPath: join(root, 'fake-java.exe'), projects: [{ name: 'alpha', root: alpha }] })
+  const calls = []
+  const receipt = { project: 'alpha', action: 'checkpoint_truncate', trigger: 'manual', status: 'done', busy: false, logFrames: 4, checkpointedFrames: 4, durationMs: 2, before: { dbBytes: 100, walBytes: 20, totalBytes: 120 }, after: { dbBytes: 100, walBytes: 0, totalBytes: 100 }, reclaimedBytes: 20, finishedAt: 123, message: '' }
+  let failure = null
+  const options = {
+    env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'),
+    probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }),
+    runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
+    spawn: () => { throw new Error('maintenance must never spawn a legacy jindexer') },
+    controlReadyTimeoutMs: 20,
+    coreClient: {
+      overview: async (dataDir) => { calls.push(['overview', dataDir]); return { projects: [{ name: 'alpha', root: alpha }] } },
+      maintenance: async (dataDir, options) => { calls.push(['maintenance', dataDir, options]); if (failure) throw failure; return receipt },
+      reindex: async () => { throw new Error('checkpointWal must not reindex') },
+    },
+  }
+  const center = createControlCenter({}, raw, null, options)
+  t.after(() => center.dispose())
+  const done = await center.dispatch({ action: 'checkpointWal', path: alpha })
+  assert.equal(done.ok, true)
+  assert.deepEqual(done.receipt, receipt)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0][0], 'overview')
+  assert.equal(calls[1][0], 'maintenance')
+  assert.deepEqual(calls[1][2], { action: 'checkpoint_truncate', project: 'alpha' })
+  assert.equal(typeof calls[1][1], 'string')
+
+  await assert.rejects(center.dispatch({ action: 'checkpointWal', path: join(root, 'not-tracked') }), /该目录尚未加入 JCodeIndex/)
+  await assert.rejects(center.dispatch({ action: 'checkpointWal' }), /缺少要清理 WAL 的项目目录/)
+
+  failure = Object.assign(new Error('JCodeIndex 控制面请求失败：project_busy：busy'), { code: 'CONTROL_BUSY', httpStatus: 409, serviceCode: 'project_busy', busy: true })
+  await assert.rejects(center.dispatch({ action: 'checkpointWal', path: alpha }), (error) => {
+    assert.equal(error.code, 'CONTROL_BUSY')
+    assert.equal(error.busy, true)
+    return true
+  })
 })

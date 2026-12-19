@@ -4,7 +4,7 @@ description: 使用 JCodeIndex 本地索引理解和导航 Java/Spring 项目：
 ---
 # JCodeIndex 代码索引使用指南
 
-JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。运行时优先用 Java 21+（内置 2.2.0 jar）；`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（官方 2.2.0 原生包未发布时用 Java）。索引来自本地源码解析，不调用大模型。
+JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。运行时优先用 Java 21+（内置 2.5.0 jar）；`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段建议 2.5.0；官方 2.5.0 原生包未发布时用 Java）。索引来自本地源码解析，不调用大模型。
 
 ## 一、先确认工具可用
 
@@ -14,13 +14,13 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ## 一·五、运行时、新鲜度与工作区
 
 - **工作区**：推荐用户在左侧「代码索引」面板添加工作区，或在 DSH 工作区目录右键启用，或在设置卡片勾选；无需手动填写 `projectRoot`。DSH 已登记但尚未跟踪的工作区可在面板里勾选，添加会写入插件 `projects` 并自动提交索引。移除只取消跟踪，不删 `.jindexer`。多项目时绝大多数工具接受 `project`，不传用默认项目。
-- **独立面板**：左侧栏「代码索引」展示每个项目真实状态（就绪/已过期/不可用/未知/索引中/空白/失败）、符号/文件/引用/代码块、体积、上次索引时间、实际阶段、已用时与日志。只有新鲜就绪索引计入就绪统计和符号/文件总数；过期/不可用不能当成就绪。面板可在无核心时显示「服务不可用」；核心可回退旧版 CLI 时显示降级说明。任务离开面板继续，同项目已有任务会复用。
-- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。上游发布 2.2.0 官方原生资产之前，设置里的下载按钮呈禁用说明，不要声称已下载或可用；优先让用户安装/指定 Java 21+。
+- **独立面板**：左侧栏「代码索引」展示每个项目真实状态（已就绪/已过期/不可用/未知/索引中/空白/失败）、符号/文件/引用/代码块、上次索引时间、实际阶段、已用时与日志。2.5.0 还展示存储明细（主库、WAL、SHM、物理总占用、空闲页估算）与 WAL 收尾维护记录。只有核心确认新鲜可读的索引计入就绪统计和符号/文件总数；过期/不可用/未知不能当成就绪。面板可在无核心时显示「服务不可用」；核心可回退旧版 CLI 时显示降级说明。任务离开面板继续，同项目已有任务会复用。
+- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。上游发布 2.5.0 官方原生资产之前，设置里的下载按钮呈禁用说明，不要声称已下载或可用；优先让用户安装/指定 Java 21+。
 
 ## 二、推荐工作顺序
 
-1. **先看新鲜度**：调用 `index_status`，重点看 `state`（`empty`/`stale`/`fresh`/`unknown`）、`detection`（`none`/`legacy`/`mtime`/`git_commit_and_mtime`/…）、`indexing`、`job`、`notice` 与符号/文件数。必要时 `health`。`legacy` 旧格式或 `stale` 过期需要重建后才能信任查询结果。
-2. **需要更新时调用异步 `reindex`**：返回 `status:"accepted"` 只表示受理；从 `job.job_id` 取任务 ID，用 `index_status(job_id=…)` 轮询嵌套 `job.status`：`queued → running → succeeded | failed`。完成后看 `files_processed`、`symbols_count`、`duration_ms`；失败看 `error`。重复调用会复用进行中任务，不要并发重复提交。多项目指定 `project`。刚添加的新项目通常已自动提交，先查 `index_status`，不要立刻重复触发；已有新鲜数据直接查询，无需每次重建。
+1. **先看新鲜度**：调用 `index_status`，重点看 `state`（`empty`/`stale`/`fresh`/`unknown`）、`detection`（`none`/`legacy`/`mtime`/`git_head`/`scope_changed`/`config_error`/…）、`indexing`、`job`、`notice`、`message` 与符号/文件数。必要时 `health`。`stale` 的 `legacy` 旧格式（`index_format_version` 缺失或 <3）需要一次完整重建；`scope_changed` 表示 `scope_fingerprint` 与 `current_scope_fingerprint` 不一致（包含/排除范围变了），按核心建议重建；`config_error` 先让用户修正项目 `.jindexer/config.yaml` 的范围规则，恢复后范围一致则无需重建。`fresh` 只是结构索引新鲜，不等于运行期事实。
+2. **需要更新时调用异步 `reindex`**：返回 `status:"accepted"` 只表示受理；从 `job.job_id` 取任务 ID，用 `index_status(job_id=…)` 轮询嵌套 `job.status`：`queued → running → succeeded | failed`。完成后看 `files_processed`、`symbols_count`、`duration_ms`、`job.maintenance`；失败看 `error`。重复调用会复用进行中任务，不要并发重复提交。多项目指定 `project`。刚添加的新项目通常已自动提交，先查 `index_status`，不要立刻重复触发；已有新鲜数据直接查询，无需每次重建。
 3. **按任务选工具**：见速查。若普通查询返回 `index_notice`，先读其 `state/indexing/message`：可能旧格式、过期或后台索引中，这时结果可能不完整，应等待/重建后再确认；**空结果不能证明没有引用或调用**。
 4. **交叉核对并读源码**：结构结果只是线索，不替代 `read` 或文本搜索。结合 `index_status` 返回的源码版本/时间、查询结果的 `index_notice`、`coverage` 与 `match_mode` 判断证据强度；修改代码或下结论前看真实相关行。**空引用/空调用只能说明索引里没找到，不能证明不存在。** 同一会话复用已确认的结论，避免重复全量扫描。
 
@@ -31,9 +31,9 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ### 项目与索引
 - `list_projects`：列出项目（仅多项目）。
 - `list_modules`：列出模块/子模块。
-- `health`：服务存活、版本、运行时与各项目统计。
-- `index_status`：新鲜度与统计；参数 `job_id`、`project`。返回 `state/detection/indexing/job/index_notice?/notice/health` 等。
-- `reindex`：**异步**提交/复用后台重建任务；参数仅多项目 `project`。按上文用 `index_status` 轮询。
+- `health`：服务存活、版本、运行时与各项目统计（2.5.0 的 `project_stats[]` 含 `storage` 与 `maintenance`）。
+- `index_status`：新鲜度、范围、存储与统计；参数 `job_id`、`project`。返回 `state/detection/indexing/job/index_notice?/notice/health`，以及 `scope_fingerprint/current_scope_fingerprint`、`storage`、`maintenance`、`index_format_version` 等。
+- `reindex`：**异步**提交/复用后台重建任务；参数仅多项目 `project`。按上文用 `index_status` 轮询。完成后 `job.maintenance` 可能带自动 WAL 收尾回执（`status:done|partial|failed`、`reclaimedBytes`、`durationMs` 等）。
 
 ### 符号、引用与调用
 - `search_symbols`：按 `query`（可 `*`）、`kind`、`annotation`、`limit` 查定义。
@@ -70,6 +70,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ## 四、结果使用与排错
 
 - 结果带 `index_notice` 或为过期的：先处理索引，再下“无引用/无调用”的强结论。首次为空可换简单名、通配、放宽过滤、核对 `project` 或重建后再试。
+- **WAL 不是数据库损坏**：增量索引后 `storage.walBytes` 非零正常。全量重建会由核心自动执行一次 TRUNCATE checkpoint 并返回回执；需要手动合并可让用户在面板对空闲项目点「合并 WAL」（走核心维护接口，同项目共享锁；忙时返回 409 要稍后重试，不能另起 CLI 写入）。`partial/failed` 的回执要如实转述，索引成功与 WAL 收尾是两件事。WAL 清理只回收日志帧，不缩小主库；主库空闲页要核心深度压缩才释放。不要把 `storage.freeBytesEstimate` 当成磁盘实际可释放字节。
 - 报连接/启动/`mcp-manager`：确认插件启用、路径存在、运行时可用（Java 21+ 或兼容原生）、内置 jar 未被隔离。让用户在设置或「代码索引」面板查看状态。配置保存会自动热应用 MCP，无需重启插件；原生模式不传 `javaPath/jarPath`。原生旧版会被拒绝，不要建议用 2.1.1 原生替代。
 - `SQLITE_CORRUPT_VTAB` 或数据库 malformed：停止/禁用插件，把对应项目根 `.jindexer/` 下 `index.db`、`index.db-shm`、`index.db-wal` 移到备份，重新启用后重建；不会影响源码。
 - 工具调用超时：大项目首次异步索引可等；`toolCallTimeoutMs` 可调大。不要每次查询前都 `reindex`，先看 `index_status`。

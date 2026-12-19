@@ -6,24 +6,22 @@ Bring [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) local Java indexi
 
 Parsing, indexing and queries stay on your machine. No model is called and no account is needed. **Normal use is offline.**
 
-## What 0.5.2 provides
+## What 0.6.0 provides
 
-- **Bundled JCodeIndex 2.2.0 core**: `vendor/java-code-indexer-2.2.0.jar`, running on Java 21+. The 2.2.0 MCP process owns the **single** index scheduler instead of spawning a second indexing process beside itself.
-- **The bundled usage skill loads again**: runtime registration now supplies both the skill body and DSH's required `source: "runtime"` field, fixing `source must be a string` on newer DSH. The guide now also explains confidence limits and context-saving usage for real repositories.
-- **Standalone left-sidebar Code Index panel**: pinned by default (unpin with DSH's native controls). It shows runtime state, real freshness, disk usage, index counts, real job phases, elapsed time and logs. Refresh, add/remove DSH workspaces, start/rebuild/retry indexing and inspect the latest run from one page. The page owns its vertical scroll area, so all projects, expanded logs and the footer stay reachable with the mouse wheel even when the list is long.
-- **Real freshness, never stale-as-ready**: the core reports `fresh`/fresh, `stale`, `empty`, `unknown` and failure states. Only fresh, usable indexes count toward ready projects and symbol/file totals. Stale, unavailable and unknown projects remain visibly separate.
-- **Real progress**: no invented percentage. The panel displays the core's phase (queued/scanning/parsing/writing), real counts when supplied, elapsed time, messages and captured output. Jobs continue after leaving the page; a job for the same project is reused, not duplicated.
-- **One core scheduler**: the plugin submits and reads jobs through an authenticated loopback control plane. MCP `reindex` and the panel share one job table. Startup does not rebuild non-empty existing indexes; only empty stores are initialized through the core. Only a legacy core without a control plane falls back to an explicit CLI reindex, and auth/application errors never start a second process.
-- **Honest degradation**: missing/incompatible/unreachable control planes produce an unavailable view with explanatory text; an on-disk database is not presented as fresh without the live core.
-- **Retains 0.4 capabilities**: branded workspace context-menu actions, embedded settings card, DSH workspace pickers, multi-project support, automatic indexing for newly configured roots and bilingual UI. Removing only cancels tracking; source and `.jindexer` files are never deleted.
+- **Bundled JCodeIndex 2.5.0 core**: `vendor/java-code-indexer-2.5.0.jar`, running on Java 21+. The MCP process owns the **single** index scheduler. It starts with `--no-auto-index-on-start` so the plugin never races it with another process; MCP `reindex` and the panel share one background job table. Tool counts are unchanged: 31 tools in single-project mode and 33 with multi-project routing.
+- **Freshness and scope fingerprints**: the core reports `state` / `detection` for `fresh`, `stale` (`mtime`, `git_head`, `scope_changed` when include/exclude scope differs, `legacy` old format, `corrupt`, etc.) and `unknown` (for example `config_error`). Only fresh, readable indexes count toward ready projects and symbol/file totals. Cards explain the core's reason and compare build-time/current scope fingerprints. Rebuild legacy indexes once; for `config_error`, fix the scope configuration first — if the restored scope equals the indexed scope, no rebuild is needed.
+- **Storage details and WAL maintenance**: cards show the core's measured main DB, `-wal`, `-shm`, physical total and free-page estimate. A non-zero pending WAL is normal after incremental writes. Every full rebuild automatically runs a `TRUNCATE` checkpoint at the end and returns actually reclaimed bytes, status, duration and log frame counts. For an idle project you can also click **Merge WAL** to run the same core maintenance. It never deletes files or shrinks the main database; releasing free pages requires the core's deeper compaction (VACUUM).
+- **Standalone left-sidebar Code Index panel**: pinned by default (unpin with DSH's native controls). Shows runtime state, freshness, storage, real phases and logs; adds/removes DSH workspaces, rebuilds in the background and merges WAL. The page owns its vertical scroller, so every project card and the footer stay reachable even with many projects or an expanded log. While indexing or checkpointing it polls real progress/maintenance every 1.5 s; a starting service or transient timeout recovers automatically instead of presenting historical disk figures as fresh live data.
+- **Real progress and honest degradation**: no invented percentage. The core's phase, counts, elapsed time, messages and output are shown as reported. An unreachable control plane produces a specific warning and only clearly-labelled historical statistics. Auth/application errors (including `409 project_busy`) never fall back to a parallel CLI writer; only a legacy core lacking a compatible control plane allows explicit fallback. Jobs continue after leaving the page and an existing job for the project is reused.
+- **Retains the complete plugin**: the bundled `jcodeindex` skill body with DSH's required `source: "runtime"`, result-confidence/context-saving guidance, branded workspace context menus, settings card, multi-project support, automatic indexing for new roots, bilingual UI and hot-applied settings. Removing only stops tracking; source and `.jindexer` files are never deleted.
 
 ## Requirements
 
 | Item | Requirement |
 | --- | --- |
 | DSH | Desktop 0.3.0-rc.4 or newer (tested there) |
-| Java | Java 21+ for the bundled 2.2.0 jar. Set `javaPath` if `JAVA_HOME` points to an older JDK |
-| GraalVM native (optional) | A **2.2.0+** native `jindexer` can be supplied through `nativePath`. **Upstream had not published official 2.2.0 native assets when this plugin release was prepared**, so online download is shown as unavailable; the plugin will not download 2.1.1 and present it as 2.2.0. Java 21+ is fully supported |
+| Java | Java 21+ for the bundled 2.5.0 jar. Set `javaPath` if `JAVA_HOME` points to an older JDK |
+| GraalVM native (optional) | A **2.2.0+** native `jindexer` can be supplied through `nativePath` (2.5.0 recommended for all new fields). **Upstream had not published official 2.5.0 native assets when this plugin release was prepared**, so online download is shown as unavailable and no older binary is relabelled. Java 21+ is fully supported |
 | OS | Verified on Windows; path/runtime logic is unit-tested elsewhere but other DSH desktops are unverified |
 
 ## Install / update
@@ -39,7 +37,7 @@ DSH → Plugins → **JCodeIndex**. The "Projects, runtime and indexing" card of
 
 - **Projects/workspaces**: tick registered DSH workspaces to write this plugin's `projects`; newly seen or changed roots are scheduled through the core. Existing non-empty indexes are not fully rebuilt merely on reload. Unticking only stops tracking.
 - **Runtime**: `runtimeMode = auto | java | native`; Java 21+ probing and compatible native status. `nativePath` must execute successfully and report version ≥ 2.2.0.
-- **Tool loading**: on-demand (recommended) or eager. 2.2.0 exposes 31 tools in single-project mode and 33 with multi-project routing.
+- **Tool loading**: on-demand (recommended) or eager. 2.5.0 exposes 31 tools in single-project mode and 33 with multi-project routing (tool set unchanged).
 - **Advanced**: `javaPath`, `nativePath`, `jarPath`, timeouts and `env`, with draft validation and revision-conflict protection.
 
 | Field | Type | Default | Meaning |
@@ -49,7 +47,7 @@ DSH → Plugins → **JCodeIndex**. The "Projects, runtime and indexing" card of
 | `runtimeMode` | `"auto" \| "java" \| "native"` | `"auto"` | Auto tries Java 21+, then a compatible native; `java`/`native` restrict the choice |
 | `javaPath` | string | `""` | Preferred Java executable, strict when set. If empty: `JCODEINDEX_JAVA`, then `JAVA_HOME`, then `PATH` |
 | `nativePath` | string | `""` | Existing JCodeIndex 2.2.0+ native executable. Older builds without a control plane are rejected |
-| `jarPath` | string | `""` | Override the bundled jar. The default is the shipped 2.2.0 core; custom cores must implement the compatible control plane |
+| `jarPath` | string | `""` | Override the bundled jar. The default is the shipped 2.5.0 core; custom cores must implement the compatible control plane (minimum 2.2.0; storage details, scope fingerprints and WAL maintenance require 2.5.0) |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | Load through `mcp__jcodeindex__load_tools` or expose everything at startup |
 | `startupTimeoutMs` | number | `60000` | MCP startup timeout (1000–300000) |
 | `toolCallTimeoutMs` | number | `600000` | Per-call MCP timeout (1000–3600000) |
@@ -61,11 +59,14 @@ Project resolution: `projects` → `projectRoot` → `JCODEINDEX_PROJECT_ROOT` �
 
 Ask the assistant to trace an `OrderService` call chain, find which config keys bind to `PaymentProperties`, or assess callers before editing a bean. Tools use the `mcp__jcodeindex__` prefix; with on-demand loading first call `mcp__jcodeindex__load_tools({tools:[raw names...]})`. The full guide is in [`skills/jcodeindex/SKILL.md`](skills/jcodeindex/SKILL.md).
 
-### 2.2.0 contract highlights
+### 2.5.0 contract highlights
 
 - **`reindex` is asynchronous**: it returns `status:"accepted"` and `job.job_id`. Poll `index_status({job_id})` and inspect nested `job.status`: `queued → running → succeeded | failed`. Do not treat accepted as finished or submit duplicates; the existing project job is reused.
-- Inspect `index_status.state/detection/indexing` first. Ordinary query results may carry `index_notice` when the index is stale, legacy or building. Treat such results as potentially incomplete, never as proof of "no references/calls" on an empty result.
-- A `legacy` index needs one full rebuild. `stale` means source changed since the last index and can be rebuilt.
+- Inspect `index_status.state/detection/indexing` first. Ordinary query results may carry `index_notice`; treat them as potentially incomplete and never treat an empty result as proof of no references/calls. Even `fresh` is structural evidence, not runtime truth: confirm in source and at runtime.
+- For `state=stale`, read `detection`: `legacy` (`index_format_version` missing or < 3) needs one full rebuild; `scope_changed` means the effective include/exclude scope differs from the build-time fingerprint; `git_head`, `mtime`, `git_commit_and_mtime` etc. mean source changed and can be rebuilt. `unknown/config_error` means fix scope configuration first. The core's `fresh`/`scope_changed`/`legacy`/`config_error` reasons are authoritative.
+- New read-only fields on `index_status`, each `/v1/overview` project and `health.project_stats[]`: `storage` (`dbBytes/walBytes/shmBytes/totalBytes/pageSize/pageCount/freelistPages/freeBytesEstimate`), `maintenance` (`state: idle|checkpointing` and `last` receipt), `scope_fingerprint/current_scope_fingerprint`, `index_format_version`. The plugin never writes SQLite.
+- A successful full rebuild automatically runs a `TRUNCATE` WAL checkpoint and returns `job.maintenance` / writes `index_status.maintenance.last` with `status=done|partial|failed`, `before/after`, `reclaimedBytes`, `logFrames/checkpointedFrames/durationMs/finishedAt/message`, `trigger=auto_reindex|manual`. `partial` means another connection held the WAL; the index is still usable and cleanup may be retried later. Incremental writes no longer block on TRUNCATE, so a non-zero WAL is expected.
+- Manual cleanup uses the core's `POST /v1/maintenance` with `{action:"checkpoint_truncate", project?}` (project optional in single mode). It shares the core's project lock: indexing or maintenance returns busy, and the plugin never starts a parallel CLI writer. It only checkpoints/truncates releasable WAL; it does not shrink the main DB or delete files. Releasing free pages requires core-side VACUUM.
 - New `find_conditional_beans` evaluates `@ConditionalOnProperty` against `config_overrides`; unspecified properties are `unknown`, and Bean/missing/class/profile conditions are not guessed. New `trace_config_key` traces literal config definitions to `@ConfigurationProperties`, field-level `@Value` and environment reads.
 - `find_config_bindings` now covers those binding/read forms. `get_call_graph` reports `match_mode` and `coverage.complete=false` with a notice for name-based approximations. `search_code` supports regex, include/exclude, offset/limit and production/test breakdown, and is explicitly an index scan rather than runtime truth.
 
@@ -80,11 +81,11 @@ Ask the assistant to trace an `OrderService` call chain, find which config keys 
 
 ## Code Index panel
 
-- Header: refresh, add workspace, open settings. During an index it refreshes phases, counters and elapsed time every 1.5 s. While the control service is starting or a request fails it retries every 2 s; legacy fallback refreshes job status every 2.5 s; when idle it updates on refresh or after an action.
-- Summary: tracked, ready, indexing, stale, unavailable/unknown, ready-only symbol/file totals and on-disk size (`index.db` plus WAL/SHM).
-- Cards: root, state, symbols/files/references/chunks, index size, last indexed, freshness reason, real phase/counts and per-run log. Stale/unavailable/unknown have distinct warnings and colors.
-- Actions: start/rebuild (submitted asynchronously), retry, remove (confirmation explains tracking only). Controls are disabled with reasons when no core or compatible runtime is available. A reachable legacy CLI fallback is labelled as degraded.
-- Add dialog lists only untracked DSH workspaces and reports the scheduling result.
+- Header: refresh, add workspace, open settings. While indexing or while the core checkpoints WAL it refreshes phases, counters, maintenance and elapsed time every 1.5 s. A starting service, a just-submitted job not yet visible or a transient request failure is retried automatically and replaced by live data when it recovers; legacy fallback refreshes job status every 2.5 s; when idle and stable it updates on refresh or after an action.
+- Summary: tracked, ready, indexing, stale, unavailable/unknown, ready-only symbols/files, total pending WAL, free-page estimate and physical size (`index.db` + WAL + SHM). Only core-confirmed fresh, readable indexes contribute to ready symbol/file totals; disk size still sums real files.
+- Cards: root, state, symbols/files/references/chunks, last indexed, scope/legacy/config-error reason, real phases/counts. New storage details show main DB, WAL, SHM, physical total and free-page estimate. A **Space maintenance** section appears when the core supplies `maintenance`: state, **Merge WAL**, latest receipt with status badge, trigger, actually reclaimed bytes, finish time, duration, log frames inspected, busy flag and message. Older cores without it hide the section cleanly.
+- Actions: start/rebuild (asynchronous), retry, remove (confirmation explains tracking only), Merge WAL while the project is idle. Controls are disabled with reasons when no core or compatible runtime is available. A reachable legacy CLI fallback is labelled as degraded. Completed runs also surface their automatic WAL receipt; a `partial`/`failed` cleanup never hides that indexing itself succeeded.
+- Add dialog lists only untracked DSH workspaces and reports the scheduling result. On first launch after upgrading, existing `stale`/`legacy` indexes need one click on Rebuild to obtain scope fingerprints and automatic WAL cleanup.
 
 ## Architecture and privacy
 
@@ -92,16 +93,16 @@ Ask the assistant to trace an `OrderService` call chain, find which config keys 
 DSH Host
  ├─ lib/index.js       Host: MCP/skills, same-origin /api/jcodeindex/rpc, hot settings
  ├─ lib/core-client.js reads <dataDir>/control.json and uses loopback HTTP + Bearer auth
- ├─ lib/runtime.js     Java 21+ probing; 2.2.0+ native compatibility (download disabled until assets exist)
+ ├─ lib/runtime.js     Java 21+ probing; 2.2.0+ native compatibility (official 2.5.0 download disabled until assets exist)
  ├─ client.js          settings card + full-page left-sidebar Code Index panel + context menu
- └─ vendor/java-code-indexer-2.2.0.jar
+ └─ vendor/java-code-indexer-2.5.0.jar
         └─ MCP stdio + 127.0.0.1 ephemeral control port + one index job table
 ```
 
-- The bundled jar is a locally built 2.2.0 shaded artifact (25,472,147 bytes; SHA-256 `7E1296E9233077CDA6E27497A1C68C1818DEFCDD5A8A767CAC53B038349815D9`). It follows the local JCodeIndex 2.2.0 plugin integration contract; this plugin does not claim byte identity with an as-yet unpublished official binary.
+- The bundled jar is a locally built 2.5.0 shaded artifact (25,530,881 bytes; SHA-256 `E1375737DD3A65CB3801F5669618ABDA57B2425CF76D295B077BDF2D4D88F8FC`). It follows the local JCodeIndex 2.5.0 plugin integration report for MCP, scope fingerprints, storage/WAL telemetry and `/v1/maintenance`; this plugin does not claim byte identity with an as-yet unpublished official binary.
 - On startup the core writes `control.json` in its top-level data directory (loopback port, random token, pid, version). The plugin re-reads it on every request, never caches credentials and never includes the token in errors/logs. Only `127.0.0.1` and protocol version 1 are accepted. A 2.1.1 core has no such file, so it is reported as unavailable/degraded and never triggers a parallel scheduler.
 - For multi-project mode the control file lives under the generated workspace `.jindexer/`; each project still stores its database in `<root>/.jindexer/`. SQLite reads are read-only.
-- The DSH page calls same-origin `/api/jcodeindex/rpc`; the host calls the core over loopback. Only an explicit native download uses the network, and **2.2.0 official native assets were unpublished at release time, so no download is offered**. Disabling/uninstalling does not delete indexes or workspaces. Never put secrets in `env`.
+- The DSH page calls same-origin `/api/jcodeindex/rpc`; the host calls the core over loopback. Only an explicit native download uses the network, and **2.5.0 official native assets were unpublished at release time, so no download is offered**. The plugin accepts existing 2.2.0+ native programs, but full new freshness/storage/WAL support requires 2.5.0; 2.1.1 natives lack the control plane and are rejected. Disabling/uninstalling does not delete indexes or workspaces. Never put secrets in `env`.
 
 ## Troubleshooting
 
@@ -109,9 +110,10 @@ DSH Host
 | --- | --- |
 | Red "service unavailable" | Core may still be starting: refresh shortly. If persistent, inspect DSH logs, MCP registration and `javaPath`/`jarPath`. Authentication errors do not trigger CLI fallback; reload the page or plugin |
 | Old card / no Code Index entry | Press DSH's top-right refresh to reload client modules; an updated host does not update already loaded browser JS |
-| `stale` | Press Rebuild; it is asynchronous. Watch real phase/log, after which stats refresh automatically |
+| `stale` | Press Rebuild; it is asynchronous. Watch real phase/log, then statistics refresh automatically. A `legacy` notice requires one full rebuild; for `scope_changed` rebuild as advised by the core; for `config_error` fix the `.jindexer/config.yaml` scope first |
 | `unavailable` / `unknown` | Freshness cannot be confirmed; do not count it as ready. Inspect the service/running job and rebuild if necessary |
-| Native download disabled | Official 2.2.0 GraalVM builds are unpublished. Use Java 21+, or provide your own working 2.2.0+ `jindexer` in `nativePath`. 2.1.1 native binaries are incompatible |
+| Non-zero pending WAL | Normal after incremental indexing, not corruption. Click Merge WAL or let the next full rebuild finish it automatically. A `partial`/busy result can be retried later; shrinking the main DB requires deeper core compaction |
+| Native download disabled | Official 2.5.0 GraalVM builds are unpublished. Use Java 21+, or provide your own working 2.2.0+ `jindexer` in `nativePath`. 2.1.1 native binaries are incompatible |
 | Java rejected | Install JDK 21+, point `javaPath` at it or fix `JAVA_HOME` |
 | No MCP tools | Verify a tracked workspace and available runtime; saving or ticking hot-applies MCP |
 | `reindex` accepted but not done yet | Normal: poll `index_status.job.status` or watch the panel; do not resubmit |

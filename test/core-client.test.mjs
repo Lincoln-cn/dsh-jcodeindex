@@ -9,6 +9,7 @@ import {
   CONTROL_FILE,
   CORE_CONTROL_PROTOCOL,
   createCoreControlClient,
+  isControlBusyError,
   isControlFallbackError,
   readControlMeta,
   waitForCoreOverview,
@@ -109,6 +110,55 @@ test('only missing, unreachable or incompatible control planes allow legacy CLI 
   for (const code of ['CONTROL_UNAVAILABLE', 'CONTROL_UNREACHABLE', 'CONTROL_INCOMPATIBLE']) assert.equal(isControlFallbackError({ code }), true)
   for (const code of ['CONTROL_UNAUTHORIZED', 'CONTROL_HTTP', 'CONTROL_TIMEOUT', undefined]) assert.equal(isControlFallbackError({ code }), false)
   assert.equal(isControlFallbackError(null), false)
+})
+
+test('maintenance client posts checkpoint_truncate to the live core with optional project and bearer auth', async () => {
+  const meta = controlMeta(5001, 'maintenance-token', { version: '2.5.0' })
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, method: init.method, headers: init.headers, body: JSON.parse(init.body) })
+    return { ok: true, status: 200, text: async () => JSON.stringify({ project: 'alpha', status: 'done', reclaimed_bytes: 1024 }) }
+  }
+  const client = createCoreControlClient({ readMeta: () => meta, fetchImpl })
+  const defaultResult = await client.maintenance('/ignored')
+  assert.equal(defaultResult.status, 'done')
+  await client.maintenance('/ignored', { project: 'alpha' })
+  await client.maintenance('/ignored', { action: 'checkpoint_truncate', project: '样例' })
+  assert.deepEqual(calls.map((call) => [call.method, call.url, call.body]), [
+    ['POST', 'http://127.0.0.1:5001/v1/maintenance', { action: 'checkpoint_truncate' }],
+    ['POST', 'http://127.0.0.1:5001/v1/maintenance', { action: 'checkpoint_truncate', project: 'alpha' }],
+    ['POST', 'http://127.0.0.1:5001/v1/maintenance', { action: 'checkpoint_truncate', project: '样例' }],
+  ])
+  assert.ok(calls.every((call) => call.headers.authorization === 'Bearer maintenance-token'))
+  assert.ok(calls.every((call) => call.headers['content-type'] === 'application/json'))
+})
+
+test('busy maintenance conflicts stay typed as CONTROL_BUSY and never trigger legacy CLI fallback', async () => {
+  const meta = controlMeta(5002, 'busy-token', { version: '2.5.0' })
+  const response = (status, payload) => async () => ({ ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(payload) })
+  const busy = createCoreControlClient({ readMeta: () => meta, fetchImpl: response(409, { error: 'project_busy', status: 'busy', message: 'another writer is active' }) })
+  await assert.rejects(busy.maintenance('/ignored', { project: 'alpha' }), (error) => {
+    assert.equal(error.code, 'CONTROL_BUSY')
+    assert.equal(error.httpStatus, 409)
+    assert.equal(error.serviceCode, 'project_busy')
+    assert.equal(error.busy, true)
+    assert.equal(error.payload.status, 'busy')
+    assert.equal(isControlBusyError(error), true)
+    assert.equal(isControlFallbackError(error), false)
+    return true
+  })
+  const denied = createCoreControlClient({ readMeta: () => meta, fetchImpl: response(503, { error: 'overloaded', message: 'try later' }) })
+  await assert.rejects(denied.maintenance('/ignored'), (error) => {
+    assert.equal(error.code, 'CONTROL_HTTP')
+    assert.equal(error.busy, false)
+    assert.equal(isControlBusyError(error), false)
+    assert.equal(isControlFallbackError(error), false)
+    return true
+  })
+  assert.equal(isControlBusyError({ httpStatus: 409 }), true)
+  assert.equal(isControlBusyError({ serviceCode: 'project_busy' }), true)
+  assert.equal(isControlBusyError({ busy: true }), true)
+  assert.equal(isControlBusyError(null), false)
 })
 
 test('waitForCoreOverview retries transient control errors then returns the ready overview', async () => {

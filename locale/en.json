@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Query a local Java/Spring code index in DSH: symbols, references, call graphs, API routes, Spring beans, config bindings and freshness, tests and metrics, with a bundled jcodeindex skill. The Code Index panel shows real state, phases, size and logs and can add workspaces or rebuild in the background. Settings check Java 21+ and GraalVM compatibility and support projectRoot, projects, hot switching and on-demand tools. Bundled JCodeIndex 2.2.0; native download is unavailable until official 2.2.0 builds ship. No MCP server starts until a project is configured."
+    "description": "Query a local Java/Spring code index in DSH: symbols, references, call graphs, API routes, Spring beans, config bindings and freshness, tests and metrics, with a bundled jcodeindex skill. The Code Index panel shows real state, phases, main/WAL/SHM storage and logs and can add workspaces, rebuild in the background or merge WAL. Settings check Java 21+ and GraalVM compatibility and support projectRoot, projects, hot switching and on-demand tools. Bundled JCodeIndex 2.5.0; native download is unavailable until official 2.5.0 builds ship. No MCP server starts until a project is configured."
   }
 }
