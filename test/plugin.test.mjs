@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -340,6 +341,15 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
     const jar = join(t.dir, 'fake.jar')
     writeFileSync(jar, 'x')
     const { ctx, state } = makeCtx()
+    const spawnCalls = []
+    const spawn = (command, args, options) => {
+      const child = new EventEmitter()
+      child.stdout = new EventEmitter()
+      child.stderr = new EventEmitter()
+      child.pid = 59_000 + spawnCalls.length
+      spawnCalls.push({ command, args, options, child })
+      return child
+    }
     const current = {
       projectRoot: demoA,
       projects: [],
@@ -355,10 +365,11 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
     const emit = () => state.listeners.get('loader/volatile-update')([['projectRoot']])
 
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      apply(ctx, refs)
+      apply(ctx, refs, { spawn })
       assert.equal(state.mcp.length, 1)
       assert.equal(state.disposed, 0)
       assert.equal(state.mcp[0].entry.cwd, demoA)
+      assert.equal(spawnCalls.length, 0, '初始已配置的项目作为基线，不在启动时自动重跑索引')
 
       // A launch-relevant volatile change commits into the refs; the old server is disposed before the new one is registered.
       current.projectRoot = demoB
@@ -367,6 +378,10 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.disposed, 1)
       assert.equal(state.mcp[1].entry.cwd, demoB)
       assert.deepEqual(state.mcp[1].entry.args, ['-jar', jar, '--project-root', demoB])
+      assert.equal(spawnCalls.length, 1, '手动保存切换到新的项目根目录后自动开始后台索引')
+      assert.equal(spawnCalls[0].command, realJava)
+      assert.deepEqual(spawnCalls[0].args, ['-jar', jar, '--project-root', demoB, '--index'])
+      assert.equal(spawnCalls[0].options.cwd, demoB)
       assert.equal(state.skills.length, 1, 'skill must not be registered again on config updates')
       assert.equal(state.settingsConfigure.length, 1, 'settings presentation configured once')
       assert.equal(state.warn.length, 0)
@@ -385,6 +400,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.disposed, 2)
       assert.equal(state.mcp[2].entry.toolLoading, 'eager')
       assert.deepEqual(state.mcp[2].entry.env, { INDEXER_THREADS: '2' })
+      assert.equal(spawnCalls.length, 1, '仅修改工具预算或环境变量不会重复触发索引')
 
       // Clearing the project withdraws the server but keeps the skill and plugin active.
       current.projectRoot = ''
@@ -406,6 +422,8 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.disposed, 3)
       assert.equal(state.mcp[3].entry.toolLoading, 'on-demand')
       assert.deepEqual(state.mcp[3].entry.env, {})
+      assert.equal(spawnCalls.length, 2, '重新加入曾经移除的项目会再次触发后台索引')
+      assert.equal(spawnCalls[1].options.cwd, demoA)
       current.javaPath = join(t.dir, 'missing-java.exe')
       assert.doesNotThrow(emit)
       assert.equal(state.disposed, 4)
@@ -417,6 +435,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       emit()
       assert.equal(state.mcp.length, 5)
       assert.equal(state.mcp[4].entry.cwd, demoA)
+      assert.equal(spawnCalls.length, 2, '仅切换到另一个已打开且已见根目录的运行时不会重复索引')
     })
     assert.ok(state.effectLabels.includes('dsh-jcodeindex: settings form'))
     assert.ok(state.effectLabels.includes('dsh-jcodeindex: volatile config listener'))

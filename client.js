@@ -221,7 +221,7 @@ window.__ModuleLoader__.load({
       'runtime.notReady': '尚不可用，请按下面提示处理',
       'runtime.native.showing': '托管原生版',
       'workspace.heading': 'DSH 工作区目录',
-      'workspace.subtitle': '勾选要交给 JCodeIndex 索引的 DSH 工作区，或在左侧工作区行的右键菜单里直接操作。索引在各自项目的 .jindexer 中。',
+      'workspace.subtitle': '勾选要交给 JCodeIndex 索引的 DSH 工作区，或在左侧工作区行的右键菜单里直接操作。启用后会立即在后台建立/更新索引，索引在各自项目的 .jindexer 中。',
       'workspace.empty': 'DSH 还没有登记工作区目录。请先添加或打开一个工作区，然后点“刷新列表”。',
       'workspace.path': '目录',
       'workspace.tracked': '已启用索引',
@@ -236,6 +236,8 @@ window.__ModuleLoader__.load({
       'workspace.saveDraftFirst': '工作区勾选会直接保存。请先保存或还原上方尚未保存的修改。',
       'workspace.hintMenu': '提示：左侧“工作区”中的目录行支持右键菜单（也可点行末的 …）：启用索引 / 移除 / 重新索引。',
       'workspace.added': '已启用索引：{title}（项目 {name}）',
+      'workspace.addedIndexStarted': '已启用索引并开始后台索引：{title}（项目 {name}）',
+      'workspace.addedIndexFailed': '已启用索引，但未能自动开始索引：{title}（{error}）。可在“重新索引”重试。',
       'workspace.removed': '已移除索引：{title}',
       'workspace.reindexStarted': '已开始重新索引：{title}',
       'workspace.reindexDone': '索引完成：{title}',
@@ -293,7 +295,7 @@ window.__ModuleLoader__.load({
       'runtime.notReady': 'Not available yet — see below',
       'runtime.native.showing': 'Managed native build',
       'workspace.heading': 'DSH workspace directories',
-      'workspace.subtitle': 'Tick DSH workspaces for JCodeIndex to index, or use the right-click menu on a workspace row in the sidebar. Each project keeps its index in its own .jindexer.',
+      'workspace.subtitle': 'Tick DSH workspaces for JCodeIndex to index, or use the right-click menu on a workspace row in the sidebar. Enabling a workspace starts building or updating its index in the background. Each project keeps its index in its own .jindexer.',
       'workspace.empty': 'DSH has no registered workspaces yet. Add or open a workspace, then refresh this list.',
       'workspace.path': 'Directory',
       'workspace.tracked': 'Indexing enabled',
@@ -308,6 +310,8 @@ window.__ModuleLoader__.load({
       'workspace.saveDraftFirst': 'Workspace ticks save immediately. Save or discard unsaved edits above first.',
       'workspace.hintMenu': 'Tip: right-click a row under Workspaces (or use its … menu) to enable indexing, remove it or reindex.',
       'workspace.added': 'Indexing enabled: {title} (project {name})',
+      'workspace.addedIndexStarted': 'Indexing enabled and started in the background: {title} (project {name})',
+      'workspace.addedIndexFailed': 'Indexing enabled, but automatic indexing could not start: {title} ({error}). Use Reindex to retry.',
       'workspace.removed': 'Removed from indexing: {title}',
       'workspace.reindexStarted': 'Reindex started: {title}',
       'workspace.reindexDone': 'Index finished: {title}',
@@ -978,7 +982,11 @@ window.__ModuleLoader__.load({
         setNotice(null)
         return callControl(payload).then(
           (data) => {
-            if (aliveRef.current && onSuccess) setNotice({ kind: 'success', text: onSuccess(data) })
+            if (aliveRef.current && onSuccess) {
+              const result = onSuccess(data)
+              if (result && typeof result === 'object') setNotice({ kind: result.kind || 'success', text: result.text })
+              else setNotice({ kind: 'success', text: result })
+            }
             return data
           },
           (error) => {
@@ -1004,11 +1012,13 @@ window.__ModuleLoader__.load({
 
       const handleToggleWorkspace = (row) => {
         const action = row.tracked ? 'removeWorkspace' : 'addWorkspace'
-        return runControl({ action, path: row.path, title: row.title }, (data) => (
-          action === 'addWorkspace'
-            ? t('workspace.added', { title: row.title, name: data.name || row.name || row.title })
-            : t('workspace.removed', { title: row.title })
-        ))
+        return runControl({ action, path: row.path, title: row.title }, (data) => {
+          if (action !== 'addWorkspace') return t('workspace.removed', { title: row.title })
+          const vars = { title: row.title, name: data.name || row.name || row.title }
+          if (data.indexError) return { kind: 'error', text: t('workspace.addedIndexFailed', { ...vars, error: data.indexError }) }
+          if (data.indexStarted === true) return t('workspace.addedIndexStarted', vars)
+          return t('workspace.added', vars)
+        })
       }
 
       const handleReindex = (row) => runControl(
@@ -1744,7 +1754,17 @@ window.__ModuleLoader__.load({
                   run: async () => {
                     try {
                       const result = await callControl({ action: 'addWorkspace', path, title })
-                      notify(zhUi ? `已启用 JCodeIndex 索引：${title}（项目 ${result.name}）` : `JCodeIndex indexing enabled: ${title} (project ${result.name})`, true)
+                      if (result.indexStarted === true) {
+                        notify(zhUi
+                          ? `已启用 JCodeIndex 索引并开始后台索引：${title}（项目 ${result.name}）`
+                          : `JCodeIndex indexing enabled and started in the background: ${title} (project ${result.name})`, true)
+                      } else if (result.indexError) {
+                        notify(zhUi
+                          ? `已启用 JCodeIndex 索引，但未能自动开始索引：${title}（${result.indexError}）。可在配置页点“重新索引”重试。`
+                          : `JCodeIndex indexing enabled, but automatic indexing could not start: ${title} (${result.indexError}). Use Reindex in the settings page to retry.`, false)
+                      } else {
+                        notify(zhUi ? `已启用 JCodeIndex 索引：${title}（项目 ${result.name}）` : `JCodeIndex indexing enabled: ${title} (project ${result.name})`, true)
+                      }
                     } catch (error) {
                       notify(zhUi ? `启用 JCodeIndex 索引失败：${errorMessage(error)}` : `Failed to enable JCodeIndex indexing: ${errorMessage(error)}`, false)
                     }

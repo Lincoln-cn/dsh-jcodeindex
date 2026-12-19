@@ -11,9 +11,9 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 - **MCP 服务器 `jcodeindex`**：通过 stdio 与 DSH 通信。随包附带 JCodeIndex 2.1.1（`vendor/java-code-indexer-2.1.1.jar`，25.4 MB），用 Java 21+ 启动；也可以使用官方 GraalVM 原生版（自带 `jindexer`，不需要 JDK）。
 - **使用技能 `jcodeindex`**：插件激活时注册到全局 skills 层，教模型按场景挑选工具（符号、引用、调用图、实现/覆写、类型层次、API 路由、Bean 依赖、配置绑定、依赖声明、相关测试、复杂度与度量等）并处理多项目参数与常见错误。工具数随模式变化：单项目注册 29 个；多项目额外注册 `list_projects` 与 `search_all_projects`，共 31 个。
 - **单项目 / 多项目**：单个 `projectRoot` 直连；`projects` 列表会生成一个只含 `projects:` 的 workspace 配置，由 JCodeIndex 的多项目模式加载。
-- **工作区优先**：设置卡片列出 DSH 已添加的会话工作区，勾选即索引，不用复制绝对路径；在目录右键菜单中也可以直接「允许 JCodeIndex 索引」或后台重新索引。JCodeIndex 贡献的右键菜单项带有 JCodeIndex 品牌图标，和 DSH 自带操作一眼区分。
+- **工作区优先**：设置卡片列出 DSH 已添加的会话工作区，勾选即把它加入索引范围并在后台建立/更新索引，不用复制绝对路径；在目录右键菜单中也可以直接启用索引、移除或后台重新索引。JCodeIndex 贡献的右键菜单项带有 JCodeIndex 品牌图标，和 DSH 自带操作一眼区分。
 - **运行时自动回退**：`runtimeMode` 默认 `auto`：先找可用的 Java 21+（含 `javaPath` / `JCODEINDEX_JAVA` / `JAVA_HOME` / `PATH`），找不到时尝试已安装的 GraalVM 原生版；也可以强制只用 `java` 或 `native`，并给原生版指定 `nativePath`。状态栏会显示当前生效的运行时和缺失原因。
-- **可视化配置页**：在 DSH 插件页的 JCodeIndex 详情中内嵌「项目与索引设置」卡片，包含工作区勾选、运行时状态、工具加载方式与高级设置；保存时由宿主校验并热切换 MCP 服务，无需重启插件，支持中英文。
+- **可视化配置页**：在 DSH 插件页的 JCodeIndex 详情中内嵌「项目与索引设置」卡片，包含工作区勾选、运行时状态、工具加载方式与高级设置；保存时由宿主校验并热切换 MCP 服务，新增或切换的项目会自动在后台建索引，无需手动复制路径或再调一次 `reindex`，也无需重启插件。支持中英文。
 
 ## 环境要求
 
@@ -41,14 +41,14 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 
 在 DSH 插件管理 → **JCodeIndex** 的详情页中查看「项目与索引设置」卡片（字段变更保存后由宿主校验并热应用，无需重启插件）。卡片支持：
 
-- **工作区勾选**（最省事）：卡片会列出 DSH 已注册的工作区及其目录。勾选某个工作区后插件会把它加入/移出 `projects` 并自动热切换 MCP 服务；如果已经运行在 `projects` 多项目模式，只需勾选即可索引。此操作不会改动 DSH 自身的工作区列表。只有 DSH 没有该工作区时，才需要在「单个项目」里手填 `projectRoot`，或右键工作区目录选择「允许 JCodeIndex 索引」。
+- **工作区勾选**（最省事）：卡片会列出 DSH 已注册的工作区及其目录。勾选某个工作区后插件会把它加入 `projects`、热切换 MCP 服务，并**自动在后台增量建立/更新该项目的索引**；在右键菜单选择启用索引走同一流程。启动或重载时本来就在配置里的项目不会全量重建，只有新出现或根目录变化的项目会开始后台索引；已有同根索引任务时会复用。取消勾选或移除项目只从插件配置移除，不删除源码或已有 `.jindexer`，之后重新加入会再次自动索引。此操作不会改动 DSH 自身的工作区列表。只有 DSH 没有该工作区时，才需要在「单个项目」里手填 `projectRoot`，或右键工作区目录选择「允许 JCodeIndex 索引」。
 - **索引范围**：在「单个项目 / 多个项目」间切换；多项目时可逐项添加、编辑、删除项目名与根目录。非空 `projects` 优先于 `projectRoot`。
 - **运行时**：显示 Java 21+ 与 GraalVM 原生版的探测状态；`runtimeMode` 可选自动（默认）、只用 Java、只用原生。可以填 `javaPath` / `nativePath`；没有 JDK 21 时，在卡片中点击「下载原生版」并确认（约 31 MB，带 SHA-256 校验，可取消），下载校验完成后自动切换到 `native`。可用「重新检查」刷新探测结果。
 - **工具加载方式**：按需加载（推荐）或全部加载。
 - **高级设置**（已填写高级项或运行时配置时会自动展开）：`runtimeMode`、`nativePath`、`javaPath`、`jarPath`、启动超时与工具调用超时（按秒填写，保存为毫秒）、额外环境变量（每行一条 `KEY=VALUE`，忽略空行与 `#` 开头的行）。
 - **草稿与校验**：修改先暂存在草稿中，字段旁即时显示错误；点「保存并应用」才写入，「还原修改」丢弃未保存内容。若配置已在别处更新，会提示冲突并可「重新载入最新配置」，不会静默覆盖。清空项目根目录/取消全部工作区会回退到环境变量或回退配置文件。
 
-> 首次配置的推荐流程：在插件详情打开「DSH 工作区目录」→ 勾选目标项目 → 若显示「当前没有可用运行时」，点「重新检查」→ 已有 JDK 21 时确认或填写 `javaPath`；没有时点击「下载原生版」并确认。插件状态显示运行中、可用的 `mcp__jcodeindex__*` 工具出现后，即可在对话里使用 JCodeIndex。
+> 首次配置的推荐流程：在插件详情打开「DSH 工作区目录」→ 勾选目标项目。插件会自动启动该项目的后台索引，大项目可稍等片刻并用 `index_status` 查看进度；不需要手动复制路径或单独调用 `reindex`。若显示「当前没有可用运行时」，点「重新检查」→ 已有 JDK 21 时确认或填写 `javaPath`；没有时点击「下载原生版」并确认。插件状态显示运行中、可用的 `mcp__jcodeindex__*` 工具出现后，即可在对话里使用 JCodeIndex。
 
 卡片通过 DSH 官方 `configForms` 服务读写本插件的配置行，表单 schema 由插件导出、宿主校验；下方的字段表与 JSON 示例适用于手工配置。
 
@@ -105,13 +105,13 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 }
 ```
 
-如四者都没有可用的项目根目录，插件保持启用但只注册技能并记录一条警告，MCP 服务器不会启动；勾选工作区、补上配置并保存后即会自动启动，无需重启插件。
+如四者都没有可用的项目根目录，插件保持启用但只注册技能并记录一条警告，MCP 服务器不会启动；勾选工作区、补上配置并保存后即会自动启动并开始后台索引，无需重启插件。
 
 > DSH 的 profile 配置是官方支持的用户覆盖层：在 `cordis.patch.yml` 里按 `id: dsh-jcodeindex` 写入 `config:` 会整体替换插件默认配置（不深合并），因此需写全你要用的字段。普通用户建议直接用设置页；插件本身从不改写该文件。
 
 ## 使用
 
-配置好后（或先在左侧工作区的目录行右键 →「允许 JCodeIndex 索引」/「重新索引」）直接对助手说：
+配置好后（或右键左侧工作区的目录行 →「使用 JCodeIndex 索引」/「重新索引」，它会自动热应用并开始后台索引）直接对助手说：
 
 - 「用 JCodeIndex 看下 `OrderService` 的调用链，谁调了它、它又调了谁？」
 - 「这个 Spring 项目里 `/api/orders/{id}` 路由对应哪个方法？」
@@ -144,7 +144,7 @@ DSH Host
 - **不 import 内置 MCP 包**：插件只调用运行期注入的 `mcpManager` 与 `skills` 服务，因此不依赖 `@deepseek-ai/dsh-mcp-client` 的模块解析；`@deepseek-ai/schemastery` 为可选 peer，用动态 import 尝试加载，加载不到时 `Config` 为 `undefined`（宿主跳过表单校验），插件本身照常运行。
 - **内置 jar 定位**：`new URL('../vendor/java-code-indexer-2.1.1.jar', import.meta.url)`，不依赖进程 cwd。Java 运行时下优先使用 `jarPath`，否则用内置 jar；原生运行时不需要 jar。
 - **多项目 workspace**：位于 `%DSH_HOME%/jcodeindex/workspaces/projects-<指纹>/`，仅包含插件生成的 `.jindexer/config.yaml`（`projects:` 列表，YAML 双引号转义）。指纹是规范化 `[[name, root], …]` 的 SHA-256 前 16 位；内容未变不重写。JCodeIndex 加载该文件后仍把各项目索引写入各自 `<root>/.jindexer/`。
-- **工作区控制面**：Host 端注册 `workspaceRegistry`、`webServer` 等可选服务，通过 `ctx.webServer` 在同源路由 `/api/jcodeindex/rpc` 提供状态、配置、工作区勾选/取消、运行时探测、原生下载、后台索引任务等 JSON 操作（复用 DSH 自身的监听端口，**不新开端口**；页面使用 `fetch('/api/jcodeindex/rpc', {credentials:'same-origin'})`）。`workspaceRegistry` 只读取 DSH 已登记的工作区；勾选写入本插件的 `projects`，不会改动 DSH 自己的工作区数据库。在工作区目录的右键菜单可「启用索引 / 移除 / 重新索引」。取消勾选只移除插件的索引配置，不删除项目源码或已有 `.jindexer`。
+- **工作区控制面**：Host 端注册 `workspaceRegistry`、`webServer` 等可选服务，通过 `ctx.webServer` 在同源路由 `/api/jcodeindex/rpc` 提供状态、配置、工作区勾选/取消、运行时探测、原生下载、后台索引任务等 JSON 操作（复用 DSH 自身的监听端口，**不新开端口**；页面使用 `fetch('/api/jcodeindex/rpc', {credentials:'same-origin'})`）。`workspaceRegistry` 只读取 DSH 已登记的工作区；勾选写入本插件的 `projects`，不会改动 DSH 自己的工作区数据库。在工作区目录的右键菜单可「启用索引 / 移除 / 重新索引」。控制面会记住已经建立索引的根目录，在项目配置保存/热切换后只给新出现或根变化的项目提交后台增量索引任务（`--index`），启动/重载时不重复全量重建；取消勾选只移除插件的索引配置，不删除项目源码或已有 `.jindexer`。
 - **运行时探测**：`runtimeMode=auto` 时先解析 Java 路径（`javaPath` 优先；留空的 `JCODEINDEX_JAVA` 次之；都为空才探测 `JAVA_HOME/bin/java` 与 `PATH`；探测 Java 版本要求 21+），失败或不可用时再解析原生运行时（`nativePath` 优先，其次为插件托管的已校验 `jindexer`）。`runtimeMode=java` / `native` 只尝试对应运行时；如果没有可用项，插件保持启用并给出原因，不会无声崩溃。Java 版启动参数是 `-jar <jar> --project-root <...>`；原生版是 `<jindexer> --project-root <...>`。
 - **设置与热切换**：配置字段是 Cordis volatile，设置卡片通过 DSH 官方 `configForms` 读写并带 revision 冲突保护；Host 监听 `loader/volatile-update` 后重新解析运行时/项目，只有启动相关配置变化时才注销并重新注册 MCP 服务器（先停旧服务，再按需启动新服务），保存无需重启插件。
 
@@ -185,7 +185,7 @@ SHA-256：
 | 原生版下载失败或校验失败 | 检查网络能否访问 `github.com/Lincoln-cn/JCodeIndexer/releases`；失败/取消不会改动已有 Java 配置或旧原生版。可重试下载，或自己从同一 Release 下载并核对上表 SHA-256 后，用 `nativePath` 指定可执行文件 |
 | 原生运行时提示平台不支持 | 官方仅提供 `win32-x64`、`linux-x64`、`darwin-arm64`，其他平台请使用 Java 21+ 运行时 |
 | `找不到内置的 JCodeIndex jar` | 重装插件；或把 `jarPath` 指向一份 JCodeIndex 2.1.1 的 `java-code-indexer-2.1.1.jar` |
-| 首次搜索没有结果 | 大项目索引尚未完成：查 `index_status`，稍后重试或手动 `reindex`；首次建议 `toolCallTimeoutMs` 设为 600000 以上 |
+| 首次搜索没有结果 | 新增/勾选工作区后后台索引已自动启动；大项目首次可能尚未完成，查 `index_status` 并稍等再重试。若提示自动索引启动失败（如运行时当时不可用），修正运行时后手动 `reindex`；首次建议 `toolCallTimeoutMs` 设为 600000 以上 |
 | 工具调用超时 | 调大 `toolCallTimeoutMs`；`reindex` 是同步的，大项目会较慢；也可减少 `INDEXER_THREADS` 之外的并发查询 |
 | 修改代码后结果陈旧 | 默认文件监听器会增量更新；也可手动 `reindex` 或重启插件 |
 | 查询异常或 `reindex` 报 `SQLITE_CORRUPT_VTAB` / `database disk image is malformed` | 旧索引缓存损坏（索引可以重建，源码不会受影响）：先禁用插件，把 `<项目根>/.jindexer/index.db`、`index.db-shm`、`index.db-wal` 移到备份目录，再启用插件并调用 `reindex` |
@@ -195,7 +195,7 @@ SHA-256：
 ## 开发与校验
 
 ```powershell
-# 单元测试（配置/插件/客户端 + 运行时下载与本地控制面，共 70 项；不启动真实 JVM 或真实下载）
+# 单元测试（配置/插件/客户端 + 运行时下载与本地控制面，共 75 项；不启动真实 JVM 或真实下载）
 npm test
 # 端到端冒烟：真实 Java 21 + jar + 在本仓库上完成一次索引与查询
 npm run smoke
@@ -203,7 +203,7 @@ npm run smoke
 npm pack
 ```
 
-- `lib/index.js` 是 Host 端运行期源文件（含工作区/运行时/配置控制中心），`lib/runtime.js` 负责运行时探测与原生包下载/校验；都无构建步骤、无运行时 npm 依赖（`@deepseek-ai/schemastery` 为可选 peer，由 DSH 宿主提供）。
+- `lib/index.js` 是 Host 端运行期源文件（含工作区/运行时/配置控制中心），`lib/runtime.js` 负责运行时探测与原生包下载/校验；都无构建步骤、无运行时 npm 依赖（`@deepseek-ai/schemastery` 为可选 peer，由 DSH 宿主提供）。项目配置热应用后，控制中心会比较启动时记录的根目录集合：已有的不重建，新出现或根变化的提交后台 `--index` 任务，运行中同根任务去重。
 - `client.js` 是浏览器端配置卡片，同样无构建步骤：以 classic `window.__ModuleLoader__.load` 模块注册（`id` 等于包名），只 `require('react')`，通过 `plugins.bundle.config` 插槽挂到 bundle 详情页，并通过 `ctx.configForms` 订阅/提交带 revision 的 `mutate(ops, expectedRevision)` 操作；还通过 `contextMenus.register` 给工作区目录行添加「允许 JCodeIndex 索引 / 移除索引 / 重新索引」菜单，并通过同源 `fetch('/api/jcodeindex/rpc')` 访问 Host 端控制接口。样式只使用 DSH 主题 token。
 - 本地用普通 `node` 运行测试时，若没有全局的 `@deepseek-ai/schemastery`，可在本目录建 `node_modules/@deepseek-ai/schemastery` 指向已安装 DSH profile 里的同名包（仅用于校验表单 schema，不必提交）。
 

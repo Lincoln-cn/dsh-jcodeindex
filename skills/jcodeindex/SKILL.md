@@ -14,14 +14,14 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 ## 一·五、运行时与工作区（给用户的操作指引）
 
-- **工作区**：推荐让用户在插件详情的「工作区」列表中勾选 DSH 已添加的工作区，或在目录右键菜单里启用/重新索引；无需手动填写 `projectRoot`。被勾选的工作区会保存为插件的 `projects`（`name` + `root`），每个项目在各自的 `<root>/.jindexer/` 建索引。`projectRoot`、环境变量 `JCODEINDEX_PROJECT_ROOT` 和旧版 `~/.dsh/jcodeindex/config.json` 仍作为回退。只有单项目且未发现 `projects` 时才是单项目模式（29 个工具，无 `project` 参数）。
+- **工作区**：推荐让用户在插件详情的「工作区」列表中勾选 DSH 已添加的工作区，或在目录右键菜单里启用/重新索引；无需手动填写 `projectRoot`。被勾选的工作区会保存为插件的 `projects`（`name` + `root`），每个项目在各自的 `<root>/.jindexer/` 建索引。新勾选、新增或根目录变化的项目会由插件自动在后台启动增量索引，不需要先调用 `reindex`；插件启动/重载时已有的未变项目不会重复全量重建。只有单项目且未发现 `projects` 时才是单项目模式（29 个工具，无 `project` 参数）。
 - **运行时**：`runtimeMode` 默认 `auto`（先找可用的 Java 21+，否则用已安装的 GraalVM 原生版）；`java` 只用 Java；`native` 只用原生版（`nativePath` 或插件托管版本）。`nativePath` 可指定自定义 `jindexer` 可执行文件；托管原生版位于 `%DSH_HOME%/jcodeindex/runtimes/v2.1.1/<platform>-<arch>/`（`DSH_HOME` 默认 `%USERPROFILE%\.dsh`）。
 - **没有 JDK 21 时**：设置卡片会显示 Java 与 GraalVM 原生运行时状态；只有用户明确点击「下载 GraalVM 原生版」并确认后，插件才从 JCodeIndexer 官方 v2.1.1 Release 下载约 31 MB 的原生包，校验 SHA-256 后解压到托管目录，并把 `runtimeMode` 切到 `native`。官方只提供 `win32-x64`、`linux-x64`、`darwin-arm64`。不要替用户声称下载已完成；以配置页状态或工具结果为准。
 
 ## 二、推荐工作顺序
 
 1. **确认索引状态**：调用 `index_status`，关注 `last_indexed_at`、`symbols`、`files` 是否为空或明显过期；必要时调用 `health` 确认服务存活、版本与项目数。
-2. **索引为空或已过期**：调用 `reindex`。大项目首次索引可能较慢，插件已给足超时；不要在索引期间并发调用 `reindex`。返回里通常有处理文件数、符号数与耗时。多项目模式下 `reindex` 需要指定 `project`。如果 `index_status` 显示已有较新的数据，可直接查询，不必每次都先重建索引；文件监听器默认也会做增量更新。
+2. **索引为空或已过期**：先看它是否是刚被添加到插件配置的项目——这类项目插件已经自动提交后台索引，稍等后重查 `index_status` 即可，不要立即重复触发。若是启动时已有的项目、索引确实过期，或自动索引启动失败，再调用 `reindex`。大项目首次索引可能较慢，插件已给足超时；不要在索引期间并发调用 `reindex`。返回里通常有处理文件数、符号数与耗时。多项目模式下 `reindex` 需要指定 `project`。如果 `index_status` 显示已有较新的数据，可直接查询，不必每次都先重建索引；文件监听器默认也会做增量更新。
 3. **按任务选工具查询**：见下方速查表。结果通常包含文件路径、行号与符号信息；引用代码位置时使用真实返回，不要编造。
 4. **读源码确认**：索引结果是定位线索，不替代读源码。修改代码前用 `read` 查看相关行；若结果与当前文件不一致，可能索引过期，`reindex` 后再判断。
 

@@ -212,6 +212,42 @@ test('工作区右键菜单项带 JCodeIndex 品牌图标，图标槽渲染同�
   }
 })
 
+test('工作区右键“启用索引”自动提示后台索引已启动或为何未启动', async () => {
+  const { mod } = loadClient()
+  const originalFetch = globalThis.fetch
+  let addResponse = { ok: true, changed: true, name: 'demo', indexStarted: true }
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body)
+    calls.push(body)
+    if (body.action === 'membership') return { ok: true, status: 200, json: async () => ({ ok: true, tracked: false }) }
+    if (body.action === 'addWorkspace') return { ok: true, status: 200, json: async () => addResponse }
+    throw new Error(`unexpected action: ${body.action}`)
+  }
+  try {
+    const started = makeApplyCtx(makeForm().form)
+    mod.apply(started.ctx)
+    const enable = (await started.state.menus[0].resolve({ path: 'E:\\work\\demo', displayTitle: 'demo' }))[0]
+    await enable.run()
+    assert.deepEqual(calls.at(-1), { action: 'addWorkspace', path: 'E:\\work\\demo', title: 'demo' })
+    assert.equal(started.state.notes.length, 1)
+    assert.equal(started.state.notes[0].ok, true)
+    assert.match(started.state.notes[0].text, /已启用 JCodeIndex 索引并开始后台索引：demo/)
+
+    addResponse = { ok: true, changed: true, name: 'demo', indexStarted: false, indexError: '未找到可用的 Java 21+ 运行时' }
+    const failed = makeApplyCtx(makeForm().form)
+    mod.apply(failed.ctx)
+    const retry = (await failed.state.menus[0].resolve({ path: 'E:\\work\\demo', displayTitle: 'demo' }))[0]
+    await retry.run()
+    assert.equal(failed.state.notes.length, 1)
+    assert.equal(failed.state.notes[0].ok, false)
+    assert.match(failed.state.notes[0].text, /已启用 JCodeIndex 索引，但未能自动开始索引：demo/)
+    assert.match(failed.state.notes[0].text, /未找到可用的 Java 21\+ 运行时/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('apply 在 configForms 缺失、get 抛错或返回空值时安静降级，不抛异常', () => {
   const { mod } = loadClient()
 
