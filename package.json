@@ -1,11 +1,12 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.1.1",
-  "description": "JCodeIndex for DeepSeek Harness: a bundled MCP server and usage skill for local Java code indexing (symbols, references, call graphs, API routes, Spring beans and metrics). Requires Java 21+ and a configured project root.",
+  "version": "0.2.0",
+  "description": "JCodeIndex for DeepSeek Harness: a bundled MCP server, usage skill and settings card in the plugin manager for local Java code indexing (symbols, references, call graphs, API routes, Spring beans and metrics). Requires Java 21+ and a configured project root.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -13,6 +14,7 @@
   "icon": "icon.svg",
   "files": [
     "lib/index.js",
+    "client.js",
     "cordis.patch.yml",
     "skills/jcodeindex/SKILL.md",
     "vendor/java-code-indexer-2.1.1.jar",
@@ -39,6 +41,14 @@
     "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "peerDependencies": {
@@ -50,7 +60,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/config.test.mjs test/plugin.test.mjs",
+    "test": "node --test test/config.test.mjs test/plugin.test.mjs test/client.test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "prepack": "node scripts/check-package.mjs"
   },

@@ -12,6 +12,7 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 - **使用技能 `jcodeindex`**：插件激活时注册到全局 skills 层，教模型按场景挑选工具（符号、引用、调用图、实现/覆写、类型层次、API 路由、Bean 依赖、配置绑定、依赖声明、相关测试、复杂度与度量等）并处理多项目参数与常见错误。工具数随模式变化：单项目注册 29 个；多项目额外注册 `list_projects` 与 `search_all_projects`，共 31 个。
 - **单项目 / 多项目**：单个 `projectRoot` 直连；`projects` 列表会生成一个只含 `projects:` 的 workspace 配置，由 JCodeIndex 的多项目模式加载。
 - **可用性检查**：启动前探测 Java 主版本（要求 21+）与 jar 是否存在；配置缺失时给出明确提示，不会让插件无声崩溃。
+- **可视化配置页**：在 DSH 插件页的 JCodeIndex 详情中内嵌「项目与索引设置」卡片，用表单完成常用配置；保存时由宿主校验并重启插件，支持中英文。
 
 ## 环境要求
 
@@ -36,7 +37,14 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 
 ## 配置
 
-在 DSH 设置 → 插件 → **JCodeIndex** 中填写（字段变更后宿主会重启插件使其生效）。
+在 DSH 设置 → 插件 → **JCodeIndex** 的详情页中查看「项目与索引设置」卡片（字段变更后宿主会重启插件使其生效）。卡片支持：
+
+- **索引范围**：在「单个项目 / 多个项目」间切换；多项目时可逐项添加、编辑、删除项目名与根目录。
+- **工具加载方式**：按需加载（推荐）或全部加载。
+- **高级设置**（已填写高级项时会自动展开）：Java 21+ 可执行文件、自定义 JAR 路径、启动超时与工具调用超时（按秒填写，保存为毫秒）、额外环境变量（每行一条 `KEY=VALUE`，忽略空行与 `#` 开头的行）。
+- **草稿与校验**：修改先暂存在草稿中，字段旁即时显示错误；点「保存并应用」才写入，「还原修改」丢弃未保存内容。若配置已在别处更新，会提示冲突并可「重新载入最新配置」，不会静默覆盖。清空项目根目录会回退到环境变量或回退配置文件。
+
+卡片通过 DSH 官方 `configForms` 服务读写本插件的配置行，表单 schema 由插件导出、宿主校验；下方的字段表与 JSON 示例适用于手工配置。
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -168,7 +176,8 @@ npm run smoke
 npm pack
 ```
 
-- `lib/index.js` 是唯一运行期源文件，无构建步骤、无运行时 npm 依赖（`@deepseek-ai/schemastery` 为可选 peer，由 DSH 宿主提供）。
+- `lib/index.js` 是 Host 端运行期源文件，无构建步骤、无运行时 npm 依赖（`@deepseek-ai/schemastery` 为可选 peer，由 DSH 宿主提供）。
+- `client.js` 是浏览器端配置卡片，同样无构建步骤：以 classic `window.__ModuleLoader__.load` 模块注册（`id` 等于包名），只 `require('react')`，通过 `plugins.bundle.config` 插槽挂到 bundle 详情页，并通过 `ctx.configForms` 订阅/提交带 revision 的 `mutate(ops, expectedRevision)` 操作。样式只使用 DSH 主题 token。
 - 本地用普通 `node` 运行测试时，若没有全局的 `@deepseek-ai/schemastery`，可在本目录建 `node_modules/@deepseek-ai/schemastery` 指向已安装 DSH profile 里的同名包（仅用于校验表单 schema，不必提交）。
 
 ## 许可

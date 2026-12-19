@@ -12,6 +12,7 @@ JCodeIndex parses Java source locally and builds a SQLite index, so the agent ca
 - **Usage skill `jcodeindex`**: registered into the global skills layer when the plugin activates. It teaches the model which tools to reach for (symbols, references, call graph, implementations/overrides, type hierarchy, API routes, bean dependencies, config bindings, declared dependencies, related tests, complexity and metrics), how multi-project parameters work, and how to recover from common failures. The tool count depends on the mode: 29 tools are registered in single-project mode; multi-project mode adds `list_projects` and `search_all_projects` for 31 in total.
 - **Single project or multi-project**: a single `projectRoot` is passed through directly; a non-empty `projects` list gets a generated workspace config containing only `projects:` and is loaded by JCodeIndex multi-project mode.
 - **Preflight checks**: probes the Java major version (21+) and verifies the jar before registering; a missing project root produces a clear warning instead of a silent plugin crash.
+- **Visual settings page**: a "Project and index settings" card is embedded in the JCodeIndex detail page of the DSH plugin manager, so common options can be edited as a form. Saving validates through the host and restarts the plugin; both Chinese and English are supported.
 
 ## Requirements
 
@@ -36,7 +37,14 @@ After installation the plugin is enabled; the host loads `lib/index.js` and inse
 
 ## Configuration
 
-Open DSH Settings → Plugins → **JCodeIndex** and fill in the fields. Saving a field restarts the plugin so the change takes effect.
+Open DSH Settings → Plugins → **JCodeIndex**. Its detail page contains the "Project and index settings" card (saving a field restarts the plugin so the change takes effect). The card offers:
+
+- **Index scope**: switch between "Single project" and "Multiple projects"; in multi-project mode add, edit or remove project names and roots row by row.
+- **Tool loading**: load on demand (recommended) or load all tools.
+- **Advanced settings** (expanded automatically when a non-default advanced value exists): Java 21+ executable, custom JAR path, startup timeout and tool-call timeout (entered in seconds, stored in milliseconds), and extra environment variables (one `KEY=VALUE` per line; blank lines and `#` comments are ignored).
+- **Drafts and validation**: edits stay in a draft with inline errors until you click "Save and apply"; "Discard changes" drops them. If the configuration changed elsewhere, the card reports a conflict and offers "Reload latest configuration" instead of overwriting silently. Clearing the project root falls back to the environment variable or fallback config file.
+
+The card reads and writes this plugin's own config row through DSH's official `configForms` service; the form schema is exported by the plugin and validated by the host. The field table and JSON examples below remain useful for manual configuration and the fallback file.
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -163,7 +171,9 @@ npm run smoke     # end-to-end: real Java 21 + jar + index and query a sample Ja
 npm pack          # prepack self-check + tarball
 ```
 
-`lib/index.js` is the only runtime source file. There is no build step and no required runtime npm dependency (`@deepseek-ai/schemastery` is an optional peer provided by the DSH host).
+`lib/index.js` is the Host runtime source file. There is no build step and no required runtime npm dependency (`@deepseek-ai/schemastery` is an optional peer provided by the DSH host).
+
+`client.js` is the browser-side settings card and also has no build step: it is a classic `window.__ModuleLoader__.load` module (id equals the package name) that only calls `require('react')`, registers into the `plugins.bundle.config` slot of the bundle detail page, and uses `ctx.configForms` to subscribe to the form and submit `mutate(ops, expectedRevision)` operations with a revision fence. Its styles use DSH theme tokens only.
 
 ## License
 
