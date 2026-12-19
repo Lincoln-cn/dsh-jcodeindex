@@ -1,0 +1,23 @@
+# dsh-jcodeindex 的 bundle patch 层：把本包主入口（exports["."]）挂成一个宿主插件。
+# 该宿主插件通过 ctx.mcpManager 注册名为 jcodeindex 的 MCP 服务器，并向 skills 注册
+# 内置的 jcodeindex 使用技能。
+#
+# 这里不写 config：所有 Config 字段都有 schema 默认值。
+# 要配置项目根目录，优先用插件设置页；也可以在你自己的 profile patch 层覆盖，
+# 但必须重述整个 config（config 是整体替换，不做深合并）：
+#
+#   - id: dsh-jcodeindex
+#     name: dsh-jcodeindex
+#     config:
+#       projectRoot: 'D:\work\my-java-project'
+#       projects: []
+#       javaPath: ''
+#       jarPath: ''
+#       toolLoading: on-demand
+#       startupTimeoutMs: 60000
+#       toolCallTimeoutMs: 600000
+#       env: {}
+#
+- insert:
+    - id: dsh-jcodeindex
+      name: dsh-jcodeindex

@@ -1,0 +1,418 @@
+#!/usr/bin/env node
+// End-to-end smoke test: launches the real bundled JCodeIndex MCP server (Java 21 stdio)
+// on two throwaway sample projects and drives it over JSON-RPC:
+//   single-project mode and multi-project mode (generated workspace config).
+// Run: npm run smoke
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import { BUNDLED_JAR, resolveJava, resolveLaunchPlan } from '../lib/index.js'
+
+const REQUEST_TIMEOUT_MS = 30_000
+const REINDEX_TIMEOUT_MS = 300_000
+
+function writeFixture(root, relativePath, content) {
+  const full = join(root, relativePath)
+  mkdirSync(dirname(full), { recursive: true })
+  writeFileSync(full, content, 'utf8')
+}
+
+function clip(text, max = 420) {
+  const flat = String(text).replace(/\s+/g, ' ')
+  return flat.length > max ? `${flat.slice(0, max - 3)}...` : flat
+}
+
+/** Minimal JSON-lines MCP client over the server's stdin/stdout. */
+function startClient(plan, label) {
+  const child = spawn(plan.javaPath, plan.args, {
+    cwd: plan.cwd,
+    env: { ...process.env },
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  })
+  let nextId = 1
+  let buffer = ''
+  let stderr = ''
+  let exited = false
+  const pending = new Map()
+  const notifications = []
+  const stray = []
+
+  const exitedPromise = new Promise((resolveExit) => {
+    child.once('exit', (code, signal) => {
+      exited = true
+      for (const waiter of pending.values()) {
+        clearTimeout(waiter.timer)
+        waiter.reject(new Error(`${label}: JCodeIndex 在请求 ${waiter.method} 完成前退出（code=${code}, signal=${signal}）`))
+      }
+      pending.clear()
+      resolveExit({ code, signal })
+    })
+    child.once('error', (error) => {
+      exited = true
+      for (const waiter of pending.values()) {
+        clearTimeout(waiter.timer)
+        waiter.reject(new Error(`${label}: 无法启动 JCodeIndex：${error.message}`))
+      }
+      pending.clear()
+      resolveExit({ code: null, signal: null, error: error.message })
+    })
+  })
+
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+    if (stderr.length > 40_000) stderr = stderr.slice(-40_000)
+  })
+  child.stdin.on('error', () => {})
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk
+    let newline
+    while ((newline = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, newline).replace(/\r$/, '')
+      buffer = buffer.slice(newline + 1)
+      if (!line.trim()) continue
+      let message
+      try {
+        message = JSON.parse(line)
+      } catch {
+        stray.push(line.slice(0, 300))
+        continue
+      }
+      if (message.id !== undefined && pending.has(message.id)) {
+        const waiter = pending.get(message.id)
+        pending.delete(message.id)
+        clearTimeout(waiter.timer)
+        if (message.error) {
+          waiter.reject(new Error(`${label}: ${waiter.method} 返回 JSON-RPC 错误 ${message.error.code}：${message.error.message}`))
+        } else {
+          waiter.resolve(message.result)
+        }
+      } else if (message.method && message.id === undefined) {
+        notifications.push(message.method)
+      } else {
+        stray.push(line.slice(0, 300))
+      }
+    }
+  })
+
+  function request(method, params, timeoutMs = REQUEST_TIMEOUT_MS) {
+    return new Promise((resolveRequest, rejectRequest) => {
+      if (exited) {
+        rejectRequest(new Error(`${label}: 进程已退出，无法发送 ${method}`))
+        return
+      }
+      const id = nextId
+      nextId += 1
+      const timer = setTimeout(() => {
+        pending.delete(id)
+        rejectRequest(new Error(`${label}: ${method} 在 ${timeoutMs}ms 内没有响应`))
+      }, timeoutMs)
+      pending.set(id, { resolve: resolveRequest, reject: rejectRequest, timer, method })
+      child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+    })
+  }
+
+  function notify(method, params) {
+    if (!exited) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`)
+  }
+
+  async function close() {
+    if (exited) return
+    try {
+      child.stdin.end()
+    } catch {}
+    const timedOut = await Promise.race([
+      exitedPromise.then(() => false),
+      new Promise((resolveWait) => setTimeout(() => resolveWait(true), 5000)),
+    ])
+    if (timedOut && !exited) {
+      child.kill()
+      await Promise.race([
+        exitedPromise,
+        new Promise((resolveWait) => setTimeout(resolveWait, 5000)),
+      ])
+    }
+  }
+
+  return {
+    request,
+    notify,
+    close,
+    notifications,
+    stray,
+    stderr: () => stderr,
+    exitState: () => exitedPromise,
+  }
+}
+
+async function initialize(client, label) {
+  const result = await client.request('initialize', {
+    protocolVersion: '2024-11-05',
+    capabilities: {},
+    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.1.0' },
+  })
+  assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
+  assert.equal(typeof result.serverInfo.version, 'string')
+  assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
+  assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
+  client.notify('notifications/initialized', {})
+  console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
+}
+
+async function callTool(client, name, args = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const result = await client.request('tools/call', { name, arguments: args }, timeoutMs)
+  if (result?.isError) {
+    const text = result.content?.map((item) => item?.text ?? '').join(' ') ?? ''
+    throw new Error(`工具 ${name} 返回 isError：${clip(text)}`)
+  }
+  const text = result?.content?.find((item) => item?.type === 'text')?.text
+  assert.equal(typeof text, 'string', `工具 ${name} 的响应应包含 type=text 的 content`)
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch {
+    data = text
+  }
+  const preview = typeof data === 'string' ? data : JSON.stringify(data)
+  console.log(`  ✓ ${name}(${JSON.stringify(args)}) → ${clip(preview)}`)
+  return data
+}
+
+async function reindexWithRetry(client, args) {
+  let lastError
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const result = await callTool(client, 'reindex', args, REINDEX_TIMEOUT_MS)
+      assert.equal(result?.status, 'success', `reindex 应成功：${clip(JSON.stringify(result))}`)
+      assert.ok(typeof result.files_processed === 'number' && result.files_processed >= 1, `files_processed=${result.files_processed}`)
+      assert.ok(typeof result.symbols_count === 'number' && result.symbols_count > 0, `symbols_count=${result.symbols_count}`)
+      return result
+    } catch (error) {
+      lastError = error
+      if (attempt < 3) {
+        console.warn(`  ! reindex(${JSON.stringify(args)}) 第 ${attempt} 次失败，稍后重试：${clip(error.message)}`)
+        await new Promise((resolveWait) => setTimeout(resolveWait, 2000))
+      }
+    }
+  }
+  throw lastError
+}
+
+const EXPECTED_TOOLS = [
+  'complexity_report', 'detect_dead_code', 'find_annotations', 'find_api_routes', 'find_bean_sources',
+  'find_by_annotation', 'find_circular_deps', 'find_config_bindings', 'find_dependencies',
+  'find_implementations', 'find_overrides', 'find_references', 'find_related_tests', 'find_route',
+  'find_symbol', 'find_usages', 'get_bean_dependencies', 'get_bean_dependents', 'get_call_graph',
+  'get_code_metrics', 'get_file_info', 'get_type_hierarchy', 'health', 'index_status', 'list_modules',
+  'list_projects', 'reindex', 'search_all_projects', 'search_code', 'search_config', 'search_symbols',
+]
+// McpServer.handleToolsList 只在多项目模式（projects.size() > 1）注册这两个工具。
+const MULTI_PROJECT_ONLY_TOOLS = ['list_projects', 'search_all_projects']
+
+async function runSingleProject(tempRoot, homeDir, javaPath) {
+  const demoDir = join(tempRoot, 'demo')
+  writeFixture(demoDir, 'src/main/java/com/example/demo/Greeter.java', [
+    'package com.example.demo;',
+    '',
+    'public interface Greeter {',
+    '    String greet(String name);',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(demoDir, 'src/main/java/com/example/demo/GreeterImpl.java', [
+    'package com.example.demo;',
+    '',
+    'public class GreeterImpl implements Greeter {',
+    '    @Override',
+    '    public String greet(String name) {',
+    '        return format(name);',
+    '    }',
+    '',
+    '    private String format(String name) {',
+    '        return "Hello, " + name + "!";',
+    '    }',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(demoDir, 'src/main/java/com/example/demo/Calculator.java', [
+    'package com.example.demo;',
+    '',
+    'public class Calculator {',
+    '    public int add(int a, int b) {',
+    '        return a + b;',
+    '    }',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(demoDir, 'src/main/resources/application.yml', [
+    'server:',
+    '  port: 8080',
+    'app:',
+    '  greeting: hello',
+    '',
+  ].join('\n'))
+
+  const plan = resolveLaunchPlan(
+    { projectRoot: demoDir, jarPath: BUNDLED_JAR, javaPath },
+    { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
+  )
+  assert.equal(plan.mode, 'single')
+  console.log(`✓ 单项目启动计划：java=${plan.javaPath} (${plan.javaVersion}) cwd=${plan.cwd}`)
+
+  const client = startClient(plan, 'single')
+  try {
+    await initialize(client, 'single')
+
+    const list = await client.request('tools/list', {})
+    assert.ok(Array.isArray(list?.tools), 'tools/list 应返回 tools 数组')
+    const names = list.tools.map((tool) => tool.name)
+    const expectedSingle = EXPECTED_TOOLS.filter((tool) => !MULTI_PROJECT_ONLY_TOOLS.includes(tool))
+    assert.equal(names.length, expectedSingle.length, `单项目 tools/list 数量不符：实际 ${names.length}，预期 ${expectedSingle.length}`)
+    for (const expected of expectedSingle) assert.ok(names.includes(expected), `单项目 tools/list 缺少工具 ${expected}`)
+    for (const tool of list.tools) assert.equal(typeof tool.inputSchema?.type, 'string', `工具 ${tool.name} 应带 inputSchema`)
+    console.log(`✓ 单项目 tools/list 返回 ${names.length} 个工具（均为 JCodeIndex 原始名，无 mcp__ 前缀；多项目专属的 ${MULTI_PROJECT_ONLY_TOOLS.join('、')} 不出现）`)
+
+    const health = await callTool(client, 'health')
+    assert.equal(health.status, 'ok')
+    assert.equal(typeof health.version, 'string')
+    assert.equal(health.projects, 1)
+
+    await callTool(client, 'index_status')
+    const reindexed = await reindexWithRetry(client, {})
+    assert.equal(reindexed.project, 'demo')
+
+    const status = await callTool(client, 'index_status')
+    assert.ok((status.symbols ?? 0) > 0, `index_status.symbols 应大于 0：${clip(JSON.stringify(status))}`)
+    assert.ok((status.files ?? 0) >= 3, `index_status.files 应至少包含 3 个 Java 文件：${status.files}`)
+
+    const search = await callTool(client, 'search_symbols', { query: 'Greeter' })
+    assert.ok(Array.isArray(search.symbols) && search.symbols.length > 0, 'search_symbols 应命中 Greeter 相关符号')
+    assert.ok(search.symbols.some((symbol) => String(symbol.name ?? '').includes('Greeter') || String(symbol.qualified_name ?? '').includes('Greeter')))
+
+    const found = await callTool(client, 'find_symbol', { query: 'GreeterImpl' })
+    assert.ok(JSON.stringify(found).includes('GreeterImpl'), 'find_symbol 应命中 GreeterImpl')
+
+    const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
+    if (client.stray.length > 0) console.warn(`  ! 忽略了 ${client.stray.length} 行非 JSON 输出：${clip(client.stray[0], 120)}`)
+    console.log(`✓ 单项目模式通过：reindex processed=${reindexed.files_processed} 文件, symbols=${reindexed.symbols_count}, 耗时 ${reindexed.duration_ms}ms, progress 通知 ${progressCount} 条`)
+  } catch (error) {
+    const log = client.stderr().trim()
+    if (log) console.error(`--- JCodeIndex stderr（末尾）---\n${clip(log, 3000)}`)
+    throw error
+  } finally {
+    await client.close()
+  }
+}
+
+async function runMultiProject(tempRoot, homeDir, javaPath) {
+  const alphaDir = join(tempRoot, 'alpha')
+  const betaDir = join(tempRoot, 'beta')
+  writeFixture(alphaDir, 'src/main/java/com/example/alpha/OrderService.java', [
+    'package com.example.alpha;',
+    '',
+    'public class OrderService {',
+    '    public String placeOrder(String orderId) {',
+    '        return validate(orderId);',
+    '    }',
+    '',
+    '    private String validate(String orderId) {',
+    '        return orderId == null ? "" : orderId.trim();',
+    '    }',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(betaDir, 'src/main/java/com/example/beta/InventoryClient.java', [
+    'package com.example.beta;',
+    '',
+    'public class InventoryClient {',
+    '    public int stockOf(String sku) {',
+    '        return sku == null ? 0 : 1;',
+    '    }',
+    '}',
+    '',
+  ].join('\n'))
+
+  const plan = resolveLaunchPlan(
+    {
+      projects: [{ name: 'alpha', root: alphaDir }, { name: 'beta', root: betaDir }],
+      jarPath: BUNDLED_JAR,
+      javaPath,
+    },
+    { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
+  )
+  assert.equal(plan.mode, 'multi')
+  assert.ok(existsSync(plan.configFile), '多项目 workspace 应生成 .jindexer/config.yaml')
+  console.log(`✓ 多项目启动计划：workspace=${plan.workspace}（已生成 config.yaml）`)
+
+  const client = startClient(plan, 'multi')
+  try {
+    await initialize(client, 'multi')
+
+    const list = await client.request('tools/list', {})
+    assert.ok(Array.isArray(list?.tools), 'tools/list 应返回 tools 数组')
+    const names = list.tools.map((tool) => tool.name)
+    assert.equal(names.length, EXPECTED_TOOLS.length, `多项目 tools/list 数量不符：实际 ${names.length}，预期 ${EXPECTED_TOOLS.length}`)
+    for (const expected of EXPECTED_TOOLS) assert.ok(names.includes(expected), `多项目 tools/list 缺少工具 ${expected}`)
+    const symbolTool = list.tools.find((tool) => tool.name === 'search_symbols')
+    assert.ok(symbolTool?.inputSchema?.properties?.project, '多项目模式下 search_symbols 应带 project 参数')
+    console.log(`✓ 多项目 tools/list 返回 ${names.length} 个工具（含 list_projects、search_all_projects，且工具 schema 带 project 参数）`)
+
+    const projects = await callTool(client, 'list_projects')
+    assert.equal(projects.total, 2)
+    assert.deepEqual(projects.projects.map((project) => project.name).sort(), ['alpha', 'beta'])
+    assert.equal(projects.default_project, 'alpha')
+
+    const alphaReindex = await reindexWithRetry(client, { project: 'alpha' })
+    assert.equal(alphaReindex.project, 'alpha')
+    const betaReindex = await reindexWithRetry(client, { project: 'beta' })
+    assert.equal(betaReindex.project, 'beta')
+
+    const inAlpha = await callTool(client, 'search_symbols', { project: 'alpha', query: 'OrderService' })
+    assert.ok(JSON.stringify(inAlpha).includes('OrderService'), 'alpha 项目应命中 OrderService')
+    const inBeta = await callTool(client, 'search_symbols', { project: 'beta', query: 'InventoryClient' })
+    assert.ok(JSON.stringify(inBeta).includes('InventoryClient'), 'beta 项目应命中 InventoryClient')
+    const crossProject = await callTool(client, 'search_symbols', { project: 'alpha', query: 'InventoryClient' })
+    assert.equal(crossProject.total ?? 0, 0, 'project 参数应把查询路由到 alpha，不应命中 beta 的符号')
+
+    console.log('✓ 多项目模式通过：workspace 配置被 JCodeIndex 正确加载，project 参数按项目路由')
+  } catch (error) {
+    const log = client.stderr().trim()
+    if (log) console.error(`--- JCodeIndex stderr（末尾）---\n${clip(log, 3000)}`)
+    throw error
+  } finally {
+    await client.close()
+  }
+}
+
+async function main() {
+  let resolved
+  try {
+    resolved = resolveJava({ javaPath: '' }, { env: process.env })
+  } catch (error) {
+    console.error(`✗ 找不到 Java 21+，无法运行 smoke：${error.message}`)
+    process.exitCode = 1
+    return
+  }
+  console.log(`JCodeIndex smoke：Java ${resolved.version}（${resolved.javaPath}，来源 ${resolved.source}），jar=${BUNDLED_JAR}`)
+
+  const tempRoot = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-smoke-'))
+  const homeDir = join(tempRoot, 'home')
+  mkdirSync(homeDir, { recursive: true })
+  try {
+    await runSingleProject(tempRoot, homeDir, resolved.javaPath)
+    await runMultiProject(tempRoot, homeDir, resolved.javaPath)
+    console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.1.1 进程）')
+  } catch (error) {
+    console.error(`✗ smoke 失败：${error.stack ?? error}`)
+    process.exitCode = 1
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true })
+  }
+}
+
+await main()

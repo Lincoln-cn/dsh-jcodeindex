@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+// Validates the publishable contents of the plugin. Runs before `npm pack` / `npm publish`
+// through the "prepack" script, and can be run directly: `node scripts/check-package.mjs`.
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const failures = []
+let passed = 0
+
+function check(label, condition, detail = '') {
+  if (condition) {
+    passed += 1
+  } else {
+    failures.push(detail ? `${label} — ${detail}` : label)
+  }
+}
+
+function readText(relativePath) {
+  return readFileSync(join(ROOT, relativePath), 'utf8')
+}
+
+function patternMatches(pattern, file) {
+  const regex = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}$`)
+  return regex.test(file)
+}
+
+let pkg
+try {
+  pkg = JSON.parse(readText('package.json'))
+  check('package.json 是合法 JSON', true)
+} catch (error) {
+  console.error(`✗ 无法读取 package.json：${error.message}`)
+  process.exit(1)
+}
+
+// ---- manifest ----
+check('name 为合法的 npm 包名', pkg.name === 'dsh-jcodeindex')
+check('version 为 semver', typeof pkg.version === 'string' && /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(pkg.version))
+check('type 为 module', pkg.type === 'module')
+check('main 指向构建好的宿主插件入口', pkg.main === './lib/index.js')
+check('exports 导出宿主入口与 package.json', pkg.exports?.['.'] === './lib/index.js' && pkg.exports?.['./package.json'] === './package.json')
+check('exports 导出 locale 和 icon', pkg.exports?.['./locale/*.json'] === './locale/*.json' && pkg.exports?.['./icon'] === './icon.svg')
+check('engines.node 存在', typeof pkg.engines?.node === 'string' && pkg.engines.node.length > 0)
+check('engines.dsh 声明版本下限', typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.includes('0.3.0'))
+check('dsh.manifestVersion 为 1', pkg.dsh?.manifestVersion === 1)
+check('dsh.bundle.patch 指向 cordis.patch.yml', pkg.dsh?.bundle?.patch === './cordis.patch.yml')
+check('license 为 MIT', pkg.license === 'MIT')
+check('keywords 含 dsh-plugin', Array.isArray(pkg.keywords) && pkg.keywords.includes('dsh-plugin'))
+check('dependencies 为空或不存在（无第三方运行时依赖）', !pkg.dependencies || Object.keys(pkg.dependencies).length === 0)
+check('peerDependencies 仅可选依赖 schemastery', !pkg.peerDependencies || (Object.keys(pkg.peerDependencies).join(',') === '@deepseek-ai/schemastery' && pkg.peerDependenciesMeta?.['@deepseek-ai/schemastery']?.optional === true))
+
+// ---- files list: every packed pattern must exist and the required set must be covered ----
+const filesList = Array.isArray(pkg.files) ? pkg.files : []
+check('files 列表非空', filesList.length >= 10)
+const packed = new Set()
+for (const pattern of filesList) {
+  if (pattern.includes('*')) {
+    const dir = dirname(pattern)
+    const base = join(ROOT, dir)
+    if (!existsSync(base)) {
+      check(`files 模式 ${pattern} 的目录存在`, false, base)
+      continue
+    }
+    const matches = readdirSync(base).map((name) => `${dir}/${name}`).filter((file) => patternMatches(pattern, file))
+    check(`files 模式 ${pattern} 至少匹配一个文件`, matches.length > 0)
+    for (const file of matches) packed.add(file)
+  } else {
+    const absolute = join(ROOT, pattern)
+    const exists = existsSync(absolute) && statSync(absolute).isFile()
+    check(`files 中的 ${pattern} 存在`, exists, absolute)
+    if (exists) packed.add(pattern)
+  }
+}
+const required = [
+  'lib/index.js',
+  'cordis.patch.yml',
+  'skills/jcodeindex/SKILL.md',
+  'vendor/java-code-indexer-2.1.1.jar',
+  'locale/en.json',
+  'locale/zh.json',
+  'icon.svg',
+  'README.md',
+  'README.zh.md',
+  'CHANGELOG.md',
+  'LICENSE',
+]
+for (const file of required) {
+  check(`发布清单包含 ${file}`, packed.has(file))
+}
+check('发布清单不包含测试、脚本或 node_modules', ![...packed].some((file) => file.startsWith('test/') || file.startsWith('scripts/') || file.includes('node_modules')))
+
+// ---- bundled jar ----
+const JAR = 'vendor/java-code-indexer-2.1.1.jar'
+const EXPECTED_JAR_SHA256 = '1d3dc13e35b302198f6a1b21c037d10aafae5613bc9bdc3a4de437e9f47a5bf1'
+const EXPECTED_JAR_BYTES = 25400717
+if (existsSync(join(ROOT, JAR))) {
+  const jarBytes = readFileSync(join(ROOT, JAR))
+  check('内置 jar 的 SHA-256 与已验证的 2.1.1 构建一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
+  check('内置 jar 大小与验证构建一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
+  check('内置 jar 是 zip 文件（PK 魔数）', jarBytes[0] === 0x50 && jarBytes[1] === 0x4b)
+}
+const jarNameMatch = /java-code-indexer-([0-9][0-9A-Za-z.+-]*)\.jar$/.exec(pkg.files?.find((f) => f.endsWith('.jar')) ?? '')
+check('内置 jar 文件名带版本号', Boolean(jarNameMatch))
+const skillText = existsSync(join(ROOT, 'skills/jcodeindex/SKILL.md')) ? readText('skills/jcodeindex/SKILL.md') : ''
+
+// ---- cordis patch ----
+const patch = existsSync(join(ROOT, 'cordis.patch.yml')) ? readText('cordis.patch.yml') : ''
+const patchBody = patch.split(/\r?\n/).filter((line) => !line.trimStart().startsWith('#')).join('\n')
+check('cordis.patch.yml 有非注释的 insert 行', /^\s*-?\s*insert:\s*$/m.test(patchBody))
+check('cordis.patch.yml 插入 dsh-jcodeindex 宿主行', /-\s+id:\s*dsh-jcodeindex\b/.test(patchBody) && /^\s+name:\s*dsh-jcodeindex\s*$/m.test(patchBody))
+check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
+check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
+
+// ---- locales ----
+for (const locale of ['en', 'zh']) {
+  try {
+    const data = JSON.parse(readText(`locale/${locale}.json`))
+    const title = data?.meta?.title
+    const description = data?.meta?.description
+    check(`locale/${locale}.json 的 meta.title 为 JCodeIndex`, title === 'JCodeIndex')
+    check(`locale/${locale}.json 的 meta.description 说明功能与使用限制`, typeof description === 'string' && description.includes('Java 21+') && description.includes('projectRoot') && description.includes('projects') && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
+  } catch (error) {
+    check(`locale/${locale}.json 是合法 JSON`, false, error.message)
+  }
+}
+
+// ---- icon ----
+const iconPath = join(ROOT, 'icon.svg')
+if (existsSync(iconPath)) {
+  const icon = readFileSync(iconPath)
+  const iconText = icon.toString('utf8')
+  check('icon.svg 大小不超过 256 KiB', icon.length <= 256 * 1024 && icon.length > 0, `${icon.length} 字节`)
+  check('icon.svg 根元素是 36×36 的 svg 且 viewBox 正确', /<svg\b[^>]*\bwidth="36"[^>]*\bheight="36"[^>]*\bviewBox="0 0 36 36"/.test(iconText))
+  check('icon.svg 是自包含矢量（无 text/script/style/image/foreignObject/filter/动画）', !/<(text|tspan|script|style|image|foreignObject|filter|animate|animateTransform|animateMotion|set|font)\b/i.test(iconText))
+  check('icon.svg 不引用外部资源或字体', !/\b(href|xlink:href|url\()\s*=?/i.test(iconText) && !/font-family/i.test(iconText) && !/data:/i.test(iconText))
+  check('icon.svg 包含实际图形元素', /<(path|circle|rect|ellipse|polygon|polyline)\b/i.test(iconText))
+  check('icon.svg 不画背景方块（无背景 rect/透明底）', !/<rect\b/i.test(iconText))
+}
+
+// ---- skill ----
+if (skillText) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(skillText)
+  if (!match) {
+    check('SKILL.md 含 YAML frontmatter', false)
+  } else {
+    const meta = match[1]
+    const body = match[2]
+    check('SKILL.md frontmatter name 为 jcodeindex', /^name:\s*jcodeindex\s*$/m.test(meta))
+    const desc = /^description:\s*(.+)$/m.exec(meta)
+    check('SKILL.md description 非空且为单行', Boolean(desc && desc[1].trim().length >= 40))
+    check('SKILL.md 正文非空且足够详细', body.trim().length >= 1000, `${body.trim().length} 字符`)
+    check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
+    check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
+    check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
+  }
+}
+
+// ---- license / changelog / readme ----
+const license = existsSync(join(ROOT, 'LICENSE')) ? readText('LICENSE') : ''
+check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && license.includes('Copyright (c) 2026 Lincoln-cn'))
+check('LICENSE 注明内置 jar 的第三方许可来源', license.includes('java-code-indexer-2.1.1.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
+const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
+check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
+for (const readme of ['README.md', 'README.zh.md']) {
+  if (existsSync(join(ROOT, readme))) {
+    const text = readText(readme)
+    check(`${readme} 非空并包含安装与配置说明`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21'))
+  }
+}
+
+if (failures.length > 0) {
+  console.error(`✗ 插件包检查未通过：${failures.length} 项失败，${passed} 项通过`)
+  for (const failure of failures) console.error(`  - ${failure}`)
+  process.exit(1)
+}
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.1.1）`)

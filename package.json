@@ -1,0 +1,71 @@
+{
+  "name": "dsh-jcodeindex",
+  "version": "0.1.0",
+  "description": "JCodeIndex for DeepSeek Harness: a bundled MCP server and usage skill for local Java code indexing (symbols, references, call graphs, API routes, Spring beans and metrics). Requires Java 21+ and a configured project root.",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "icon": "icon.svg",
+  "files": [
+    "lib/index.js",
+    "cordis.patch.yml",
+    "skills/jcodeindex/SKILL.md",
+    "vendor/java-code-indexer-2.1.1.jar",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": ">=0.3.0-rc.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lincoln-cn/dsh-jcodeindex.git"
+  },
+  "homepage": "https://github.com/Lincoln-cn/dsh-jcodeindex#readme",
+  "bugs": {
+    "url": "https://github.com/Lincoln-cn/dsh-jcodeindex/issues"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": ">=3.18.2"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node --test test/config.test.mjs test/plugin.test.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "prepack": "node scripts/check-package.mjs"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "mcp",
+    "java",
+    "code-index",
+    "spring",
+    "jcodeindex"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT"
+}

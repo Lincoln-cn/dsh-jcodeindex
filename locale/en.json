@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "JCodeIndex",
+    "description": "Local Java code indexing over MCP plus a bundled usage skill: find symbols, references, call graphs, API routes, Spring bean dependencies, config bindings, related tests and metrics without leaving DSH. Ships the JCodeIndex 2.1.1 MCP server jar; requires Java 21+ and a project root set in the plugin settings (projectRoot or projects)."
+  }
+}
