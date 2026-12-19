@@ -15,6 +15,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ## 一·五、运行时与工作区（给用户的操作指引）
 
 - **工作区**：推荐让用户在插件详情的「工作区」列表中勾选 DSH 已添加的工作区，或在目录右键菜单里启用/重新索引；无需手动填写 `projectRoot`。被勾选的工作区会保存为插件的 `projects`（`name` + `root`），每个项目在各自的 `<root>/.jindexer/` 建索引。新勾选、新增或根目录变化的项目会由插件自动在后台启动增量索引，不需要先调用 `reindex`；插件启动/重载时已有的未变项目不会重复全量重建。只有单项目且未发现 `projects` 时才是单项目模式（29 个工具，无 `project` 参数）。
+- **独立控制面板**：用户可在 DSH 左侧栏打开「代码索引」查看各项目真实索引状态、符号/文件数、索引占用、上次索引时间和后台任务日志，也可在面板内添加/移除 DSH 工作区、开始/重建/重试或刷新状态。面板移除仅取消跟踪、不删 `.jindexer`；无可用运行时会提示打开设置。面板不显示伪造百分比，任务离开后继续运行；需要向用户解释状态时优先引用 `index_status` / `health` 的真实结果。
 - **运行时**：`runtimeMode` 默认 `auto`（先找可用的 Java 21+，否则用已安装的 GraalVM 原生版）；`java` 只用 Java；`native` 只用原生版（`nativePath` 或插件托管版本）。`nativePath` 可指定自定义 `jindexer` 可执行文件；托管原生版位于 `%DSH_HOME%/jcodeindex/runtimes/v2.1.1/<platform>-<arch>/`（`DSH_HOME` 默认 `%USERPROFILE%\.dsh`）。
 - **没有 JDK 21 时**：设置卡片会显示 Java 与 GraalVM 原生运行时状态；只有用户明确点击「下载 GraalVM 原生版」并确认后，插件才从 JCodeIndexer 官方 v2.1.1 Release 下载约 31 MB 的原生包，校验 SHA-256 后解压到托管目录，并把 `runtimeMode` 切到 `native`。官方只提供 `win32-x64`、`linux-x64`、`darwin-arm64`。不要替用户声称下载已完成；以配置页状态或工具结果为准。
 

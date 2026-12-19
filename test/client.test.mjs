@@ -50,8 +50,12 @@ function makeForm() {
 }
 
 function makeApplyCtx(form) {
-  const state = { effects: [], locales: [], gets: [], served: [], injected: [], registrations: [], menus: [], notes: [] }
+  const state = { effects: [], locales: [], gets: [], served: [], injected: [], registrations: [], menus: [], notes: [], panels: [] }
   const ctx = {
+    get(name) {
+      if (name === 'layout') return { selectPanel: (id) => { state.panels.push(id); return true } }
+      return undefined
+    },
     effect(callback, label) {
       const dispose = callback()
       state.effects.push({ label, dispose })
@@ -126,17 +130,31 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
 
   mod.apply(ctx)
 
-  assert.equal(state.effects.length, 3)
+  assert.equal(state.effects.length, 5)
   assert.equal(state.menus.length, 1)
   assert.equal(state.menus[0].target, 'workspace')
   assert.deepEqual(state.gets, ['dsh-jcodeindex'])
   assert.deepEqual(state.served, [['dsh-jcodeindex']])
-  assert.deepEqual(state.injected, ['contextMenu.icon', 'plugins.bundle.config'])
-  assert.equal(state.registrations.length, 2)
+  assert.deepEqual(state.injected, ['contextMenu.icon', 'sidebar.panellist', 'main', 'plugins.bundle.config'])
+  assert.equal(state.registrations.length, 4)
   const iconRegistration = state.registrations.find(({ definition }) => definition.name === 'contextMenu.icon')
   assert.ok(iconRegistration, '应注册 contextMenu.icon')
   assert.equal(iconRegistration.definition.key, 'dsh-jcodeindex.mark')
   assert.equal(typeof iconRegistration.component, 'function')
+  const sidebarRegistration = state.registrations.find(({ definition }) => definition.name === 'sidebar.panellist')
+  assert.ok(sidebarRegistration, '应注册左侧栏代码索引入口')
+  assert.equal(sidebarRegistration.definition.id, 'jcodeindex')
+  assert.equal(sidebarRegistration.definition.order, 80)
+  assert.equal(sidebarRegistration.definition.label(), '代码索引')
+  assert.equal(typeof sidebarRegistration.component, 'function')
+  const mainRegistration = state.registrations.find(({ definition }) => definition.name === 'main')
+  assert.ok(mainRegistration, '应注册同一 id 的主面板')
+  assert.equal(mainRegistration.definition.key, 'jcodeindex')
+  assert.equal(typeof mainRegistration.component, 'function')
+  const panelInjected = mainRegistration.definition.inject()
+  assert.equal(typeof panelInjected.openPlugins, 'function')
+  assert.equal(panelInjected.openPlugins(), true)
+  assert.deepEqual(state.panels, ['plugins'])
   const { definition, component } = state.registrations.find(({ definition }) => definition.name === 'plugins.bundle.config')
   assert.equal(definition.name, 'plugins.bundle.config')
   assert.equal(definition.key, 'dsh-jcodeindex')
@@ -161,6 +179,48 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
   assert.equal(await injected.onMutate(ops, 'rev-1'), true)
   assert.equal(await injected.onMutate(ops), true)
   assert.deepEqual(calls, [[ops, 'rev-1'], [ops]])
+})
+
+test('代码索引面板派生：体积、耗时、筛选与汇总', () => {
+  const { formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects } = loadClient().mod.__test
+  assert.equal(formatBytes(0), '0 B')
+  assert.equal(formatBytes(-1), '—')
+  assert.equal(formatBytes(1024), '1.0 KB')
+  assert.equal(formatBytes(1536), '1.5 KB')
+  assert.equal(formatBytes(1024 * 1024), '1.0 MB')
+  assert.equal(formatBytes(5 * 1024 ** 3), '5.0 GB')
+  assert.equal(formatBytes(undefined), '—')
+  assert.equal(formatElapsed(500), '0s')
+  assert.equal(formatElapsed(65_000), '1m 05s')
+  assert.equal(formatElapsed(3_661_000), '1h 01m')
+  assert.equal(formatIndexTime(0), '')
+  assert.equal(formatIndexTime(null), '')
+  assert.match(formatIndexTime(1797669037566), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+  const projects = [
+    { state: 'ready', storage: { totalBytes: 2048 }, stats: { symbols: 10, files: 2 } },
+    { state: 'indexing', storage: { totalBytes: 512 }, stats: { symbols: 0, files: 0 } },
+    { state: 'error', storage: { totalBytes: 100 }, stats: { symbols: 4, files: 1 } },
+    { state: 'unindexed', storage: { totalBytes: 0 }, stats: { symbols: 0, files: 0 } },
+    { state: 'empty', storage: { totalBytes: 100 }, stats: { symbols: 0, files: 0 } },
+    null,
+  ]
+  assert.deepEqual(summarizeProjects(projects), { total: 5, ready: 1, indexing: 1, unindexed: 2, error: 1, totalBytes: 2760, totalSymbols: 14, totalFiles: 3 })
+  assert.equal(filterOverviewProjects(projects, 'all').length, 5)
+  assert.deepEqual(filterOverviewProjects(projects, 'ready').map((p) => p.state), ['ready'])
+  assert.deepEqual(filterOverviewProjects(projects, 'unindexed').map((p) => p.state), ['unindexed', 'empty'])
+  assert.deepEqual(filterOverviewProjects(projects, 'error').map((p) => p.state), ['error'])
+  assert.equal(filterOverviewProjects(null, 'all').length, 0)
+})
+
+test('代码索引面板不会显示伪造进度百分比，运行时缺失时可禁用索引操作', () => {
+  assert.equal(/panel\.[^']*progress/.test(SOURCE), false)
+  assert.equal(SOURCE.includes("disabled: running || !overview.runtimeReady"), true)
+  assert.equal(SOURCE.includes("action: 'overview'"), true)
+  assert.equal(SOURCE.includes("action: 'reindex'"), true)
+  assert.equal(SOURCE.includes("action: 'addWorkspace'"), true)
+  assert.equal(SOURCE.includes("action: 'removeWorkspace'"), true)
+  assert.equal(SOURCE.includes("const styleSheet = h('style', null, CSS)"), true)
+  assert.equal((SOURCE.match(/styleSheet/g) || []).length, 4)
 })
 
 test('工作区右键菜单项带 JCodeIndex 品牌图标，图标槽渲染同一内嵌 SVG', async () => {

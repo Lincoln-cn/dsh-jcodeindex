@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-把 [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) 的本地 Java 代码索引能力带进 DeepSeek Harness（DSH）：一个 MCP 服务器（`jcodeindex`）、一份自动注册的使用技能，以及工作区与运行时管理。
+把 [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) 的本地 Java 代码索引能力带进 DeepSeek Harness（DSH）：一个 MCP 服务器（`jcodeindex`）、一份自动注册的使用技能，以及工作区、运行时与索引控制面板。
 
 JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「这个类/方法/字段在哪定义」「谁调用它」「这个 URL 由哪个方法处理」「这个 Bean 依赖谁」「哪些配置绑定到这个前缀」「这个类有哪些相关测试」这类问题。索引和查询都在本机完成，不调用大模型。**只有你在设置页明确点击「下载原生版」时，插件才会访问 GitHub Releases**；其他时候不联网。
 
@@ -14,6 +14,7 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 - **工作区优先**：设置卡片列出 DSH 已添加的会话工作区，勾选即把它加入索引范围并在后台建立/更新索引，不用复制绝对路径；在目录右键菜单中也可以直接启用索引、移除或后台重新索引。JCodeIndex 贡献的右键菜单项带有 JCodeIndex 品牌图标，和 DSH 自带操作一眼区分。
 - **运行时自动回退**：`runtimeMode` 默认 `auto`：先找可用的 Java 21+（含 `javaPath` / `JCODEINDEX_JAVA` / `JAVA_HOME` / `PATH`），找不到时尝试已安装的 GraalVM 原生版；也可以强制只用 `java` 或 `native`，并给原生版指定 `nativePath`。状态栏会显示当前生效的运行时和缺失原因。
 - **可视化配置页**：在 DSH 插件页的 JCodeIndex 详情中内嵌「项目与索引设置」卡片，包含工作区勾选、运行时状态、工具加载方式与高级设置；保存时由宿主校验并热切换 MCP 服务，新增或切换的项目会自动在后台建索引，无需手动复制路径或再调一次 `reindex`，也无需重启插件。支持中英文。
+- **独立「代码索引」面板**：DSH 左侧栏新增「代码索引」入口（默认固定，可用 DSH 自带功能取消固定）。面板实时展示各项目的索引状态、符号/文件数、索引占用、上次索引时间和后台任务日志；可直接添加或移除 DSH 工作区、开始/重建/重试索引及刷新状态。任务在离开面板后继续、同根复用且不伪造进度百分比；移除只取消跟踪，不删源码或 `.jindexer`。
 
 ## 环境要求
 

@@ -329,6 +329,62 @@ window.__ModuleLoader__.load({
     Object.assign(zh, extraZh)
     Object.assign(en, extraEn)
 
+    // 0.4.0：独立「代码索引」侧栏面板。
+    const panelZh = {
+      'panel.title': '代码索引', 'panel.subtitle': '查看工作区的 JCodeIndex 索引状态，在后台建立、重建和移除索引。',
+      'panel.refresh': '刷新状态', 'panel.refresh.short': '刷新', 'panel.add': '添加工作区', 'panel.openSettings': '打开设置',
+      'panel.loading': '正在读取索引状态…', 'panel.loadFailed': '无法读取索引概览：{message}', 'panel.retry': '重试',
+      'panel.empty': '还没有索引任何工作区', 'panel.empty.desc': '从 DSH 工作区中添加一个 Java 项目。首次索引开始后，可以离开此页面，任务会继续在后台运行。',
+      'panel.noWorkspaces': '没有可添加的 DSH 工作区。请先在 DSH 中打开或添加一个工作区，然后刷新状态。',
+      'panel.runtime.java': '运行时：Java {version}', 'panel.runtime.native': '运行时：GraalVM 原生版', 'panel.runtime.path': '可执行文件：{path}',
+      'panel.runtime.missing': 'JCodeIndex 运行时尚不可用', 'panel.runtime.hint': '尚未找到可用的 Java 21+ 或原生版。请在设置中配置 Java，或点击“下载原生版”。',
+      'panel.runtime.downloading': '原生版下载进度：{message}（{percent}%）',
+      'panel.stat.projects': '跟踪的工作区', 'panel.stat.ready': '已就绪', 'panel.stat.indexing': '索引中', 'panel.stat.symbols': '符号总数', 'panel.stat.files': '文件总数', 'panel.stat.storage': '索引占用',
+      'panel.filter.all': '全部 {n}', 'panel.filter.ready': '已就绪 {n}', 'panel.filter.indexing': '索引中 {n}', 'panel.filter.unindexed': '未索引 {n}', 'panel.filter.error': '异常 {n}',
+      'panel.filterEmpty': '此筛选下没有项目。',
+      'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
+      'panel.symbols': '符号', 'panel.files': '文件', 'panel.refs': '引用', 'panel.chunks': '代码块', 'panel.storage': '索引占用', 'panel.lastIndexed': '上次索引',
+      'panel.neverIndexed': '尚未索引', 'panel.unknown': '—', 'panel.statsUnavailable': '无法读取索引数据库：{reason}',
+      'panel.start': '开始索引', 'panel.rebuild': '重建索引', 'panel.retry': '重试', 'panel.reindexing': '正在启动…', 'panel.remove': '移除',
+      'panel.confirmRemoveTitle': '取消跟踪此工作区？', 'panel.confirmRemoveDesc': '将 {name} 从 JCodeIndex 移除。仅取消跟踪，不会删除磁盘上已有的 .jindexer 索引文件。', 'panel.cancel': '取消', 'panel.confirm': '确认移除',
+      'panel.removeBusy': '正在移除…', 'panel.addBusy': '正在添加…', 'panel.close': '关闭',
+      'panel.running': '正在后台建立/更新索引，已用时 {time}。离开页面后任务会继续运行。',
+      'panel.finished': '最近一次索引成功，用时 {time}。', 'panel.failed': '索引失败：{message}', 'panel.log': '查看本次日志', 'panel.noLog': '任务没有输出日志。',
+      'panel.started': '已开始索引：{name}', 'panel.removed': '已取消跟踪：{name}',
+      'panel.added': '已添加工作区：{name}', 'panel.addedIndexStarted': '已添加工作区并开始后台索引：{name}',
+      'panel.addedIndexFailed': '已添加工作区，但未能自动开始索引：{name}（{error}）。可点击“开始索引”重试。',
+      'panel.error': '操作失败：{message}', 'panel.rebuildDisabled': '没有可用运行时，暂时无法开始索引。请在设置中配置运行时。',
+      'panel.footnote': '索引保存在各项目自己的 .jindexer 目录中，不会上传源代码。状态仅在本面板打开时刷新。',
+    }
+    const panelEn = {
+      'panel.title': 'Code Index', 'panel.subtitle': 'Inspect JCodeIndex status for your workspaces, and build, rebuild or remove indexes in the background.',
+      'panel.refresh': 'Refresh status', 'panel.refresh.short': 'Refresh', 'panel.add': 'Add workspace', 'panel.openSettings': 'Open settings',
+      'panel.loading': 'Reading index status…', 'panel.loadFailed': 'Could not load the index overview: {message}', 'panel.retry': 'Retry',
+      'panel.empty': 'No workspace is indexed yet', 'panel.empty.desc': 'Add a Java project from your DSH workspaces. Once indexing starts you can leave this page; the job keeps running in the background.',
+      'panel.noWorkspaces': 'No DSH workspace is available to add. Open or add a workspace in DSH first, then refresh.',
+      'panel.runtime.java': 'Runtime: Java {version}', 'panel.runtime.native': 'Runtime: GraalVM native', 'panel.runtime.path': 'Executable: {path}',
+      'panel.runtime.missing': 'The JCodeIndex runtime is not available yet', 'panel.runtime.hint': 'No Java 21+ or native build was found. Configure Java in settings, or click “Download native build”.',
+      'panel.runtime.downloading': 'Native build download: {message} ({percent}%)',
+      'panel.stat.projects': 'Tracked workspaces', 'panel.stat.ready': 'Ready', 'panel.stat.indexing': 'Indexing', 'panel.stat.symbols': 'Total symbols', 'panel.stat.files': 'Total files', 'panel.stat.storage': 'Index storage',
+      'panel.filter.all': 'All {n}', 'panel.filter.ready': 'Ready {n}', 'panel.filter.indexing': 'Indexing {n}', 'panel.filter.unindexed': 'Not indexed {n}', 'panel.filter.error': 'Issues {n}',
+      'panel.filterEmpty': 'No projects match this filter.',
+      'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
+      'panel.symbols': 'Symbols', 'panel.files': 'Files', 'panel.refs': 'References', 'panel.chunks': 'Chunks', 'panel.storage': 'Storage', 'panel.lastIndexed': 'Last indexed',
+      'panel.neverIndexed': 'Never indexed', 'panel.unknown': '—', 'panel.statsUnavailable': 'Cannot read the index database: {reason}',
+      'panel.start': 'Start indexing', 'panel.rebuild': 'Rebuild index', 'panel.retry': 'Retry', 'panel.reindexing': 'Starting…', 'panel.remove': 'Remove',
+      'panel.confirmRemoveTitle': 'Stop tracking this workspace?', 'panel.confirmRemoveDesc': 'Remove {name} from JCodeIndex. This only stops tracking; existing .jindexer files on disk are not deleted.', 'panel.cancel': 'Cancel', 'panel.confirm': 'Remove',
+      'panel.removeBusy': 'Removing…', 'panel.addBusy': 'Adding…', 'panel.close': 'Close',
+      'panel.running': 'A background index job is building/updating this workspace. Elapsed {time}. It keeps running when you leave this page.',
+      'panel.finished': 'The latest index run succeeded in {time}.', 'panel.failed': 'Indexing failed: {message}', 'panel.log': 'Show this run’s log', 'panel.noLog': 'The job produced no log output.',
+      'panel.started': 'Indexing started: {name}', 'panel.removed': 'Stopped tracking: {name}',
+      'panel.added': 'Workspace added: {name}', 'panel.addedIndexStarted': 'Workspace added and background indexing started: {name}',
+      'panel.addedIndexFailed': 'Workspace added, but indexing could not start: {name} ({error}). Click “Start indexing” to retry.',
+      'panel.error': 'Operation failed: {message}', 'panel.rebuildDisabled': 'No runtime is available, so indexing cannot start. Configure a runtime in settings.',
+      'panel.footnote': 'Indexes live in each project’s own .jindexer directory; source code is never uploaded. Status refreshes only while this panel is open.',
+    }
+    Object.assign(zh, panelZh)
+    Object.assign(en, panelEn)
+
     // —— 纯逻辑：配置值 <-> 可编辑草稿 / 客户端校验 / 最小写入 ops ——
     function str(value) {
       return typeof value === 'string' ? value : ''
@@ -612,7 +668,69 @@ window.__ModuleLoader__.load({
 .jci-progress { width: 100%; height: 4px; border: 0; border-radius: 999px; accent-color: var(--dsw-alias-state-business-primary); }
 .jci-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .jci-mt { margin-top: 8px; }
-`
+.jci-index-page { box-sizing: border-box; width: 100%; max-width: 1180px; min-height: 100%; margin: 0 auto; padding: 28px clamp(18px, 3vw, 40px) 48px; display: flex; flex-direction: column; gap: 18px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.5; }
+.jci-index-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.jci-index-brand { display: flex; align-items: flex-start; gap: 12px; min-width: 260px; }
+.jci-index-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 11px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-primary); }
+.jci-index-title { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+.jci-index-sub { margin: 4px 0 0; color: var(--dsw-alias-label-tertiary); font-size: 12.5px; max-width: 600px; }
+.jci-index-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jci-index-banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 11px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-secondary); }
+.jci-index-banner-warn { border-color: var(--dsw-alias-state-warn-primary); }
+.jci-index-banner strong { color: var(--dsw-alias-label-primary); font-weight: 600; }
+.jci-index-banner-path { color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+.jci-index-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; }
+.jci-index-stat { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-settings-card-fill); }
+.jci-index-stat-label { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-index-stat-value { color: var(--dsw-alias-label-primary); font-size: 20px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
+.jci-index-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.jci-index-filter { padding: 5px 11px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
+.jci-index-filter:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.jci-index-filter-on { border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-interactive-bg-hover-accent); color: var(--dsw-alias-state-business-primary); font-weight: 600; }
+.jci-index-list { display: flex; flex-direction: column; gap: 12px; }
+.jci-index-project { display: flex; flex-direction: column; gap: 12px; padding: 15px 16px; border: 1px solid var(--dsw-alias-settings-card-stroke); border-radius: 12px; background: var(--dsw-alias-settings-card-fill); }
+.jci-index-project-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.jci-index-project-id { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 260px; }
+.jci-index-project-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.jci-index-state { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; font-size: 11px; font-weight: 500; line-height: 1.7; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.jci-index-state-ready { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
+.jci-index-state-indexing { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); }
+.jci-index-state-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+.jci-index-state-empty { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
+.jci-index-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.jci-index-path { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; overflow-wrap: anywhere; }
+.jci-index-project-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.jci-index-button-danger { color: var(--dsw-alias-state-error-primary); }
+.jci-index-button-danger:hover:not(:disabled) { border-color: var(--dsw-alias-state-error-primary); }
+.jci-index-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px 16px; margin: 0; padding: 11px 0 0; border-top: 1px solid var(--dsw-alias-border-l1); }
+.jci-index-metric { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.jci-index-metric dt { color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+.jci-index-metric dd { margin: 0; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jci-index-job { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.jci-index-job-running { color: var(--dsw-alias-state-business-primary); }
+.jci-index-job-error { color: var(--dsw-alias-state-error-primary); }
+.jci-index-log { margin-top: 3px; }
+.jci-index-log .jci-output { max-height: 220px; }
+.jci-index-note { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-index-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 42px 24px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 12px; text-align: center; color: var(--dsw-alias-label-secondary); }
+.jci-index-empty h2 { margin: 6px 0 0; font-size: 16px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.jci-index-empty p { margin: 0; max-width: 480px; color: var(--dsw-alias-label-tertiary); font-size: 12.5px; }
+.jci-index-veil { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent); }
+.jci-index-dialog { display: flex; flex-direction: column; gap: 14px; width: min(620px, 100%); max-height: min(70vh, 640px); overflow: auto; padding: 18px; border: 1px solid var(--dsw-alias-settings-card-stroke); border-radius: 12px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-primary); box-shadow: 0 12px 40px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent); }
+.jci-index-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jci-index-dialog-title { margin: 0; font-size: 15px; font-weight: 600; }
+.jci-index-dialog-desc { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12.5px; }
+.jci-index-dialog-list { display: flex; flex-direction: column; gap: 7px; }
+.jci-index-choice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; text-align: left; }
+.jci-index-choice:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.jci-index-choice-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jci-index-choice-title { font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+.jci-index-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.jci-index-notice { margin: 0; padding: 9px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.jci-index-notice-success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
+.jci-index-notice-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
+.jci-index-spin { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; opacity: .8; }
+` 
 
     // —— 翻译与表单订阅（与 dsh-language-guard 相同的官方客户端模式）——
     function format(template, vars) {
@@ -1705,7 +1823,296 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** Client entry: dictionaries + one bundle-page configuration card. */
+    // —— 0.4.0 独立「代码索引」面板：只读概览派生与展示辅助 ——
+    const INDEX_PANEL_ID = 'jcodeindex'
+    function formatBytes(bytes) {
+      const n = Number(bytes)
+      if (!Number.isFinite(n) || n < 0) return '—'
+      if (n < 1024) return `${Math.round(n)} B`
+      const units = ['KB', 'MB', 'GB', 'TB']
+      let value = n / 1024
+      let unit = 0
+      while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1 }
+      return `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unit]}`
+    }
+    function formatElapsed(ms) {
+      const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000))
+      const s = total % 60
+      const m = Math.floor(total / 60) % 60
+      const hr = Math.floor(total / 3600)
+      if (hr > 0) return `${hr}h ${String(m).padStart(2, '0')}m`
+      if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`
+      return `${s}s`
+    }
+    function formatIndexTime(ts) {
+      const n = Number(ts)
+      if (!Number.isFinite(n) || n <= 0) return ''
+      const d = new Date(n)
+      if (Number.isNaN(d.getTime())) return ''
+      const pad = (v) => String(v).padStart(2, '0')
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+    function summarizeProjects(projects) {
+      const list = Array.isArray(projects) ? projects.filter(Boolean) : []
+      const summary = { total: list.length, ready: 0, indexing: 0, unindexed: 0, error: 0, totalBytes: 0, totalSymbols: 0, totalFiles: 0 }
+      for (const project of list) {
+        if (project.state === 'ready') summary.ready += 1
+        else if (project.state === 'indexing') summary.indexing += 1
+        else if (project.state === 'error') summary.error += 1
+        else summary.unindexed += 1
+        const storage = project.storage || {}
+        const stats = project.stats || {}
+        summary.totalBytes += Number(storage.totalBytes) || 0
+        summary.totalSymbols += Number(stats.symbols) || 0
+        summary.totalFiles += Number(stats.files) || 0
+      }
+      return summary
+    }
+    function filterOverviewProjects(projects, filter) {
+      const list = Array.isArray(projects) ? projects.filter(Boolean) : []
+      if (filter === 'ready') return list.filter((p) => p && p.state === 'ready')
+      if (filter === 'indexing') return list.filter((p) => p && p.state === 'indexing')
+      if (filter === 'unindexed') return list.filter((p) => p && (p.state === 'unindexed' || p.state === 'empty'))
+      if (filter === 'error') return list.filter((p) => p && p.state === 'error')
+      return list
+    }
+
+    function JCodeIndexPanelIcon({ size } = {}) {
+      const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Number(size) : 22
+      return h(
+        'svg',
+        { width: px, height: px, viewBox: '0 0 36 36', fill: 'none', 'aria-hidden': 'true', style: { display: 'block', flex: 'none' } },
+        h('path', { d: 'M13.8 5.8 H11.4 C9.5 5.8 8.6 6.9 8.6 8.8 V13.2 C8.6 15 7.6 16 6 16.6 C7.6 17.2 8.6 18.2 8.6 20 V27.2 C8.6 29.1 9.5 30.2 11.4 30.2 H13.8', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        h('path', { d: 'M22.2 5.8 H24.6 C26.5 5.8 27.4 6.9 27.4 8.8 V13.2 C27.4 15 28.4 16 30 16.6 C28.4 17.2 27.4 18.2 27.4 20 V27.2 C27.4 29.1 26.5 30.2 24.6 30.2 H22.2', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        h('circle', { cx: 18, cy: 16.4, r: 3.4, stroke: 'currentColor', strokeWidth: 2.4, opacity: 0.78 }),
+        h('path', { d: 'M20.5 18.9 L23.3 21.7', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', opacity: 0.78 }),
+      )
+    }
+
+    function JCodeIndexPanelPage(props) {
+      const t = typeof props.t === 'function' ? props.t : bindTranslator(null)
+      const [overview, setOverview] = React.useState(null)
+      const [error, setError] = React.useState('')
+      const [loading, setLoading] = React.useState(true)
+      const [refreshing, setRefreshing] = React.useState(false)
+      const [now, setNow] = React.useState(Date.now())
+      const [busy, setBusy] = React.useState('')
+      const [notice, setNotice] = React.useState(null)
+      const [filter, setFilter] = React.useState('all')
+      const [addOpen, setAddOpen] = React.useState(false)
+      const [confirmRemove, setConfirmRemove] = React.useState(null)
+      const aliveRef = React.useRef(true)
+      const projects = overview && Array.isArray(overview.projects) ? overview.projects : []
+      const summary = summarizeProjects(projects)
+      const polling = projects.some((p) => p && p.state === 'indexing')
+      const filterNames = ['all', 'ready', 'indexing', 'unindexed', 'error']
+      const shown = filterOverviewProjects(projects, filter)
+      const busyKey = busy ? busy.split(':').slice(1).join(':') : ''
+
+      const load = (silent) => {
+        if (!silent) setRefreshing(true)
+        return callControl({ action: 'overview' }).then((data) => {
+          if (!aliveRef.current) return data
+          setOverview(data); setError(''); setLoading(false); setNow(Date.now())
+          return data
+        }, (failure) => {
+          if (!aliveRef.current) return null
+          setError(errorMessage(failure)); setLoading(false)
+          return null
+        }).finally(() => { if (aliveRef.current && !silent) setRefreshing(false) })
+      }
+      React.useEffect(() => {
+        aliveRef.current = true
+        load(true)
+        return () => { aliveRef.current = false }
+      }, [])
+      React.useEffect(() => {
+        if (!polling) return undefined
+        const timer = setInterval(() => { setNow(Date.now()); load(true) }, 1500)
+        return () => clearInterval(timer)
+      }, [polling])
+
+      const reindex = (project) => {
+        const key = pathKey(project.root)
+        if (busy) return
+        setBusy(`reindex:${key}`); setNotice(null)
+        callControl({ action: 'reindex', path: project.root }).then(() => {
+          if (aliveRef.current) setNotice({ kind: 'success', text: t('panel.started', { name: project.name }) })
+        }, (failure) => {
+          if (aliveRef.current) setNotice({ kind: 'error', text: t('panel.error', { message: errorMessage(failure) }) })
+        }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
+      }
+      const addWorkspace = (workspace) => {
+        const path = workspace.path
+        const title = workspace.title || path
+        if (busy) return
+        setBusy(`add:${pathKey(path)}`); setNotice(null)
+        callControl({ action: 'addWorkspace', path, title }).then((result) => {
+          if (!aliveRef.current) return
+          const name = result.name || title
+          if (result.indexError) setNotice({ kind: 'error', text: t('panel.addedIndexFailed', { name, error: result.indexError }) })
+          else if (result.indexStarted) setNotice({ kind: 'success', text: t('panel.addedIndexStarted', { name }) })
+          else setNotice({ kind: 'success', text: t('panel.added', { name }) })
+          setAddOpen(false)
+        }, (failure) => {
+          if (aliveRef.current) setNotice({ kind: 'error', text: t('panel.error', { message: errorMessage(failure) }) })
+        }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
+      }
+      const removeWorkspace = (project) => {
+        const key = pathKey(project.root)
+        if (busy) return
+        setBusy(`remove:${key}`); setNotice(null)
+        callControl({ action: 'removeWorkspace', path: project.root }).then(() => {
+          if (!aliveRef.current) return
+          setConfirmRemove(null); setNotice({ kind: 'success', text: t('panel.removed', { name: project.name }) })
+        }, (failure) => {
+          if (aliveRef.current) setNotice({ kind: 'error', text: t('panel.error', { message: errorMessage(failure) }) })
+        }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
+      }
+      const openSettings = () => { if (typeof props.openPlugins === 'function') props.openPlugins() }
+      const button = (label, onClick, extra) => h('button', { type: 'button', className: `jci-button jci-button-small${extra ? ` ${extra}` : ''}`, onClick, disabled: Boolean(busy) || refreshing }, label)
+      const header = h('div', { className: 'jci-index-header' },
+        h('div', { className: 'jci-index-brand' },
+          h('span', { className: 'jci-index-logo' }, h(JCodeIndexPanelIcon, { size: 26 })),
+          h('div', null, h('h1', { className: 'jci-index-title' }, t('panel.title')), h('p', { className: 'jci-index-sub' }, t('panel.subtitle'))),
+        ),
+        h('div', { className: 'jci-index-toolbar' },
+          h('button', { type: 'button', className: 'jci-button jci-button-small', disabled: refreshing || Boolean(busy), onClick: () => load(false) }, refreshing ? t('panel.loading') : t('panel.refresh')),
+          h('button', { type: 'button', className: 'jci-button jci-button-small jci-button-primary', disabled: Boolean(busy), onClick: () => { setNotice(null); setAddOpen(true) } }, `+ ${t('panel.add')}`),
+          h('button', { type: 'button', className: 'jci-button jci-button-small', disabled: busy.startsWith('layout:'), onClick: () => { setBusy('layout:'); try { openSettings() } finally { setBusy('') } } }, t('panel.openSettings')),
+        ),
+      )
+
+      const styleSheet = h('style', null, CSS)
+      if (loading && !overview) return h('div', { className: 'jci-index-page' }, styleSheet, header, h('div', { className: 'jci-index-banner' }, h('span', { className: 'jci-index-spin' }), t('panel.loading')))
+      if (error && !overview) return h('div', { className: 'jci-index-page' }, styleSheet, header, h('p', { className: 'jci-index-notice jci-index-notice-error', role: 'alert' }, t('panel.loadFailed', { message: error })), button(t('panel.retry'), () => load(false)))
+
+      let runtimeNode = null
+      if (overview) {
+        const active = overview.runtime && overview.runtime.active
+        if (overview.runtimeReady && active) {
+          const text = active.kind === 'java' ? t('panel.runtime.java', { version: active.version }) : t('panel.runtime.native')
+          runtimeNode = h('div', { className: 'jci-index-banner' },
+            h('span', { className: 'jci-status-dot jci-status-dot-ok' }),
+            h('strong', null, text), h('span', { className: 'jci-index-banner-path jci-mono' }, t('panel.runtime.path', { path: active.path })),
+          )
+        } else {
+          runtimeNode = h('div', { className: 'jci-index-banner jci-index-banner-warn' },
+            h('span', { className: 'jci-status-dot jci-status-dot-err' }),
+            h('strong', null, t('panel.runtime.missing')),
+            h('span', null, t('panel.runtime.hint')),
+            overview.error ? h('span', { className: 'jci-index-path' }, overview.error) : null,
+            h('button', { type: 'button', className: 'jci-button jci-button-small', onClick: openSettings }, t('panel.openSettings')),
+          )
+        }
+        if (isDownloadBusy(overview.download)) {
+          runtimeNode = h(React.Fragment, null, runtimeNode, h('div', { className: 'jci-index-banner' }, t('panel.runtime.downloading', { message: overview.download.message || overview.download.phase || '', percent: overview.download.percent == null ? '—' : overview.download.percent })))
+        }
+      }
+
+      const statsRow = overview ? h('div', { className: 'jci-index-stats' }, ...[
+        ['panel.stat.projects', summary.total], ['panel.stat.ready', summary.ready], ['panel.stat.indexing', summary.indexing],
+        ['panel.stat.symbols', summary.totalSymbols], ['panel.stat.files', summary.totalFiles], ['panel.stat.storage', formatBytes(summary.totalBytes)],
+      ].map(([key, value]) => h('div', { key, className: 'jci-index-stat' }, h('span', { className: 'jci-index-stat-label' }, t(key)), h('span', { className: 'jci-index-stat-value' }, value)))) : null
+
+      const filterRow = projects.length > 0 ? h('div', { className: 'jci-index-filters', role: 'tablist', 'aria-label': t('panel.title') }, ...filterNames.map((name) => {
+        const count = name === 'all' ? summary.total : summary[name]
+        return h('button', { key: name, type: 'button', role: 'tab', 'aria-selected': filter === name, className: `jci-index-filter${filter === name ? ' jci-index-filter-on' : ''}`, onClick: () => setFilter(name) }, t(`panel.filter.${name}`, { n: count }))
+      })) : null
+
+      const cards = shown.map((project) => {
+        const key = pathKey(project.root)
+        const running = project.state === 'indexing'
+        const job = project.job
+        const stats = project.stats || { available: false }
+        const storage = project.storage || {}
+        const thisBusy = busyKey === key
+        const stateKey = `panel.state.${project.state || 'unindexed'}`
+        const actionLabel = running ? t('panel.reindexing') : project.state === 'unindexed' || project.state === 'empty' ? t('panel.start') : project.state === 'error' ? t('panel.retry') : t('panel.rebuild')
+        const actionTitle = !overview.runtimeReady ? t('panel.rebuildDisabled') : undefined
+        const metric = (label, value) => h('div', { className: 'jci-index-metric' }, h('dt', null, label), h('dd', null, value))
+        const indexedText = formatIndexTime(stats.lastIndexedAt) || t('panel.neverIndexed')
+        let jobNode = null
+        if (running) {
+          const started = job && job.startedAt ? job.startedAt : now
+          jobNode = h('div', { className: 'jci-index-job jci-index-job-running', role: 'status' }, h('span', null, t('panel.running', { time: formatElapsed(Math.max(0, now - started)) })))
+        } else if (job && job.state === 'error') {
+          jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.failed', { message: job.error || '—' })))
+        } else if (job && job.state === 'success' && job.startedAt && job.finishedAt) {
+          jobNode = h('div', { className: 'jci-index-job' }, h('span', null, t('panel.finished', { time: formatElapsed(job.finishedAt - job.startedAt) })))
+        }
+        if (!jobNode && project.state === 'error' && stats.reason) jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.statsUnavailable', { reason: stats.reason })))
+        if (jobNode && job) {
+          jobNode = h(React.Fragment, null, jobNode, job.output ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.log')), h('pre', { className: 'jci-output' }, job.output)) : null)
+        }
+        return h('article', { key, className: `jci-index-project jci-index-project-${project.state}` },
+          h('div', { className: 'jci-index-project-head' },
+            h('div', { className: 'jci-index-project-id' },
+              h('h2', { className: 'jci-index-project-name' }, project.name, h('span', { className: `jci-index-state jci-index-state-${project.state}` }, h('span', { className: 'jci-index-dot' }), t(stateKey))),
+              h('span', { className: 'jci-index-path jci-mono' }, project.root),
+            ),
+            h('div', { className: 'jci-index-project-actions' },
+              h('button', { type: 'button', title: actionTitle, className: 'jci-button jci-button-small jci-button-primary', disabled: running || !overview.runtimeReady || Boolean(busy) || Boolean(confirmRemove), onClick: () => reindex(project) }, busy === `reindex:${key}` ? t('panel.reindexing') : actionLabel),
+              h('button', { type: 'button', className: 'jci-button jci-button-small jci-index-button-danger', disabled: Boolean(busy), onClick: () => setConfirmRemove(project) }, busy === `remove:${key}` ? t('panel.removeBusy') : t('panel.remove')),
+            ),
+          ),
+          h('dl', { className: 'jci-index-metrics' },
+            metric(t('panel.symbols'), stats.available ? stats.symbols : t('panel.unknown')),
+            metric(t('panel.files'), stats.available ? stats.files : t('panel.unknown')),
+            metric(t('panel.refs'), stats.available ? stats.references : t('panel.unknown')),
+            metric(t('panel.chunks'), stats.available ? stats.chunks : t('panel.unknown')),
+            metric(t('panel.storage'), formatBytes(storage.totalBytes)),
+            metric(t('panel.lastIndexed'), indexedText),
+          ),
+          jobNode,
+        )
+      })
+
+      let body
+      if (projects.length === 0) {
+        body = h('div', { className: 'jci-index-empty' },
+          h(JCodeIndexPanelIcon, { size: 34 }), h('h2', null, t('panel.empty')), h('p', null, t('panel.empty.desc')),
+          h('button', { type: 'button', className: 'jci-button jci-button-small jci-button-primary', disabled: Boolean(busy), onClick: () => setAddOpen(true) }, `+ ${t('panel.add')}`),
+        )
+      } else {
+        body = h(React.Fragment, null, filterRow, shown.length === 0 ? h('div', { className: 'jci-index-banner' }, t('panel.filterEmpty')) : h('div', { className: 'jci-index-list' }, ...cards))
+      }
+
+      const availableWorkspaces = overview && Array.isArray(overview.workspaces) ? overview.workspaces.filter((w) => w && !w.tracked && typeof w.path === 'string' && w.path.trim()) : []
+      const addDialog = addOpen && overview ? h('div', { className: 'jci-index-veil' },
+        h('div', { className: 'jci-index-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('panel.add') },
+          h('div', { className: 'jci-index-dialog-head' }, h('h2', { className: 'jci-index-dialog-title' }, t('panel.add')), h('button', { type: 'button', className: 'jci-button jci-button-small', disabled: Boolean(busy), onClick: () => setAddOpen(false) }, t('panel.close'))),
+          availableWorkspaces.length === 0 ? h('p', { className: 'jci-index-dialog-desc' }, t('panel.noWorkspaces')) : h('div', { className: 'jci-index-dialog-list' }, ...availableWorkspaces.map((workspace) => {
+            const k = pathKey(workspace.path)
+            return h('button', { key: k, type: 'button', className: 'jci-button jci-index-choice', disabled: Boolean(busy), onClick: () => addWorkspace(workspace) },
+              h('span', { className: 'jci-index-choice-body' }, h('span', { className: 'jci-index-choice-title' }, workspace.title || workspace.name || workspace.path), h('span', { className: 'jci-index-path jci-mono' }, workspace.path)),
+              h('span', { className: 'jci-hint' }, busy === `add:${k}` ? t('panel.addBusy') : `+ ${t('panel.add')}`),
+            )
+          })),
+        ),
+      ) : null
+      const removeDialog = confirmRemove ? h('div', { className: 'jci-index-veil' },
+        h('div', { className: 'jci-index-dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': t('panel.confirmRemoveTitle') },
+          h('h2', { className: 'jci-index-dialog-title' }, t('panel.confirmRemoveTitle')),
+          h('p', { className: 'jci-index-dialog-desc' }, t('panel.confirmRemoveDesc', { name: confirmRemove.name })),
+          h('div', { className: 'jci-index-dialog-actions' },
+            h('button', { type: 'button', className: 'jci-button jci-button-small', disabled: Boolean(busy), onClick: () => setConfirmRemove(null) }, t('panel.cancel')),
+            h('button', { type: 'button', className: 'jci-button jci-button-small jci-index-button-danger', disabled: Boolean(busy), onClick: () => removeWorkspace(confirmRemove) }, busy ? t('panel.removeBusy') : t('panel.confirm')),
+          ),
+        ),
+      ) : null
+
+      return h('div', { className: 'jci-index-page' },
+        styleSheet, header, runtimeNode,
+        error ? h('p', { className: 'jci-index-notice jci-index-notice-error', role: 'alert' }, t('panel.loadFailed', { message: error })) : null,
+        notice ? h('p', { className: `jci-index-notice jci-index-notice-${notice.kind}`, role: notice.kind === 'error' ? 'alert' : 'status' }, notice.text) : null,
+        statsRow, body,
+        h('p', { className: 'jci-index-note' }, t('panel.footnote')),
+        addDialog, removeDialog,
+      )
+    }
+
+    /** Client entry: dictionaries, sidebar Code Index panel, workspace menus and the bundle settings card. */
     function apply(ctx) {
       if (ctx.locale && typeof ctx.locale.register === 'function') {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-jcodeindex: client dictionaries')
@@ -1716,6 +2123,37 @@ window.__ModuleLoader__.load({
       if (ctx.slots && typeof ctx.slots.inject === 'function' && typeof ctx.slots.register === 'function') {
         ctx.slots.inject('contextMenu.icon', () =>
           ctx.slots.register({ name: 'contextMenu.icon', key: MENU_ICON_KEY }, JCodeIndexMenuIcon),
+        )
+
+        const openPlugins = () => {
+          try {
+            const layout = typeof ctx.get === 'function' ? ctx.get('layout') : undefined
+            if (layout && typeof layout.selectPanel === 'function') {
+              layout.selectPanel('plugins')
+              return true
+            }
+          } catch (error) {
+            if (typeof console !== 'undefined' && console.warn) console.warn('[dsh-jcodeindex] 无法打开插件设置：', errorMessage(error))
+          }
+          return false
+        }
+        // 独立左侧栏入口 + 按同一 id 寻址的全页面板。
+        ctx.effect(
+          () => ctx.slots.inject('sidebar.panellist', () =>
+            ctx.slots.register({
+              name: 'sidebar.panellist',
+              id: INDEX_PANEL_ID,
+              order: 80,
+              label: () => (/^zh/i.test(typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'zh-CN') ? '代码索引' : 'Code Index'),
+            }, JCodeIndexPanelIcon),
+          ),
+          'dsh-jcodeindex: sidebar Code Index icon',
+        )
+        ctx.effect(
+          () => ctx.slots.inject('main', () =>
+            ctx.slots.register({ name: 'main', key: INDEX_PANEL_ID, locale: NS, inject: () => ({ openPlugins }) }, JCodeIndexPanelPage),
+          ),
+          'dsh-jcodeindex: Code Index page',
         )
       }
 
@@ -1852,7 +2290,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects, INDEX_PANEL_ID },
     }
   },
 })

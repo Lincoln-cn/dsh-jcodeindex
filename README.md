@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh.md)
 
-Bring [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) local Java code indexing into DeepSeek Harness (DSH): one MCP server (`jcodeindex`), a bundled usage skill, and workspace/runtime management.
+Bring [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) local Java code indexing into DeepSeek Harness (DSH): one MCP server (`jcodeindex`), a bundled usage skill, and workspace, runtime and index-control panels.
 
 JCodeIndex parses Java source locally and builds a SQLite index, so the agent can answer questions like "where is this class/method/field defined", "who calls it", "which handler serves this URL", "what does this Spring bean depend on", "which config keys bind to this prefix", and "which tests relate to this class". Indexing and queries run on your machine and no model is called. **The plugin contacts GitHub Releases only after you explicitly click "Download native build" in the settings card**; it stays offline otherwise.
 
@@ -14,6 +14,7 @@ JCodeIndex parses Java source locally and builds a SQLite index, so the agent ca
 - **Workspaces first**: the settings card lists DSH's registered session workspaces; tick one to add it to the index set and build or update its index in the background, without pasting absolute paths. A workspace folder's context menu can also enable indexing, remove it, or reindex in the background. JCodeIndex's own context-menu actions carry the JCodeIndex brand mark, so they stand out from DSH's built-in actions.
 - **Runtime fallback**: `runtimeMode` defaults to `auto`: use an available Java 21+ runtime first (`javaPath` / `JCODEINDEX_JAVA` / `JAVA_HOME` / `PATH`), otherwise an installed GraalVM native build. You can force `java` or `native`, and supply `nativePath` for a custom native executable. The card shows which runtime will be used and why others were rejected.
 - **Visual settings page**: a "Projects, runtime and indexing" card is embedded in the JCodeIndex detail page of the DSH plugin manager, with workspace ticks, runtime status, tool loading and advanced options. Saving validates through the host and hot-swaps the MCP server without restarting the plugin; newly added or changed projects start indexing in the background automatically, with no manual path copying or second `reindex` call. Both Chinese and English are supported.
+- **Standalone "Code Index" panel**: a Code Index entry appears in DSH's left sidebar (pinned by default; unpin with DSH's own controls). It shows each project's real index state, symbol/file counts, on-disk index size, last index time and background job log. Add or remove DSH workspaces, start/rebuild/retry indexing, and refresh from the panel. Jobs keep running when you leave the page, queued work for the same root is reused, and no fake progress percentage is shown. Removing only stops tracking; it never deletes source or `.jindexer` data.
 
 ## Requirements
 

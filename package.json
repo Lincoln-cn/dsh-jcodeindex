@@ -1,6 +1,6 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "JCodeIndex for DeepSeek Harness: a fully local MCP server, usage skill and settings card for Java/Spring code indexing (symbols, references, call graphs, routes, beans, metrics). Pick DSH workspace folders (new or changed projects index automatically in the background), check runtimes, and use Java 21+ or an explicitly downloaded GraalVM native build.",
   "type": "module",
   "main": "./lib/index.js",
@@ -49,7 +49,8 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
-        "@deepseek-ai/dsh-client-ui-context-menu"
+        "@deepseek-ai/dsh-client-ui-context-menu",
+        "@deepseek-ai/dsh-client-ui-layout"
       ]
     }
   },
@@ -62,7 +63,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/config.test.mjs test/runtime.test.mjs test/control.test.mjs test/plugin.test.mjs test/client.test.mjs",
+    "test": "node --test test/config.test.mjs test/runtime.test.mjs test/control.test.mjs test/overview.test.mjs test/plugin.test.mjs test/client.test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "prepack": "node scripts/check-package.mjs"
   },
