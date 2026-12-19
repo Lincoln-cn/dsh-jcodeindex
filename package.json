@@ -1,6 +1,6 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "JCodeIndex for DeepSeek Harness: a fully local MCP server, usage skill and settings card for Java/Spring code indexing (symbols, references, call graphs, routes, beans, metrics). Pick DSH workspace folders, check runtimes, and use Java 21+ or an explicitly downloaded GraalVM native build.",
   "type": "module",
   "main": "./lib/index.js",

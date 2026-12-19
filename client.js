@@ -19,6 +19,26 @@ window.__ModuleLoader__.load({
 
     const NS = 'jcodeindexConfig'
     const ENTRY_ID = 'dsh-jcodeindex'
+    const MENU_ICON_KEY = 'dsh-jcodeindex.mark'
+    // The shipped brand mark, inlined as a data URL. The context-menu icon slot
+    // only renders a keyed glyph/image; DSH serves no public URL for a plugin's
+    // package `icon.svg`, so embedding the same artwork keeps the menu working
+    // offline and independent of the asset protocol.
+    const MENU_ICON_SRC = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkpDb2RlSW5kZXgiPgogIDxwYXRoIGQ9Ik0xMy44IDUuOCBIMTEuNCBDOS41IDUuOCA4LjYgNi45IDguNiA4LjggVjEzLjIgQzguNiAxNSA3LjYgMTYgNiAxNi42IEM3LjYgMTcuMiA4LjYgMTguMiA4LjYgMjAgVjI3LjIgQzguNiAyOS4xIDkuNSAzMC4yIDExLjQgMzAuMiBIMTMuOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjM0I4MkY2IiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHBhdGggZD0iTTIyLjIgNS44IEgyNC42IEMyNi41IDUuOCAyNy40IDYuOSAyNy40IDguOCBWMTMuMiBDMjcuNCAxNSAyOC40IDE2IDMwIDE2LjYgQzI4LjQgMTcuMiAyNy40IDE4LjIgMjcuNCAyMCBWMjcuMiBDMjcuNCAyOS4xIDI2LjUgMzAuMiAyNC42IDMwLjIgSDIyLjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzNCODJGNiIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTYuNCIgcj0iMy40IiBmaWxsPSJub25lIiBzdHJva2U9IiNGOTczMTYiIHN0cm9rZS13aWR0aD0iMi40Ii8+CiAgPHBhdGggZD0iTTIwLjUgMTguOSBMMjMuMyAyMS43IiBmaWxsPSJub25lIiBzdHJva2U9IiNGOTczMTYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg=='
+    const MENU_ICON = { key: MENU_ICON_KEY, src: MENU_ICON_SRC }
+
+    // Renderer for `contextMenu.icon` entries whose key is our brand mark.
+    // Only React.createElement is available in this buildless client module.
+    function JCodeIndexMenuIcon({ icon } = {}) {
+      return h('img', {
+        src: icon && icon.src ? icon.src : MENU_ICON_SRC,
+        width: 14,
+        height: 14,
+        alt: '',
+        draggable: false,
+        'aria-hidden': 'true',
+      })
+    }
 
     // —— 运行时 UI 字典（中文 / English，key 集合完全一致）——
     const zh = {
@@ -1681,6 +1701,14 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-jcodeindex: client dictionaries')
       }
 
+      // 给本插件贡献的右键菜单项挂上 JCodeIndex 品牌图标。
+      // contextMenu.icon 是 keyed 槽：每个贡献者注册自己的 key + 渲染组件。
+      if (ctx.slots && typeof ctx.slots.inject === 'function' && typeof ctx.slots.register === 'function') {
+        ctx.slots.inject('contextMenu.icon', () =>
+          ctx.slots.register({ name: 'contextMenu.icon', key: MENU_ICON_KEY }, JCodeIndexMenuIcon),
+        )
+      }
+
       // 会话/工作区目录右键菜单：启用索引、重新索引、移除索引。
       if (ctx.contextMenus && typeof ctx.contextMenus.register === 'function') {
         const notify = (text, ok) => {
@@ -1712,6 +1740,7 @@ window.__ModuleLoader__.load({
                 return [{
                   id: 'dsh-jcodeindex.enable',
                   label: zhUi ? '使用 JCodeIndex 索引' : 'Index with JCodeIndex',
+                  icon: MENU_ICON,
                   run: async () => {
                     try {
                       const result = await callControl({ action: 'addWorkspace', path, title })
@@ -1726,6 +1755,7 @@ window.__ModuleLoader__.load({
                 {
                   id: 'dsh-jcodeindex.reindex',
                   label: zhUi ? '重新索引（JCodeIndex）' : 'Reindex with JCodeIndex',
+                  icon: MENU_ICON,
                   run: async () => {
                     try {
                       await callControl({ action: 'reindex', path })
@@ -1738,6 +1768,7 @@ window.__ModuleLoader__.load({
                 {
                   id: 'dsh-jcodeindex.remove',
                   label: zhUi ? '从 JCodeIndex 移除索引' : 'Remove from JCodeIndex',
+                  icon: MENU_ICON,
                   run: async () => {
                     try {
                       const result = await callControl({ action: 'removeWorkspace', path })

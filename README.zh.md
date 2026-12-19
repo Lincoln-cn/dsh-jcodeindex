@@ -11,7 +11,7 @@ JCodeIndex 在本地解析 Java 源码并建立 SQLite 索引，可以回答「�
 - **MCP 服务器 `jcodeindex`**：通过 stdio 与 DSH 通信。随包附带 JCodeIndex 2.1.1（`vendor/java-code-indexer-2.1.1.jar`，25.4 MB），用 Java 21+ 启动；也可以使用官方 GraalVM 原生版（自带 `jindexer`，不需要 JDK）。
 - **使用技能 `jcodeindex`**：插件激活时注册到全局 skills 层，教模型按场景挑选工具（符号、引用、调用图、实现/覆写、类型层次、API 路由、Bean 依赖、配置绑定、依赖声明、相关测试、复杂度与度量等）并处理多项目参数与常见错误。工具数随模式变化：单项目注册 29 个；多项目额外注册 `list_projects` 与 `search_all_projects`，共 31 个。
 - **单项目 / 多项目**：单个 `projectRoot` 直连；`projects` 列表会生成一个只含 `projects:` 的 workspace 配置，由 JCodeIndex 的多项目模式加载。
-- **工作区优先**：设置卡片列出 DSH 已添加的会话工作区，勾选即索引，不用复制绝对路径；在目录右键菜单中也可以直接「允许 JCodeIndex 索引」或后台重新索引。
+- **工作区优先**：设置卡片列出 DSH 已添加的会话工作区，勾选即索引，不用复制绝对路径；在目录右键菜单中也可以直接「允许 JCodeIndex 索引」或后台重新索引。JCodeIndex 贡献的右键菜单项带有 JCodeIndex 品牌图标，和 DSH 自带操作一眼区分。
 - **运行时自动回退**：`runtimeMode` 默认 `auto`：先找可用的 Java 21+（含 `javaPath` / `JCODEINDEX_JAVA` / `JAVA_HOME` / `PATH`），找不到时尝试已安装的 GraalVM 原生版；也可以强制只用 `java` 或 `native`，并给原生版指定 `nativePath`。状态栏会显示当前生效的运行时和缺失原因。
 - **可视化配置页**：在 DSH 插件页的 JCodeIndex 详情中内嵌「项目与索引设置」卡片，包含工作区勾选、运行时状态、工具加载方式与高级设置；保存时由宿主校验并热切换 MCP 服务，无需重启插件，支持中英文。
 

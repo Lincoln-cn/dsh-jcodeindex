@@ -133,6 +133,7 @@ if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
   check('client.js 注册 plugins.bundle.config 卡片并以包名为 key', client.includes("name: 'plugins.bundle.config'") && /key:\s*ENTRY_ID/.test(client) && /ENTRY_ID\s*=\s*['"]dsh-jcodeindex['"]/.test(client))
   check('client.js 通过 configForms.whileServed 自绑定并转发表单提交', client.includes('configForms.get(ENTRY_ID)') && client.includes('configForms.whileServed([ENTRY_ID]') && client.includes('form.mutate('))
   check('client.js 注册工作区目录右键菜单', client.includes("target: 'workspace'") && client.includes('contextMenus.register(') && client.includes("action: 'addWorkspace'") && client.includes("action: 'reindex'"))
+  check('client.js 注册 contextMenu.icon 品牌图标并用于右键菜单项', client.includes("ctx.slots.inject('contextMenu.icon'") && client.includes("name: 'contextMenu.icon'") && client.includes('icon: MENU_ICON') && client.includes('data:image/svg+xml;base64,'))
   check('client.js 使用同源本地控制接口而非新端口', client.includes("const CONTROL_PATH = '/api/jcodeindex/rpc'") && client.includes('credentials: \'same-origin\'') && !/localhost:\d+|127\.0\.0\.1:\d+/.test(client))
   check('client.js 不直接操作 DOM 或写死颜色', !/\b(document\.|querySelector|appendChild|createElement$)/.test(client.replace(/h\s*=\s*React\.createElement|React\.createElement\(/g, '')) && !/(#[0-9a-fA-F]{3,8}\b|\brgba?\s*\(|\bhsla?\s*\()/.test(client))
 }

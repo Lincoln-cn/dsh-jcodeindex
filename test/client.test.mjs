@@ -25,12 +25,12 @@ function loadClientModule() {
   return definition
 }
 
-function loadClient() {
+function loadClient(react = fakeReact) {
   const definition = loadClientModule()
   const required = []
   const mod = definition.factory((name) => {
     required.push(name)
-    if (name === 'react') return fakeReact
+    if (name === 'react') return react
     throw new Error(`unexpected require: ${name}`)
   })
   return { definition, mod, required }
@@ -131,9 +131,13 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
   assert.equal(state.menus[0].target, 'workspace')
   assert.deepEqual(state.gets, ['dsh-jcodeindex'])
   assert.deepEqual(state.served, [['dsh-jcodeindex']])
-  assert.deepEqual(state.injected, ['plugins.bundle.config'])
-  assert.equal(state.registrations.length, 1)
-  const { definition, component } = state.registrations[0]
+  assert.deepEqual(state.injected, ['contextMenu.icon', 'plugins.bundle.config'])
+  assert.equal(state.registrations.length, 2)
+  const iconRegistration = state.registrations.find(({ definition }) => definition.name === 'contextMenu.icon')
+  assert.ok(iconRegistration, '应注册 contextMenu.icon')
+  assert.equal(iconRegistration.definition.key, 'dsh-jcodeindex.mark')
+  assert.equal(typeof iconRegistration.component, 'function')
+  const { definition, component } = state.registrations.find(({ definition }) => definition.name === 'plugins.bundle.config')
   assert.equal(definition.name, 'plugins.bundle.config')
   assert.equal(definition.key, 'dsh-jcodeindex')
   assert.equal(definition.locale, 'jcodeindexConfig')
@@ -159,6 +163,55 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
   assert.deepEqual(calls, [[ops, 'rev-1'], [ops]])
 })
 
+test('工作区右键菜单项带 JCodeIndex 品牌图标，图标槽渲染同一内嵌 SVG', async () => {
+  const recordingReact = {
+    ...fakeReact,
+    createElement: (type, props, ...children) => ({ type, props, children }),
+  }
+  const { mod } = loadClient(recordingReact)
+  const { ctx, state } = makeApplyCtx(makeForm().form)
+  mod.apply(ctx)
+
+  const iconRegistration = state.registrations.find(({ definition }) => definition.name === 'contextMenu.icon')
+  assert.ok(iconRegistration)
+  assert.equal(iconRegistration.definition.key, 'dsh-jcodeindex.mark')
+
+  let tracked = false
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, '/api/jcodeindex/rpc')
+    assert.equal(JSON.parse(init.body).action, 'membership')
+    return { ok: true, status: 200, json: async () => ({ ok: true, tracked }) }
+  }
+  try {
+    const untracked = await state.menus[0].resolve({ path: 'E:\\work\\demo', displayTitle: 'demo' })
+    assert.deepEqual(untracked.map(({ id }) => id), ['dsh-jcodeindex.enable'])
+    for (const action of untracked) {
+      assert.equal(action.icon.key, 'dsh-jcodeindex.mark')
+      assert.match(action.icon.src, /^data:image\/svg\+xml;base64,/)
+    }
+
+    const rendered = iconRegistration.component({ icon: untracked[0].icon })
+    assert.equal(rendered.type, 'img')
+    assert.equal(rendered.props.src, untracked[0].icon.src)
+    assert.equal(rendered.props.width, 14)
+    assert.equal(rendered.props.height, 14)
+    assert.equal(rendered.props.alt, '')
+    assert.equal(rendered.props.draggable, false)
+    assert.equal(rendered.props['aria-hidden'], 'true')
+
+    tracked = true
+    const indexed = await state.menus[0].resolve({ kind: 'workspace', value: { path: 'E:\\work\\demo' } })
+    assert.deepEqual(indexed.map(({ id }) => id), ['dsh-jcodeindex.reindex', 'dsh-jcodeindex.remove'])
+    for (const action of indexed) assert.deepEqual(action.icon, untracked[0].icon)
+
+    const decoded = Buffer.from(untracked[0].icon.src.split(',')[1], 'base64').toString('utf8')
+    assert.equal(decoded, readFileSync(new URL('../icon.svg', import.meta.url), 'utf8'), '内嵌图标应与插件品牌图标一致')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('apply 在 configForms 缺失、get 抛错或返回空值时安静降级，不抛异常', () => {
   const { mod } = loadClient()
 
@@ -169,11 +222,11 @@ test('apply 在 configForms 缺失、get 抛错或返回空值时安静降级，
     throw new Error('row not ready')
   }
   assert.doesNotThrow(() => mod.apply(throwing.ctx))
-  assert.equal(throwing.state.registrations.length, 0)
+  assert.equal(throwing.state.registrations.some(({ definition }) => definition.name === 'plugins.bundle.config'), false)
 
   const missingForm = makeApplyCtx(null)
   assert.doesNotThrow(() => mod.apply(missingForm.ctx))
-  assert.equal(missingForm.state.registrations.length, 0)
+  assert.equal(missingForm.state.registrations.some(({ definition }) => definition.name === 'plugins.bundle.config'), false)
 })
 
 test('makeDraft 默认值、多项目推导、环境变量排序与秒换算', () => {
