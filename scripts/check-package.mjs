@@ -48,8 +48,8 @@ check('engines.node 存在', typeof pkg.engines?.node === 'string' && pkg.engine
 check('engines.dsh 声明版本下限', typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.includes('0.3.0'))
 check('dsh.manifestVersion 为 1', pkg.dsh?.manifestVersion === 1)
 check('dsh.bundle.patch 指向 cordis.patch.yml', pkg.dsh?.bundle?.patch === './cordis.patch.yml')
-const clientDeps = ['@deepseek-ai/dsh-client-ui-settings', '@deepseek-ai/dsh-client-ui-plugin-manager']
-check('dsh.client 声明 web 平台、立即加载并注入设置与插件管理 UI', pkg.dsh?.client?.platform === 'web' && pkg.dsh.client.immediately === true && Array.isArray(pkg.dsh.client.inject) && clientDeps.every((dep) => pkg.dsh.client.inject.includes(dep)))
+const clientDeps = ['@deepseek-ai/dsh-client-ui-settings', '@deepseek-ai/dsh-client-ui-plugin-manager', '@deepseek-ai/dsh-client-ui-context-menu']
+check('dsh.client 声明 web 平台、立即加载并注入设置、插件管理与右键菜单 UI', pkg.dsh?.client?.platform === 'web' && pkg.dsh.client.immediately === true && Array.isArray(pkg.dsh.client.inject) && clientDeps.every((dep) => pkg.dsh.client.inject.includes(dep)))
 check('dsh.client.inject 不包含 React 或插件自身包名（由宿主保证加载顺序）', Array.isArray(pkg.dsh?.client?.inject) && !pkg.dsh.client.inject.includes('react') && !pkg.dsh.client.inject.includes(pkg.name))
 check('license 为 MIT', pkg.license === 'MIT')
 check('keywords 含 dsh-plugin', Array.isArray(pkg.keywords) && pkg.keywords.includes('dsh-plugin'))
@@ -80,6 +80,7 @@ for (const pattern of filesList) {
 }
 const required = [
   'lib/index.js',
+  'lib/runtime.js',
   'client.js',
   'cordis.patch.yml',
   'skills/jcodeindex/SKILL.md',
@@ -118,6 +119,10 @@ check('cordis.patch.yml 有非注释的 insert 行', /^\s*-?\s*insert:\s*$/m.tes
 check('cordis.patch.yml 插入 dsh-jcodeindex 宿主行', /-\s+id:\s*dsh-jcodeindex\b/.test(patchBody) && /^\s+name:\s*dsh-jcodeindex\s*$/m.test(patchBody))
 check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
+check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
+const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
+check('运行时模块固定官方 2.1.1 原生资产与校验信息', runtimeSource.includes("JCODEINDEX_VERSION = '2.1.1'") && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false && ['win32-x64', 'linux-x64', 'darwin-arm64'].every((key) => runtimeSource.includes(key)))
+check('原生下载只允许官方 GitHub Releases 地址且仅显式触发', runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.1.1') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
 
 // ---- browser settings card (classic ModuleLoader module, no build step) ----
 if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
@@ -127,6 +132,8 @@ if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
   check('client.js 只 require react，不加载其他 DSH 客户端包或内置外部库', [...client.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)].every((m) => m[1] === 'react'))
   check('client.js 注册 plugins.bundle.config 卡片并以包名为 key', client.includes("name: 'plugins.bundle.config'") && /key:\s*ENTRY_ID/.test(client) && /ENTRY_ID\s*=\s*['"]dsh-jcodeindex['"]/.test(client))
   check('client.js 通过 configForms.whileServed 自绑定并转发表单提交', client.includes('configForms.get(ENTRY_ID)') && client.includes('configForms.whileServed([ENTRY_ID]') && client.includes('form.mutate('))
+  check('client.js 注册工作区目录右键菜单', client.includes("target: 'workspace'") && client.includes('contextMenus.register(') && client.includes("action: 'addWorkspace'") && client.includes("action: 'reindex'"))
+  check('client.js 使用同源本地控制接口而非新端口', client.includes("const CONTROL_PATH = '/api/jcodeindex/rpc'") && client.includes('credentials: \'same-origin\'') && !/localhost:\d+|127\.0\.0\.1:\d+/.test(client))
   check('client.js 不直接操作 DOM 或写死颜色', !/\b(document\.|querySelector|appendChild|createElement$)/.test(client.replace(/h\s*=\s*React\.createElement|React\.createElement\(/g, '')) && !/(#[0-9a-fA-F]{3,8}\b|\brgba?\s*\(|\bhsla?\s*\()/.test(client))
 }
 
@@ -137,7 +144,7 @@ for (const locale of ['en', 'zh']) {
     const title = data?.meta?.title
     const description = data?.meta?.description
     check(`locale/${locale}.json 的 meta.title 为 JCodeIndex`, title === 'JCodeIndex')
-    check(`locale/${locale}.json 的 meta.description 说明功能与使用限制`, typeof description === 'string' && description.includes('Java 21+') && description.includes('projectRoot') && description.includes('projects') && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
+    check(`locale/${locale}.json 的 meta.description 说明功能与使用限制`, typeof description === 'string' && description.includes('Java 21+') && description.includes('projectRoot') && description.includes('projects') && description.includes('GraalVM') && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
   } catch (error) {
     check(`locale/${locale}.json 是合法 JSON`, false, error.message)
   }
@@ -169,7 +176,8 @@ if (skillText) {
     check('SKILL.md description 非空且为单行', Boolean(desc && desc[1].trim().length >= 40))
     check('SKILL.md 正文非空且足够详细', body.trim().length >= 1000, `${body.trim().length} 字符`)
     check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
-    check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
+  check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
+  check('SKILL.md 说明 Java/原生运行时选择与工作区配置', body.includes('runtimeMode') && body.includes('GraalVM') && body.includes('工作区'))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }
@@ -183,7 +191,7 @@ check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
-    check(`${readme} 非空并包含安装与配置说明`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21'))
+    check(`${readme} 非空并包含安装与配置说明`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode'))
   }
 }
 
@@ -192,4 +200,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.1.1）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.1.1 + 可选 GraalVM 原生运行时）`)

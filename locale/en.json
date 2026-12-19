@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Query a local Java/Spring code index in DSH via MCP and a bundled skill: symbols, references, call graphs, API routes, Spring beans, config bindings, related tests and metrics. Open Settings → Plugins → JCodeIndex, set projectRoot (single project) or projects (multi-project), and save; changes are hot-applied without a plugin restart. Ask the assistant to use JCodeIndex (the jcodeindex skill triggers automatically; tools load on demand by default). Ships JCodeIndex 2.1.1 jar; requires Java 21+. Until configured, the plugin stays enabled and registers the skill, but no MCP server starts."
+    "description": "Query a local Java/Spring code index in DSH: symbols, references, call graphs, API routes, Spring beans, config bindings, tests and metrics, with a bundled jcodeindex skill. Tick DSH workspaces or use a workspace folder's context menu to enable indexing or reindex, with no paths to type. The settings card checks Java 21+ and GraalVM native runtimes; without a JDK you can explicitly download the official native build, verified by SHA-256. Supports projectRoot, projects, hot runtime switching and on-demand tools. No MCP server starts until a project is configured."
   }
 }

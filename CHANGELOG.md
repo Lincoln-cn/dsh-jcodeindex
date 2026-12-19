@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-19
+
+- 新增「工作区」配置：设置卡片列出 DSH 已注册工作区，可一键勾选启用/停用索引，自动保存为项目的 `projects`（无需手填路径）；在工作区目录右键菜单中可直接「允许 JCodeIndex 索引」或后台重新索引。
+- 新增运行时选择 `runtimeMode: auto | java | native` 与可选的 `nativePath`：默认优先 Java 21+（内置 2.1.1 jar），找不到合适 Java 时尝试 GraalVM 原生版；也可显式指定只使用 Java 或原生版。原生启动为 `<jindexer> --project-root …`，无需 JDK。
+- 设置卡片显示 Java 与 GraalVM 原生运行时探测结果；没有 JDK 21 时，用户可在卡片中确认下载官方 JCodeIndexer v2.1.1 原生包（GitHub Releases，大小与 SHA-256 固定校验，仅支持 `win32-x64` / `linux-x64` / `darwin-arm64`），下载进度可取消，校验通过后原子安装到 `%DSH_HOME%/jcodeindex/runtimes/`，并自动切换为 `native`。
+- 新增同源本地控制接口 `/api/jcodeindex/rpc`（复用 DSH Web 服务器，不新开端口）供设置卡片读取/保存配置、列工作区、查询运行时与运行时状态、下载原生版、后台索引任务和计算索引状态；插件卸载/禁用时自动注销路由。设置表单继续走 DSH 官方 `configForms` 并支持配置热切换 MCP 服务。
+- 新增 `lib/runtime.js`（原生资产固定表、运行时探测、ZIP/TAR.GZ 安全解压、带校验/取消的下载管理器）与 `test/runtime.test.mjs`、`test/control.test.mjs`；修复下载管理器 promise 完成时机、Windows 覆盖旧二进制及取消/超时状态处理。单元测试增至 70 项。
+- 插件 `dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-context-menu`，技能与文档补充工作区、运行时与原生版下载说明。
+
 ## 0.2.1 — 2026-12-19
 
 - 修复设置卡片不显示：全部配置字段标记为 Cordis volatile，并配置 `settings.configure({ auto: false })`，使 DSH 的设置服务能向 `configForms` 发布本插件的表单。设置卡片现已在真实 DSH Desktop 中显示并可保存。

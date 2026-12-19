@@ -4,13 +4,19 @@ description: 使用 JCodeIndex 本地索引理解和导航 Java/Spring 项目：
 ---
 # JCodeIndex 代码索引使用指南
 
-JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。它适合回答“这个类/方法/字段在哪定义”“谁调用它”“这个 URL 由哪个方法处理”“这个 Bean 依赖谁”这类问题，比逐文件 grep 更结构化。索引来自本地源码解析，不联网、不调用大模型。
+JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。它适合回答“这个类/方法/字段在哪定义”“谁调用它”“这个 URL 由哪个方法处理”“这个 Bean 依赖谁”这类问题，比逐文件 grep 更结构化。索引来自本地源码解析，不调用大模型。运行时可以是 Java 21+（内置 2.1.1 jar）或 GraalVM 原生版（`runtimeMode`: `auto` / `java` / `native`）。
 
 ## 一、先确认工具可用
 
 - 工具名统一以 `mcp__jcodeindex__` 开头，例如 `mcp__jcodeindex__find_symbol`。
 - 若工具列表里只有 `mcp__jcodeindex__load_tools`：说明服务器运行在按需加载模式。先调用它，参数 `tools` 是**原始工具名数组**，例如 `{"tools":["index_status","reindex","find_symbol","search_symbols"]}`；不要带 `mcp__jcodeindex__` 前缀。加载后，这些工具在下一轮请求中才会出现。只加载本次需要的工具，不要一次全加载。如果当前是单项目模式（未配置 `projects`），只注册 29 个原始工具，即下方速查表中未标注“仅多项目模式注册”的那些；`list_projects` 与 `search_all_projects` 在单项目模式下不存在，不要请求。
-- 若完全看不到 `mcp__jcodeindex__` 工具：插件未启用、未配置项目根目录、Java 不满足要求或 JVM 启动失败。此时向用户说明原因，请其检查插件设置里的 `projectRoot` / `projects` / `javaPath`（需要 Java 21+）并在修改后重试。在索引不可用期间可以退回 `read` / `grep` / shell 搜索，但要明确告知结果不是来自 JCodeIndex 索引。
+- 若完全看不到 `mcp__jcodeindex__` 工具：插件未启用、没有已启用的工作区、没有可用运行时（Java 21+ 或已安装的 GraalVM 原生版）或子进程启动失败。此时向用户说明原因，请其打开 DSH 的插件 → JCodeIndex 详情：在「工作区」里勾选要索引的目录（或在目录右键菜单选择「允许 JCodeIndex 索引」），然后检查运行时状态并按提示选择 `javaPath` 或下载原生版；修改保存后重试。在索引不可用期间可以退回 `read` / `grep` / shell 搜索，但要明确告知结果不是来自 JCodeIndex 索引。
+
+## 一·五、运行时与工作区（给用户的操作指引）
+
+- **工作区**：推荐让用户在插件详情的「工作区」列表中勾选 DSH 已添加的工作区，或在目录右键菜单里启用/重新索引；无需手动填写 `projectRoot`。被勾选的工作区会保存为插件的 `projects`（`name` + `root`），每个项目在各自的 `<root>/.jindexer/` 建索引。`projectRoot`、环境变量 `JCODEINDEX_PROJECT_ROOT` 和旧版 `~/.dsh/jcodeindex/config.json` 仍作为回退。只有单项目且未发现 `projects` 时才是单项目模式（29 个工具，无 `project` 参数）。
+- **运行时**：`runtimeMode` 默认 `auto`（先找可用的 Java 21+，否则用已安装的 GraalVM 原生版）；`java` 只用 Java；`native` 只用原生版（`nativePath` 或插件托管版本）。`nativePath` 可指定自定义 `jindexer` 可执行文件；托管原生版位于 `%DSH_HOME%/jcodeindex/runtimes/v2.1.1/<platform>-<arch>/`（`DSH_HOME` 默认 `%USERPROFILE%\.dsh`）。
+- **没有 JDK 21 时**：设置卡片会显示 Java 与 GraalVM 原生运行时状态；只有用户明确点击「下载 GraalVM 原生版」并确认后，插件才从 JCodeIndexer 官方 v2.1.1 Release 下载约 31 MB 的原生包，校验 SHA-256 后解压到托管目录，并把 `runtimeMode` 切到 `native`。官方只提供 `win32-x64`、`linux-x64`、`darwin-arm64`。不要替用户声称下载已完成；以配置页状态或工具结果为准。
 
 ## 二、推荐工作顺序
 
@@ -70,7 +76,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 ## 五、结果使用与排错
 
 - 首次查询为空时：换关键词（限定名换成简单名、加 `*` 通配符）、去掉过窄的过滤条件或换工具再试；多项目时确认 `project` 未选错。
-- 报错提示连接、启动失败或 `mcp-manager`：确认插件已启用且项目路径存在、`java -version` 主版本不低于 21、内置 jar 未被安全软件隔离；让用户在插件设置中修改并保存（配置会自动热应用，无需重启插件）后，再调用 `health`。
+- 报错提示连接、启动失败或 `mcp-manager`：确认插件已启用且项目路径存在、所选运行时可用（`java -version` 主版本不低于 21 或原生版 `--version` 正常）、内置 jar 未被安全软件隔离；让用户在插件设置中检查运行时状态、切换 `runtimeMode` 或下载原生版，保存（配置会自动热应用，无需重启插件）后再调用 `health`。工具路由到 `native` 时仍支持按需加载，只是不传 `javaPath`/`jarPath`。
 - 查询异常或 `reindex` 报 `SQLITE_CORRUPT_VTAB`、`database disk image is malformed`：旧索引缓存损坏（索引可重建，不会影响源码）。让用户先禁用插件，将 `<projectRoot>/.jindexer/` 下的 `index.db`、`index.db-shm`、`index.db-wal` 移到备份目录（多项目时对每个需要恢复的项目根分别处理），再启用插件并调用 `reindex`。
 - 工具调用超时：大项目首次 `reindex` 可在插件配置里调大 `toolCallTimeoutMs`；或等待文件监听器的增量索引完成后再查 `index_status`。
 - 不要为了“刷新索引”在每次查询前都调用 `reindex`；先看 `index_status`。

@@ -157,6 +157,154 @@ window.__ModuleLoader__.load({
       'hint.footer': 'Saving validates and hot-applies the settings. The MCP server is re-registered only when needed, with no plugin restart; on-demand tools may need to be loaded again after a swap.',
     }
 
+    // 0.3.0：运行时 / 工作区控制面。保留旧字典键，追加并覆盖少量文案。
+    const extraZh = {
+      'card.heading': '项目、运行时与索引',
+      'card.subtitle': '选择 DSH 工作区、检查可用运行时并调整参数。配置修改在保存后立即生效，无需重启插件。',
+      'runtime.legend': 'JCodeIndex 运行时',
+      'runtime.desc': '无需手动查找 JDK。自动模式先找 Java 21+，找不到时再使用已安装的 GraalVM 原生版；也可以显式选择其中一种。',
+      'runtime.mode.auto': '自动选择',
+      'runtime.mode.auto.desc': '优先 Java 21+，不可用时尝试 GraalVM 原生版。常规升级无需转换。',
+      'runtime.mode.java': '仅 Java 21+',
+      'runtime.mode.java.desc': '使用指定或自动探测到的 Java 21+ 和内置 JCodeIndex jar。',
+      'runtime.mode.native': '仅 GraalVM 原生版',
+      'runtime.mode.native.desc': '不依赖 JDK/JRE；使用 nativePath 或插件下载并校验过的 jindexer。',
+      'runtime.recommended': '推荐',
+      'runtime.nativeBadge': '免 JDK',
+      'runtime.active': '当前会使用',
+      'runtime.unavailable': '当前没有可用运行时',
+      'runtime.java.ok': 'Java {version} · {path}',
+      'runtime.native.ok': '原生版 · {version} · {path}',
+      'runtime.java.missing': '未找到 Java 21+',
+      'runtime.native.missing': '未找到原生版',
+      'runtime.managed.installed': '官方 GraalVM 原生版 {version} 已安装，可离线使用：{path}',
+      'runtime.managed.missing': '官方 GraalVM 原生版 {version} 尚未安装。',
+      'runtime.managed.unsupported': '当前平台不支持自动下载：{reason}',
+      'runtime.download': '下载原生版',
+      'runtime.downloading': '正在下载原生版…',
+      'runtime.download.size': '从 JCodeIndex 官方 GitHub Release 下载（约 31 MB），校验 SHA-256 后安装。仅在你点击后联网。安装完成后自动切换到原生运行时并热重启 MCP，无需安装 JDK。',
+      'runtime.download.progress': '{message}（{percent}%）',
+      'runtime.cancel': '取消下载',
+      'runtime.installed': '已安装',
+      'runtime.refresh': '重新检查',
+      'runtime.checking': '正在检查运行时…',
+      'runtime.local': '本地控制接口不可用，暂时只显示已保存的配置。请刷新 DSH 页面后重试。',
+      'runtime.javaPath.label': 'Java 21+ 可执行文件（可选）',
+      'runtime.javaPath.placeholder': '留空自动探测；或填 D:\\Java\\jdk-21\\bin\\java.exe',
+      'runtime.javaPath.hint': '仅 Java 运行时使用。填写后只使用该文件，不会回退到 JAVA_HOME/PATH；可留空让插件依次探测 JCODEINDEX_JAVA、JAVA_HOME 与 PATH。',
+      'runtime.nativePath.label': '原生可执行文件（可选）',
+      'runtime.nativePath.placeholder': '留空使用插件下载托管的 jindexer；或填已有 jindexer.exe 路径',
+      'runtime.nativePath.hint': '仅原生运行时使用。留空时使用插件在 DSH_HOME/jcodeindex/runtimes 下安装的官方版。',
+      'runtime.errorMode': '请选择自动、仅 Java 或仅原生版。',
+      'runtime.jdkHint': '不想装 JDK？点击“下载原生版”即可。Java 与原生版都可用时，自动模式优先 Java；选择“仅 GraalVM 原生版”可立即改用它。',
+      'runtime.ready': '运行时已就绪',
+      'runtime.notReady': '尚不可用，请按下面提示处理',
+      'runtime.native.showing': '托管原生版',
+      'workspace.heading': 'DSH 工作区目录',
+      'workspace.subtitle': '勾选要交给 JCodeIndex 索引的 DSH 工作区，或在左侧工作区行的右键菜单里直接操作。索引在各自项目的 .jindexer 中。',
+      'workspace.empty': 'DSH 还没有登记工作区目录。请先添加或打开一个工作区，然后点“刷新列表”。',
+      'workspace.path': '目录',
+      'workspace.tracked': '已启用索引',
+      'workspace.untracked': '未启用',
+      'workspace.projectName': '项目名 {name}',
+      'workspace.refresh': '刷新列表',
+      'workspace.reindex': '重新索引',
+      'workspace.reindexing': '索引中…',
+      'workspace.adding': '正在启用…',
+      'workspace.removing': '正在移除…',
+      'workspace.notInRegistry': '已配置但不在当前 DSH 工作区列表中',
+      'workspace.saveDraftFirst': '工作区勾选会直接保存。请先保存或还原上方尚未保存的修改。',
+      'workspace.hintMenu': '提示：左侧“工作区”中的目录行支持右键菜单（也可点行末的 …）：启用索引 / 移除 / 重新索引。',
+      'workspace.added': '已启用索引：{title}（项目 {name}）',
+      'workspace.removed': '已移除索引：{title}',
+      'workspace.reindexStarted': '已开始重新索引：{title}',
+      'workspace.reindexDone': '索引完成：{title}',
+      'workspace.reindexFailed': '索引失败：{title}',
+      'workspace.job.running': '后台索引进行中…',
+      'workspace.job.success': '索引完成 ✓',
+      'workspace.job.error': '索引失败',
+      'workspace.jobLog': '查看输出',
+      'workspace.error': '操作失败：{message}',
+      'download.done': '原生运行时已安装，正在切换到 GraalVM 原生版…',
+      'download.error': '下载失败：{message}',
+      'download.note': '安装到 DSH_HOME 的插件数据目录；失败不会破坏现有 Java 配置。',
+      'common.working': '处理中…',
+    }
+    const extraEn = {
+      'card.heading': 'Projects, runtime and indexing',
+      'card.subtitle': 'Choose DSH workspaces, check available runtimes and tune settings. Saved settings apply immediately without restarting the plugin.',
+      'runtime.legend': 'JCodeIndex runtime',
+      'runtime.desc': 'No need to hunt for a JDK. Auto uses Java 21+ when available and otherwise falls back to an installed GraalVM native build; you can also choose either runtime explicitly.',
+      'runtime.mode.auto': 'Automatic',
+      'runtime.mode.auto.desc': 'Prefer Java 21+; try the GraalVM native build when Java is unavailable.',
+      'runtime.mode.java': 'Java 21+ only',
+      'runtime.mode.java.desc': 'Use the configured or detected Java 21+ with the bundled JCodeIndex jar.',
+      'runtime.mode.native': 'GraalVM native only',
+      'runtime.mode.native.desc': 'No JDK/JRE needed. Uses nativePath or the verified jindexer downloaded by this plugin.',
+      'runtime.recommended': 'Recommended',
+      'runtime.nativeBadge': 'No JDK',
+      'runtime.active': 'Will use',
+      'runtime.unavailable': 'No usable runtime',
+      'runtime.java.ok': 'Java {version} · {path}',
+      'runtime.native.ok': 'Native · {version} · {path}',
+      'runtime.java.missing': 'Java 21+ not found',
+      'runtime.native.missing': 'Native runtime not found',
+      'runtime.managed.installed': 'Official GraalVM native build {version} is installed and usable offline: {path}',
+      'runtime.managed.missing': 'Official GraalVM native build {version} is not installed yet.',
+      'runtime.managed.unsupported': 'Automatic download is unavailable on this platform: {reason}',
+      'runtime.download': 'Download native build',
+      'runtime.downloading': 'Downloading native build…',
+      'runtime.download.size': 'Downloads about 31 MB from the official JCodeIndex GitHub Release, verifies SHA-256 and installs it. Network access happens only after you click. When installed it switches to the native runtime and hot-restarts MCP; no JDK required.',
+      'runtime.download.progress': '{message} ({percent}%)',
+      'runtime.cancel': 'Cancel download',
+      'runtime.installed': 'Installed',
+      'runtime.refresh': 'Check again',
+      'runtime.checking': 'Checking runtimes…',
+      'runtime.local': 'The local control API is unavailable; saved settings are still shown. Refresh the DSH page and retry.',
+      'runtime.javaPath.label': 'Java 21+ executable (optional)',
+      'runtime.javaPath.placeholder': 'Empty = auto-detect; or D:\\Java\\jdk-21\\bin\\java.exe',
+      'runtime.javaPath.hint': 'Only used for Java. When set it is the sole candidate (no JAVA_HOME/PATH fallback); leave empty to try JCODEINDEX_JAVA, JAVA_HOME and PATH.',
+      'runtime.nativePath.label': 'Native executable (optional)',
+      'runtime.nativePath.placeholder': 'Empty = use the plugin-managed jindexer; or an existing jindexer.exe path',
+      'runtime.nativePath.hint': 'Only used for the native runtime. Empty uses the official build installed under DSH_HOME/jcodeindex/runtimes.',
+      'runtime.errorMode': 'Choose automatic, Java only or native only.',
+      'runtime.jdkHint': 'No JDK? Click “Download native build”. When both Java and native are available, automatic mode prefers Java; choose “GraalVM native only” to switch immediately.',
+      'runtime.ready': 'Runtime ready',
+      'runtime.notReady': 'Not available yet — see below',
+      'runtime.native.showing': 'Managed native build',
+      'workspace.heading': 'DSH workspace directories',
+      'workspace.subtitle': 'Tick DSH workspaces for JCodeIndex to index, or use the right-click menu on a workspace row in the sidebar. Each project keeps its index in its own .jindexer.',
+      'workspace.empty': 'DSH has no registered workspaces yet. Add or open a workspace, then refresh this list.',
+      'workspace.path': 'Directory',
+      'workspace.tracked': 'Indexing enabled',
+      'workspace.untracked': 'Not enabled',
+      'workspace.projectName': 'project {name}',
+      'workspace.refresh': 'Refresh list',
+      'workspace.reindex': 'Reindex',
+      'workspace.reindexing': 'Indexing…',
+      'workspace.adding': 'Enabling…',
+      'workspace.removing': 'Removing…',
+      'workspace.notInRegistry': 'Configured but not in the current DSH workspace list',
+      'workspace.saveDraftFirst': 'Workspace ticks save immediately. Save or discard unsaved edits above first.',
+      'workspace.hintMenu': 'Tip: right-click a row under Workspaces (or use its … menu) to enable indexing, remove it or reindex.',
+      'workspace.added': 'Indexing enabled: {title} (project {name})',
+      'workspace.removed': 'Removed from indexing: {title}',
+      'workspace.reindexStarted': 'Reindex started: {title}',
+      'workspace.reindexDone': 'Index finished: {title}',
+      'workspace.reindexFailed': 'Index failed: {title}',
+      'workspace.job.running': 'Background index running…',
+      'workspace.job.success': 'Index finished ✓',
+      'workspace.job.error': 'Index failed',
+      'workspace.jobLog': 'Show output',
+      'workspace.error': 'Operation failed: {message}',
+      'download.done': 'Native build installed. Switching to the GraalVM native runtime…',
+      'download.error': 'Download failed: {message}',
+      'download.note': 'Installed under DSH_HOME plugin data; a failure never breaks your Java configuration.',
+      'common.working': 'Working…',
+    }
+    Object.assign(zh, extraZh)
+    Object.assign(en, extraEn)
+
     // —— 纯逻辑：配置值 <-> 可编辑草稿 / 客户端校验 / 最小写入 ops ——
     function str(value) {
       return typeof value === 'string' ? value : ''
@@ -181,6 +329,8 @@ window.__ModuleLoader__.load({
         projectRoot: str(v.projectRoot),
         projects: projects.length > 0 ? projects : [{ name: '', root: '' }],
         javaPath: str(v.javaPath),
+        nativePath: str(v.nativePath),
+        runtimeMode: v.runtimeMode === 'java' || v.runtimeMode === 'native' ? v.runtimeMode : 'auto',
         jarPath: str(v.jarPath),
         toolLoading: v.toolLoading === 'eager' ? 'eager' : 'on-demand',
         startup: formatSeconds(v.startupTimeoutMs === undefined ? 60_000 : v.startupTimeoutMs),
@@ -192,7 +342,8 @@ window.__ModuleLoader__.load({
     function draftEquals(a, b) {
       if (!a || !b) return a === b
       if (
-        a.mode !== b.mode || a.projectRoot !== b.projectRoot || a.javaPath !== b.javaPath
+        a.mode !== b.mode || a.projectRoot !== b.projectRoot || a.javaPath !== b.javaPath || a.nativePath !== b.nativePath
+        || a.runtimeMode !== b.runtimeMode
         || a.jarPath !== b.jarPath || a.toolLoading !== b.toolLoading || a.startup !== b.startup
         || a.toolCall !== b.toolCall || a.envText !== b.envText || a.projects.length !== b.projects.length
       ) return false
@@ -275,6 +426,9 @@ window.__ModuleLoader__.load({
       if (draft.toolLoading !== 'on-demand' && draft.toolLoading !== 'eager') {
         errors.toolLoading = { key: 'error.toolLoading' }
       }
+      if (draft.runtimeMode !== 'auto' && draft.runtimeMode !== 'java' && draft.runtimeMode !== 'native') {
+        errors.runtimeMode = { key: 'runtime.errorMode' }
+      }
 
       const env = parseEnv(draft.envText)
       if (env.errors.length > 0) errors.env = env.errors[0]
@@ -295,6 +449,8 @@ window.__ModuleLoader__.load({
         projectRoot: str(v.projectRoot).trim(),
         projects,
         javaPath: str(v.javaPath).trim(),
+        nativePath: str(v.nativePath).trim(),
+        runtimeMode: v.runtimeMode === 'java' || v.runtimeMode === 'native' ? v.runtimeMode : 'auto',
         jarPath: str(v.jarPath).trim(),
         toolLoading: v.toolLoading === 'eager' ? 'eager' : 'on-demand',
         startupTimeoutMs: typeof v.startupTimeoutMs === 'number' ? v.startupTimeoutMs : 60_000,
@@ -304,7 +460,8 @@ window.__ModuleLoader__.load({
     }
 
     function configsEqual(a, b) {
-      return a.projectRoot === b.projectRoot && a.javaPath === b.javaPath && a.jarPath === b.jarPath
+      return a.projectRoot === b.projectRoot && a.javaPath === b.javaPath && a.nativePath === b.nativePath
+        && a.runtimeMode === b.runtimeMode && a.jarPath === b.jarPath
         && a.toolLoading === b.toolLoading && a.startupTimeoutMs === b.startupTimeoutMs
         && a.toolCallTimeoutMs === b.toolCallTimeoutMs && JSON.stringify(a.projects) === JSON.stringify(b.projects)
         && JSON.stringify(a.env) === JSON.stringify(b.env)
@@ -317,6 +474,8 @@ window.__ModuleLoader__.load({
         projectRoot: draft.mode === 'single' ? draft.projectRoot.trim() : '',
         projects: draft.mode === 'multi' ? draft.projects.map((p) => ({ name: p.name.trim(), root: p.root.trim() })) : [],
         javaPath: draft.javaPath.trim(),
+        nativePath: draft.nativePath.trim(),
+        runtimeMode: draft.runtimeMode,
         jarPath: draft.jarPath.trim(),
         toolLoading: draft.toolLoading,
         startupTimeoutMs: parsed.startupMs,
@@ -334,7 +493,9 @@ window.__ModuleLoader__.load({
       if (base.projectRoot !== desired.projectRoot) ops.push({ op: 'set', path: ['projectRoot'], value: desired.projectRoot })
       if (JSON.stringify(base.projects) !== JSON.stringify(desired.projects)) ops.push({ op: 'set', path: ['projects'], value: desired.projects })
       if (base.javaPath !== desired.javaPath) ops.push({ op: 'set', path: ['javaPath'], value: desired.javaPath })
+      if (base.nativePath !== desired.nativePath) ops.push({ op: 'set', path: ['nativePath'], value: desired.nativePath })
       if (base.jarPath !== desired.jarPath) ops.push({ op: 'set', path: ['jarPath'], value: desired.jarPath })
+      if (base.runtimeMode !== desired.runtimeMode) ops.push({ op: 'set', path: ['runtimeMode'], value: desired.runtimeMode })
       if (base.toolLoading !== desired.toolLoading) ops.push({ op: 'set', path: ['toolLoading'], value: desired.toolLoading })
       if (base.startupTimeoutMs !== desired.startupTimeoutMs) ops.push({ op: 'set', path: ['startupTimeoutMs'], value: desired.startupTimeoutMs })
       if (base.toolCallTimeoutMs !== desired.toolCallTimeoutMs) ops.push({ op: 'set', path: ['toolCallTimeoutMs'], value: desired.toolCallTimeoutMs })
@@ -405,6 +566,28 @@ window.__ModuleLoader__.load({
 .jci-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding-top: 2px; }
 .jci-footer-hint { flex: 1 1 240px; margin: 0; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-tertiary); }
 .jci-buttons { display: flex; gap: 8px; margin-left: auto; }
+.jci-section { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 14px; }
+.jci-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.jci-section-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.jci-status-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-interactive-bg-hover); }
+.jci-status-line { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; font-size: 12px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
+.jci-status-line strong { color: var(--dsw-alias-label-primary); font-weight: 500; }
+.jci-status-dot { flex: none; display: inline-block; width: 7px; height: 7px; margin-top: 6px; border-radius: 999px; background: var(--dsw-alias-label-dimmed); }
+.jci-status-dot-ok { background: var(--dsw-alias-state-success-primary); }
+.jci-status-dot-err { background: var(--dsw-alias-state-error-primary); }
+.jci-status-dot-run { background: var(--dsw-alias-state-business-primary); }
+.jci-status-text { min-width: 0; overflow-wrap: anywhere; }
+.jci-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.jci-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; }
+.jci-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.jci-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+.jci-row-path { font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+.jci-row-side { display: flex; flex: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.jci-check { flex: none; margin: 3px 0 0; accent-color: var(--dsw-alias-state-business-primary); }
+.jci-output { margin: 4px 0 0; padding: 8px; max-height: 140px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-secondary); font: inherit; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jci-progress { width: 100%; height: 4px; border: 0; border-radius: 999px; accent-color: var(--dsw-alias-state-business-primary); }
+.jci-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.jci-mt { margin-top: 8px; }
 `
 
     // —— 翻译与表单订阅（与 dsh-language-guard 相同的官方客户端模式）——
@@ -454,6 +637,48 @@ window.__ModuleLoader__.load({
         }
       }, [form])
       return snapshot
+    }
+
+    // —— 0.3.0 本地控制面客户端：同源 HTTP，不跨域、不监听端口 ——
+    const CONTROL_PATH = '/api/jcodeindex/rpc'
+    const CONTROL_HEADER = 'x-dsh-jcodeindex'
+
+    function errorMessage(error) {
+      return error && error.message ? error.message : String(error)
+    }
+
+    function callControl(payload) {
+      if (typeof fetch !== 'function') return Promise.reject(new Error('fetch unavailable'))
+      return fetch(CONTROL_PATH, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', [CONTROL_HEADER]: '1' },
+        body: JSON.stringify(payload),
+      }).then((response) => response.json().catch(() => null).then((data) => {
+        if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`)
+        if (!data || data.ok !== true) throw new Error((data && data.error) || 'control request failed')
+        return data
+      }))
+    }
+
+    function isDownloadBusy(download) {
+      return Boolean(download && ['downloading', 'verifying', 'extracting'].includes(download.phase))
+    }
+
+    function pathKey(value) {
+      return String(value ?? '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+    }
+
+    function jobForPath(jobs, path, runningOnly) {
+      if (!Array.isArray(jobs)) return null
+      const key = pathKey(path)
+      for (let i = jobs.length - 1; i >= 0; i -= 1) {
+        const job = jobs[i]
+        if (!job) continue
+        if (runningOnly && job.state !== 'running') continue
+        if (pathKey(job.root || job.path) === key) return job
+      }
+      return null
     }
 
     function ChoiceOption(props) {
@@ -508,6 +733,68 @@ window.__ModuleLoader__.load({
       const draftRef = React.useRef(null)
       const baselineRef = React.useRef({ revision: undefined, value: undefined, draft: null })
       const pendingRef = React.useRef(null)
+      const [remote, setRemote] = React.useState(null)
+      const [remoteError, setRemoteError] = React.useState('')
+      const [pendingAction, setPendingAction] = React.useState('')
+      const [notice, setNotice] = React.useState(null)
+      const [refreshing, setRefreshing] = React.useState(false)
+      const aliveRef = React.useRef(true)
+      const prevPhaseRef = React.useRef('idle')
+
+      const fetchStatus = () => callControl({ action: 'status' }).then(
+        (data) => {
+          if (aliveRef.current) {
+            setRemote(data)
+            setRemoteError('')
+          }
+          return data
+        },
+        (error) => {
+          if (aliveRef.current) setRemoteError(errorMessage(error))
+          return null
+        },
+      )
+
+      React.useEffect(() => {
+        aliveRef.current = true
+        fetchStatus()
+        return () => {
+          aliveRef.current = false
+        }
+      }, [])
+
+      const controlBusy = Boolean(
+        remote && (
+          (remote.download && (
+            isDownloadBusy(remote.download)
+            || (remote.download.phase === 'done' && remote.runtime && remote.runtime.mode !== 'native')
+          ))
+          || (Array.isArray(remote.jobs) && remote.jobs.some((job) => job && job.state === 'running'))
+        ),
+      )
+
+      React.useEffect(() => {
+        if (!controlBusy) return undefined
+        const timer = setInterval(() => { fetchStatus() }, 1200)
+        return () => clearInterval(timer)
+      }, [controlBusy])
+
+      const downloadPhase = remote && remote.download ? remote.download.phase : 'idle'
+      React.useEffect(() => {
+        const previous = prevPhaseRef.current
+        if (previous === downloadPhase) return
+        prevPhaseRef.current = downloadPhase
+        if (downloadPhase === 'done') {
+          setNotice({ kind: 'success', key: 'download.done' })
+          setTimeout(() => { fetchStatus() }, 700)
+          setTimeout(() => { fetchStatus() }, 1600)
+        } else if (downloadPhase === 'error') {
+          const detail = remote && remote.download && remote.download.message ? remote.download.message : ''
+          setNotice({ kind: 'error', key: 'download.error', vars: { message: detail } })
+        } else if (downloadPhase === 'cancelled') {
+          setNotice(null)
+        }
+      }, [downloadPhase])
 
       const adoptSnapshot = (snap) => {
         const next = makeDraft(snap.value)
@@ -653,6 +940,7 @@ window.__ModuleLoader__.load({
             const current = draftRef.current
             baselineRef.current = { revision: baselineRef.current.revision, value: baselineRef.current.value, draft: current }
             setMessage({ kind: 'success', key: 'state.saved' })
+            fetchStatus()
           },
           (error) => {
             pendingRef.current = null
@@ -662,6 +950,66 @@ window.__ModuleLoader__.load({
           },
         )
       }
+
+      const runControl = (payload, onSuccess) => {
+        if (pendingAction) return Promise.resolve(null)
+        const key = `${payload.action}:${payload.path || ''}`
+        setPendingAction(key)
+        setNotice(null)
+        return callControl(payload).then(
+          (data) => {
+            if (aliveRef.current && onSuccess) setNotice({ kind: 'success', text: onSuccess(data) })
+            return data
+          },
+          (error) => {
+            if (aliveRef.current) setNotice({ kind: 'error', text: t('workspace.error', { message: errorMessage(error) }) })
+            return null
+          },
+        ).then((data) => {
+          if (aliveRef.current) {
+            setPendingAction('')
+            fetchStatus()
+          }
+          return data
+        })
+      }
+
+      const handleRefreshControl = () => {
+        if (refreshing) return
+        setRefreshing(true)
+        fetchStatus().then(() => {
+          if (aliveRef.current) setRefreshing(false)
+        })
+      }
+
+      const handleToggleWorkspace = (row) => {
+        const action = row.tracked ? 'removeWorkspace' : 'addWorkspace'
+        return runControl({ action, path: row.path, title: row.title }, (data) => (
+          action === 'addWorkspace'
+            ? t('workspace.added', { title: row.title, name: data.name || row.name || row.title })
+            : t('workspace.removed', { title: row.title })
+        ))
+      }
+
+      const handleReindex = (row) => runControl(
+        { action: 'reindex', path: row.path },
+        () => t('workspace.reindexStarted', { title: row.title }),
+      )
+
+      const handleDownload = () => runControl({ action: 'downloadNative' }, null)
+      const handleCancelDownload = () => runControl({ action: 'cancelDownload' }, null)
+
+      const rt = remote && remote.runtime ? remote.runtime : null
+      const dl = remote && remote.download ? remote.download : null
+      const managed = rt && rt.managed ? rt.managed : null
+      const downloading = isDownloadBusy(dl)
+      const workspaceRows = remote && Array.isArray(remote.workspaces) ? remote.workspaces : []
+      const jobs = remote && Array.isArray(remote.jobs) ? remote.jobs : []
+      const workspaceLocked = Boolean(pendingAction) || saving || rawDirty || externalChanged || !writable
+      const canDownload = Boolean(managed && managed.supported && (!managed.installed || !rt.native || !rt.native.ok))
+      const downloadLabel = pendingAction === 'downloadNative'
+        ? t('common.working')
+        : downloading ? t('runtime.downloading') : t('runtime.download')
 
       const projectRows = draft.mode === 'multi'
         ? h(
@@ -769,6 +1117,14 @@ window.__ModuleLoader__.load({
             )
           : null,
 
+        notice
+          ? h(
+              'p',
+              { className: notice.kind === 'error' ? 'jci-error' : 'jci-success', role: notice.kind === 'error' ? 'alert' : 'status' },
+              notice.key ? t(notice.key, notice.vars) : notice.text,
+            )
+          : null,
+
         h(
           'fieldset',
           { className: 'jci-fieldset' },
@@ -858,6 +1214,212 @@ window.__ModuleLoader__.load({
         ),
 
         h(
+          'section',
+          { className: 'jci-section', 'aria-labelledby': 'jci-runtime-heading' },
+          h(
+            'div',
+            { className: 'jci-section-head' },
+            h(
+              'div',
+              null,
+              h('h4', { className: 'jci-section-title', id: 'jci-runtime-heading' }, t('runtime.legend')),
+              h('p', { className: 'jci-hint jci-mt' }, t('runtime.desc')),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jci-button jci-button-small',
+                disabled: refreshing || !remote || Boolean(pendingAction),
+                onClick: handleRefreshControl,
+              },
+              refreshing ? t('runtime.checking') : t('runtime.refresh'),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'jci-options', role: 'group', 'aria-label': t('runtime.legend') },
+            h(ChoiceOption, {
+              name: 'runtime-mode',
+              value: 'auto',
+              current: draft.runtimeMode,
+              disabled: locked,
+              title: t('runtime.mode.auto'),
+              badge: t('runtime.recommended'),
+              description: t('runtime.mode.auto.desc'),
+              descriptionId: 'jci-runtime-auto-desc',
+              onPick: (value) => commitDraft({ ...draft, runtimeMode: value }),
+            }),
+            h(ChoiceOption, {
+              name: 'runtime-mode',
+              value: 'java',
+              current: draft.runtimeMode,
+              disabled: locked,
+              title: t('runtime.mode.java'),
+              description: t('runtime.mode.java.desc'),
+              descriptionId: 'jci-runtime-java-desc',
+              onPick: (value) => commitDraft({ ...draft, runtimeMode: value }),
+            }),
+            h(ChoiceOption, {
+              name: 'runtime-mode',
+              value: 'native',
+              current: draft.runtimeMode,
+              disabled: locked,
+              title: t('runtime.mode.native'),
+              badge: t('runtime.nativeBadge'),
+              description: t('runtime.mode.native.desc'),
+              descriptionId: 'jci-runtime-native-desc',
+              onPick: (value) => commitDraft({ ...draft, runtimeMode: value }),
+            }),
+          ),
+          errors.runtimeMode ? h('p', { className: 'jci-error', role: 'alert' }, errorText(errors.runtimeMode)) : null,
+          h('p', { className: 'jci-hint' }, t('runtime.jdkHint')),
+          h(
+            'div',
+            { className: 'jci-status-card', role: 'status', 'aria-live': 'polite' },
+            remoteError
+              ? [
+                  h('p', { className: 'jci-error', key: 'local' }, t('runtime.local')),
+                  h('p', { className: 'jci-hint', key: 'detail' }, remoteError),
+                ]
+              : !rt
+                ? h('p', { className: 'jci-hint', role: 'status' }, t('runtime.checking'))
+                : [
+                    h(
+                      'p',
+                      { className: 'jci-status-line', key: 'active' },
+                      h('span', { className: `jci-status-dot ${rt.active ? 'jci-status-dot-ok' : 'jci-status-dot-err'}`, 'aria-hidden': 'true' }),
+                      h(
+                        'span',
+                        { className: 'jci-status-text' },
+                        h('strong', null, `${t('runtime.active')}: `),
+                        rt.active
+                          ? (rt.active.kind === 'java'
+                              ? t('runtime.java.ok', { version: rt.active.version, path: rt.active.path })
+                              : t('runtime.native.ok', { version: rt.active.version, path: rt.active.path }))
+                          : `${t('runtime.unavailable')}${rt.error ? ` · ${rt.error}` : ''}`,
+                      ),
+                    ),
+                    h(
+                      'p',
+                      { className: 'jci-status-line', key: 'java' },
+                      h('span', { className: `jci-status-dot ${rt.java && rt.java.ok ? 'jci-status-dot-ok' : 'jci-status-dot-err'}`, 'aria-hidden': 'true' }),
+                      h(
+                        'span',
+                        { className: 'jci-status-text' },
+                        h('strong', null, 'Java 21+: '),
+                        rt.java && rt.java.ok
+                          ? t('runtime.java.ok', { version: rt.java.version, path: rt.java.path })
+                          : `${t('runtime.java.missing')}${rt.java && rt.java.error ? ` · ${rt.java.error}` : ''}`,
+                      ),
+                    ),
+                    h(
+                      'p',
+                      { className: 'jci-status-line', key: 'native' },
+                      h('span', { className: `jci-status-dot ${rt.native && rt.native.ok ? 'jci-status-dot-ok' : 'jci-status-dot-err'}`, 'aria-hidden': 'true' }),
+                      h(
+                        'span',
+                        { className: 'jci-status-text' },
+                        h('strong', null, 'GraalVM: '),
+                        rt.native && rt.native.ok
+                          ? t('runtime.native.ok', { version: rt.native.version, path: rt.native.path })
+                          : `${t('runtime.native.missing')}${rt.native && rt.native.error ? ` · ${rt.native.error}` : ''}`,
+                      ),
+                    ),
+                    managed
+                      ? h(
+                          'p',
+                          { className: 'jci-hint', key: 'managed' },
+                          !managed.supported
+                            ? t('runtime.managed.unsupported', { reason: managed.reason })
+                            : managed.installed
+                              ? t('runtime.managed.installed', { version: managed.version || remote.version, path: managed.path })
+                              : t('runtime.managed.missing', { version: remote.version }),
+                        )
+                      : null,
+                    downloading
+                      ? h(
+                          'div',
+                          { className: 'jci-field', key: 'progress' },
+                          h('progress', { className: 'jci-progress', max: 100, value: Number(dl.percent) || 0, 'aria-label': t('runtime.downloading') }),
+                          h('p', { className: 'jci-hint' }, dl.message || t('runtime.downloading')),
+                          dl.phase === 'downloading'
+                            ? h(
+                                'div',
+                                { className: 'jci-inline' },
+                                h(
+                                  'button',
+                                  { type: 'button', className: 'jci-button jci-button-small', disabled: Boolean(pendingAction), onClick: handleCancelDownload },
+                                  t('runtime.cancel'),
+                                ),
+                              )
+                            : null,
+                        )
+                      : null,
+                    canDownload
+                      ? h(
+                          'div',
+                          { className: 'jci-field', key: 'download' },
+                          h(
+                            'div',
+                            { className: 'jci-inline' },
+                            h(
+                              'button',
+                              { type: 'button', className: 'jci-button jci-button-primary', disabled: Boolean(pendingAction) || downloading, onClick: handleDownload },
+                              downloadLabel,
+                            ),
+                          ),
+                          h('p', { className: 'jci-hint' }, t('runtime.download.size')),
+                        )
+                      : null,
+                    managed && managed.supported && managed.installed && !canDownload
+                      ? h('p', { className: 'jci-success', key: 'installed' }, t('runtime.installed'))
+                      : null,
+                  ],
+          ),
+          draft.runtimeMode !== 'native'
+            ? h(
+                'div',
+                { className: 'jci-field' },
+                h('label', { className: 'jci-label', htmlFor: 'jci-runtime-java-path' }, t('runtime.javaPath.label')),
+                h('input', {
+                  id: 'jci-runtime-java-path',
+                  type: 'text',
+                  className: 'jci-input jci-mono',
+                  value: draft.javaPath,
+                  disabled: locked,
+                  placeholder: t('runtime.javaPath.placeholder'),
+                  'aria-describedby': 'jci-runtime-java-hint',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: (event) => commitDraft({ ...draft, javaPath: event.target.value }),
+                }),
+                h('p', { className: 'jci-hint', id: 'jci-runtime-java-hint' }, t('runtime.javaPath.hint')),
+              )
+            : null,
+          draft.runtimeMode !== 'java'
+            ? h(
+                'div',
+                { className: 'jci-field' },
+                h('label', { className: 'jci-label', htmlFor: 'jci-runtime-native-path' }, t('runtime.nativePath.label')),
+                h('input', {
+                  id: 'jci-runtime-native-path',
+                  type: 'text',
+                  className: 'jci-input jci-mono',
+                  value: draft.nativePath,
+                  disabled: locked,
+                  placeholder: t('runtime.nativePath.placeholder'),
+                  'aria-describedby': 'jci-runtime-native-hint',
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  onChange: (event) => commitDraft({ ...draft, nativePath: event.target.value }),
+                }),
+                h('p', { className: 'jci-hint', id: 'jci-runtime-native-hint' }, t('runtime.nativePath.hint')),
+              )
+            : null,
+        ),
+
+        h(
           'details',
           {
             className: 'jci-details',
@@ -871,24 +1433,6 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'jci-details-body' },
-            h(
-              'div',
-              { className: 'jci-field' },
-              h('label', { className: 'jci-label', htmlFor: 'jci-java-path' }, t('advanced.javaPath.label')),
-              h('input', {
-                id: 'jci-java-path',
-                type: 'text',
-                className: 'jci-input jci-mono',
-                value: draft.javaPath,
-                disabled: locked,
-                placeholder: t('advanced.javaPath.placeholder'),
-                'aria-describedby': 'jci-java-path-hint',
-                spellCheck: false,
-                autoComplete: 'off',
-                onChange: (event) => commitDraft({ ...draft, javaPath: event.target.value }),
-              }),
-              h('p', { className: 'jci-hint', id: 'jci-java-path-hint' }, t('advanced.javaPath.hint')),
-            ),
             h(
               'div',
               { className: 'jci-field' },
@@ -978,6 +1522,115 @@ window.__ModuleLoader__.load({
           ),
         ),
 
+        h(
+          'section',
+          { className: 'jci-section', 'aria-labelledby': 'jci-workspace-heading' },
+          h(
+            'div',
+            { className: 'jci-section-head' },
+            h(
+              'div',
+              null,
+              h('h4', { className: 'jci-section-title', id: 'jci-workspace-heading' }, t('workspace.heading')),
+              h('p', { className: 'jci-hint jci-mt' }, t('workspace.subtitle')),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jci-button jci-button-small',
+                disabled: refreshing || !remote || Boolean(pendingAction),
+                onClick: handleRefreshControl,
+              },
+              refreshing ? t('common.working') : t('workspace.refresh'),
+            ),
+          ),
+          remoteError ? h('p', { className: 'jci-banner jci-banner-warn', role: 'alert' }, t('runtime.local')) : null,
+          workspaceLocked && remote && !remoteError ? h('p', { className: 'jci-hint' }, t('workspace.saveDraftFirst')) : null,
+          !remote
+            ? h('p', { className: 'jci-hint', role: 'status' }, t('runtime.checking'))
+            : workspaceRows.length === 0
+              ? h('p', { className: 'jci-hint' }, t('workspace.empty'))
+              : h(
+                  'ul',
+                  { className: 'jci-rows' },
+                  workspaceRows.map((row) => {
+                    const job = jobForPath(jobs, row.path)
+                    const jobRunning = Boolean(job && job.state === 'running')
+                    const togglingKey = row.tracked ? `removeWorkspace:${row.path}` : `addWorkspace:${row.path}`
+                    const toggling = pendingAction === togglingKey
+                    const reindexing = pendingAction === `reindex:${row.path}` || jobRunning
+                    const toggleDisabled = workspaceLocked || Boolean(pendingAction) || jobRunning
+                    return h(
+                      'li',
+                      { className: 'jci-row', key: row.id || row.path },
+                      h('input', {
+                        type: 'checkbox',
+                        className: 'jci-check',
+                        checked: Boolean(row.tracked),
+                        disabled: toggleDisabled,
+                        'aria-label': `${row.title || row.path} — ${t('workspace.tracked')}`,
+                        onChange: () => { handleToggleWorkspace(row) },
+                      }),
+                      h(
+                        'div',
+                        { className: 'jci-row-main' },
+                        h(
+                          'div',
+                          { className: 'jci-row-title' },
+                          h('span', null, row.title || row.path),
+                          h('span', { className: 'jci-badge' }, t(row.tracked ? 'workspace.tracked' : 'workspace.untracked')),
+                          row.name ? h('span', { className: 'jci-hint' }, t('workspace.projectName', { name: row.name })) : null,
+                          row.inRegistry === false ? h('span', { className: 'jci-badge' }, t('workspace.notInRegistry')) : null,
+                          toggling ? h('span', { className: 'jci-hint' }, t(row.tracked ? 'workspace.removing' : 'workspace.adding')) : null,
+                        ),
+                        h('div', { className: 'jci-row-path jci-mono' }, row.path),
+                        job
+                          ? h(
+                              'div',
+                              { className: 'jci-mt' },
+                              h(
+                                'p',
+                                { className: job.state === 'error' ? 'jci-error' : 'jci-hint', role: job.state === 'error' ? 'alert' : 'status' },
+                                job.state === 'running'
+                                  ? t('workspace.job.running')
+                                  : job.state === 'success'
+                                    ? t('workspace.job.success')
+                                    : `${t('workspace.job.error')}${job.error ? `: ${job.error}` : ''}`,
+                              ),
+                              job.output
+                                ? h(
+                                    'details',
+                                    null,
+                                    h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('workspace.jobLog')),
+                                    h('pre', { className: 'jci-output' }, job.output),
+                                  )
+                                : null,
+                            )
+                          : null,
+                      ),
+                      row.tracked
+                        ? h(
+                            'div',
+                            { className: 'jci-row-side' },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'jci-button jci-button-small',
+                                disabled: workspaceLocked || Boolean(pendingAction) || jobRunning,
+                                onClick: () => { handleReindex(row) },
+                              },
+                              reindexing ? t('workspace.reindexing') : t('workspace.reindex'),
+                            ),
+                          )
+                        : null,
+                    )
+                  }),
+                ),
+          h('p', { className: 'jci-hint' }, t('workspace.hintMenu')),
+        ),
+
         dirty && !validation.valid ? h('p', { className: 'jci-error' }, t('error.fixFields')) : null,
 
         message
@@ -1028,6 +1681,81 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-jcodeindex: client dictionaries')
       }
 
+      // 会话/工作区目录右键菜单：启用索引、重新索引、移除索引。
+      if (ctx.contextMenus && typeof ctx.contextMenus.register === 'function') {
+        const notify = (text, ok) => {
+          try {
+            if (typeof ctx.contextMenus.notify === 'function') ctx.contextMenus.notify(text, ok)
+          } catch (error) {
+            if (typeof console !== 'undefined' && console.warn) console.warn('[dsh-jcodeindex]', errorMessage(error))
+          }
+        }
+        const language = typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'zh-CN'
+        const zhUi = /^zh/i.test(language)
+        ctx.effect(
+          () => ctx.contextMenus.register({
+            id: 'dsh-jcodeindex.workspace',
+            target: 'workspace',
+            order: 50,
+            resolve: async (target) => {
+              const raw = target && target.value ? target.value : target
+              const path = raw && (raw.path || raw.cwd)
+              if (typeof path !== 'string' || !path.trim()) return []
+              let info
+              try {
+                info = await callControl({ action: 'membership', path })
+              } catch {
+                return []
+              }
+              const title = raw.displayTitle || raw.title || raw.name || path.split(/[\\/]/).filter(Boolean).pop() || path
+              if (!info.tracked) {
+                return [{
+                  id: 'dsh-jcodeindex.enable',
+                  label: zhUi ? '使用 JCodeIndex 索引' : 'Index with JCodeIndex',
+                  run: async () => {
+                    try {
+                      const result = await callControl({ action: 'addWorkspace', path, title })
+                      notify(zhUi ? `已启用 JCodeIndex 索引：${title}（项目 ${result.name}）` : `JCodeIndex indexing enabled: ${title} (project ${result.name})`, true)
+                    } catch (error) {
+                      notify(zhUi ? `启用 JCodeIndex 索引失败：${errorMessage(error)}` : `Failed to enable JCodeIndex indexing: ${errorMessage(error)}`, false)
+                    }
+                  },
+                }]
+              }
+              return [
+                {
+                  id: 'dsh-jcodeindex.reindex',
+                  label: zhUi ? '重新索引（JCodeIndex）' : 'Reindex with JCodeIndex',
+                  run: async () => {
+                    try {
+                      await callControl({ action: 'reindex', path })
+                      notify(zhUi ? `已开始重新索引：${title}` : `Reindex started: ${title}`, true)
+                    } catch (error) {
+                      notify(zhUi ? `重新索引失败：${errorMessage(error)}` : `Reindex failed: ${errorMessage(error)}`, false)
+                    }
+                  },
+                },
+                {
+                  id: 'dsh-jcodeindex.remove',
+                  label: zhUi ? '从 JCodeIndex 移除索引' : 'Remove from JCodeIndex',
+                  run: async () => {
+                    try {
+                      const result = await callControl({ action: 'removeWorkspace', path })
+                      notify(result.changed
+                        ? (zhUi ? `已从 JCodeIndex 移除：${title}` : `Removed from JCodeIndex: ${title}`)
+                        : (zhUi ? '该目录不在 JCodeIndex 索引中' : `${title} is not indexed by JCodeIndex`), true)
+                    } catch (error) {
+                      notify(zhUi ? `移除 JCodeIndex 索引失败：${errorMessage(error)}` : `Failed to remove JCodeIndex indexing: ${errorMessage(error)}`, false)
+                    }
+                  },
+                },
+              ]
+            },
+          }),
+          'dsh-jcodeindex: workspace context menu',
+        )
+      }
+
       if (!ctx.configForms || typeof ctx.configForms.whileServed !== 'function' || typeof ctx.configForms.get !== 'function') {
         if (typeof console !== 'undefined' && console.warn) {
           console.warn('[dsh-jcodeindex] configForms 服务不可用，配置页面未注册。')
@@ -1071,9 +1799,9 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'configForms'],
+      inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath },
     }
   },
 })

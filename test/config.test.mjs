@@ -46,6 +46,8 @@ test('normalizeConfig fills defaults and trims strings', () => {
     projectRoot: '',
     projects: [],
     javaPath: '',
+    nativePath: '',
+    runtimeMode: 'auto',
     jarPath: '',
     toolLoading: 'on-demand',
     startupTimeoutMs: 60000,
@@ -90,6 +92,11 @@ test('normalizeConfig rejects invalid toolLoading, timeouts and env', () => {
   assert.throws(() => normalizeConfig({ env: { A: 1 } }), /env\.A/)
   assert.throws(() => normalizeConfig({ env: ['A=1'] }), /env 必须是/)
   assert.throws(() => normalizeConfig({ env: null }), /env 必须是/)
+  assert.throws(() => normalizeConfig({ runtimeMode: 'graal' }), /runtimeMode/)
+  assert.deepEqual(
+    { mode: normalizeConfig({ runtimeMode: 'native' }).runtimeMode, path: normalizeConfig({ nativePath: ' D:/bin/jindexer.exe ' }).nativePath },
+    { mode: 'native', path: 'D:/bin/jindexer.exe' },
+  )
 })
 
 test('normalizeConfig rejects malformed projects', () => {
@@ -113,12 +120,14 @@ test('Config schema resolves defaults and validates', { skip: Config === undefin
   assert.equal(value(resolved.startupTimeoutMs), 60000)
   assert.equal(value(resolved.toolCallTimeoutMs), 600000)
   assert.equal(value(resolved.projectRoot), '')
+  assert.equal(value(resolved.runtimeMode), 'auto')
+  assert.equal(value(resolved.nativePath), '')
   assert.throws(() => Config({ toolLoading: 'lazy' }))
   const custom = Config({ projects: [{ name: 'a', root: 'D:/a' }], env: { INDEXER_THREADS: '2' } })
   assert.deepEqual(value(custom.projects), [{ name: 'a', root: 'D:/a' }])
   assert.deepEqual(value(custom.env), { INDEXER_THREADS: '2' })
   // DSH's settings service only serves a row whose schema has volatile fields.
-  for (const key of ['projectRoot', 'projects', 'javaPath', 'jarPath', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'env']) {
+  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'env']) {
     assert.equal(Config.dict[key].meta.volatile, true, `${key} must be volatile`)
     assert.equal(typeof resolved[key].get, 'function', `${key} must resolve to a readable volatile ref`)
   }
@@ -130,6 +139,8 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     projectRoot: ref('  D:/demo  '),
     projects: ref([{ name: 'alpha', root: 'D:/alpha' }]),
     javaPath: ref('D:/jdk-21/bin/java.exe'),
+    nativePath: ref('D:/native/jindexer.exe'),
+    runtimeMode: ref('java'),
     jarPath: ref(''),
     toolLoading: ref('eager'),
     startupTimeoutMs: ref(45_000),
@@ -140,6 +151,8 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     projectRoot: 'D:/demo',
     projects: [{ name: 'alpha', root: 'D:/alpha' }],
     javaPath: 'D:/jdk-21/bin/java.exe',
+    nativePath: 'D:/native/jindexer.exe',
+    runtimeMode: 'java',
     jarPath: '',
     toolLoading: 'eager',
     startupTimeoutMs: 45_000,

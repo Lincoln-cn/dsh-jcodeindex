@@ -50,7 +50,7 @@ function makeForm() {
 }
 
 function makeApplyCtx(form) {
-  const state = { effects: [], locales: [], gets: [], served: [], injected: [], registrations: [] }
+  const state = { effects: [], locales: [], gets: [], served: [], injected: [], registrations: [], menus: [], notes: [] }
   const ctx = {
     effect(callback, label) {
       const dispose = callback()
@@ -83,6 +83,15 @@ function makeApplyCtx(form) {
         return () => {}
       },
     },
+    contextMenus: {
+      register(definition) {
+        state.menus.push(definition)
+        return () => {}
+      },
+      notify(text, ok) {
+        state.notes.push({ text, ok })
+      },
+    },
   }
   return { ctx, state }
 }
@@ -93,9 +102,9 @@ test('client.js 以包名注册 classic ModuleLoader 模块，并且只 require(
   assert.equal(typeof definition.factory, 'function')
   const { mod, required } = loadClient()
   assert.deepEqual(required, ['react'])
-  assert.deepEqual(mod.inject, ['slots', 'locale', 'configForms'])
+  assert.deepEqual(mod.inject, ['slots', 'locale', 'configForms', 'contextMenus'])
   assert.equal(typeof mod.apply, 'function')
-  for (const name of ['makeDraft', 'draftEquals', 'parseEnv', 'parseSeconds', 'validateDraft', 'canonicalConfig', 'configsEqual', 'desiredConfig', 'buildOps']) {
+  for (const name of ['makeDraft', 'draftEquals', 'parseEnv', 'parseSeconds', 'validateDraft', 'canonicalConfig', 'configsEqual', 'desiredConfig', 'buildOps', 'isDownloadBusy', 'pathKey', 'jobForPath']) {
     assert.equal(typeof mod.__test[name], 'function', `__test.${name}`)
   }
 })
@@ -117,7 +126,9 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
 
   mod.apply(ctx)
 
-  assert.equal(state.effects.length, 2)
+  assert.equal(state.effects.length, 3)
+  assert.equal(state.menus.length, 1)
+  assert.equal(state.menus[0].target, 'workspace')
   assert.deepEqual(state.gets, ['dsh-jcodeindex'])
   assert.deepEqual(state.served, [['dsh-jcodeindex']])
   assert.deepEqual(state.injected, ['plugins.bundle.config'])
@@ -173,6 +184,8 @@ test('makeDraft 默认值、多项目推导、环境变量排序与秒换算', (
     projectRoot: '',
     projects: [{ name: '', root: '' }],
     javaPath: '',
+    nativePath: '',
+    runtimeMode: 'auto',
     jarPath: '',
     toolLoading: 'on-demand',
     startup: '60',
@@ -210,6 +223,8 @@ test('draftEquals 比较全部字段及项目行', () => {
   assert.equal(draftEquals(a, null), false)
   assert.equal(draftEquals(a, { ...a, projectRoot: 'D:\\other' }), false)
   assert.equal(draftEquals(a, { ...a, toolLoading: 'eager' }), false)
+  assert.equal(draftEquals(a, { ...a, nativePath: 'D:\\bin\\jindexer.exe' }), false)
+  assert.equal(draftEquals(a, { ...a, runtimeMode: 'native' }), false)
   assert.equal(draftEquals(a, { ...a, envText: 'A=1' }), false)
   const m = makeDraft({ projects: [{ name: 'a', root: 'r' }, { name: 'b', root: 's' }] })
   assert.equal(draftEquals(m, { ...m, projects: [...m.projects] }), true)
@@ -324,6 +339,8 @@ test('desiredConfig 生成裁剪后、环境变量键有序的完整配置值', 
     ...makeDraft({}),
     projectRoot: '  D:\\solo  ',
     javaPath: ' C:\\jdk-21\\bin\\java.exe ',
+    nativePath: ' D:\\bin\\jindexer.exe ',
+    runtimeMode: 'native',
     jarPath: ' D:\\custom.jar ',
     toolLoading: 'eager',
     startup: '1.5',
@@ -335,6 +352,8 @@ test('desiredConfig 生成裁剪后、环境变量键有序的完整配置值', 
     projectRoot: 'D:\\solo',
     projects: [],
     javaPath: 'C:\\jdk-21\\bin\\java.exe',
+    nativePath: 'D:\\bin\\jindexer.exe',
+    runtimeMode: 'native',
     jarPath: 'D:\\custom.jar',
     toolLoading: 'eager',
     startupTimeoutMs: 1500,
@@ -384,6 +403,8 @@ test('buildOps 无变化返回空 ops；只发送与基线不同的字段', () =
     ...makeDraft(values),
     projectRoot: ' D:\\moved ',
     javaPath: ' C:\\jdk\\bin\\java.exe ',
+    nativePath: ' D:\\bin\\jindexer.exe ',
+    runtimeMode: 'native',
     jarPath: ' D:\\custom.jar ',
     toolLoading: 'eager',
     startup: '75',
@@ -393,10 +414,12 @@ test('buildOps 无变化返回空 ops；只发送与基线不同的字段', () =
   const result = buildOps(values, edited)
   assert.equal(result.ok, true)
   const byPath = Object.fromEntries(result.ops.map((op) => [op.path.join('.'), op.value]))
-  assert.deepEqual(Object.keys(byPath).sort(), ['env', 'jarPath', 'javaPath', 'projectRoot', 'startupTimeoutMs', 'toolCallTimeoutMs', 'toolLoading'])
+  assert.deepEqual(Object.keys(byPath).sort(), ['env', 'jarPath', 'javaPath', 'nativePath', 'projectRoot', 'runtimeMode', 'startupTimeoutMs', 'toolCallTimeoutMs', 'toolLoading'])
   assert.deepEqual(byPath, {
     projectRoot: 'D:\\moved',
     javaPath: 'C:\\jdk\\bin\\java.exe',
+    nativePath: 'D:\\bin\\jindexer.exe',
+    runtimeMode: 'native',
     jarPath: 'D:\\custom.jar',
     toolLoading: 'eager',
     startupTimeoutMs: 75000,

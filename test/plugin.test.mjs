@@ -132,7 +132,7 @@ test('apply without any configured project warns, skips MCP and still registers 
     })
     assert.equal(state.loggerName, 'dsh-jcodeindex')
     assert.deepEqual(state.mcp, [])
-    assert.deepEqual(state.inject, [['skills'], ['settings']])
+    assert.deepEqual(state.inject, [['skills'], ['webServer'], ['settings']])
     assert.equal(state.skills.length, 1)
     assert.equal(state.skills[0].name, 'jcodeindex')
     assert.equal(typeof state.skills[0].description, 'string')
@@ -153,7 +153,7 @@ test('apply without any configured project warns, skips MCP and still registers 
   }
 })
 
-test('apply throws a helpful error when a configured Java executable is missing, after registering the skill', () => {
+test('apply stays loaded and warns when a configured Java executable is missing', () => {
   const t = makeTemp()
   try {
     const demo = join(t.dir, 'demo')
@@ -162,13 +162,12 @@ test('apply throws a helpful error when a configured Java executable is missing,
     const jar = join(t.dir, 'fake.jar')
     writeFileSync(jar, 'x')
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      assert.throws(
-        () => apply(ctx, { projectRoot: demo, javaPath: join(t.dir, 'no-such-java.exe'), jarPath: jar }),
-        /未找到可用的 Java 21\+.*JAVA|未找到可用的 Java 21\+\s+运行时/,
-      )
+      assert.doesNotThrow(() => apply(ctx, { projectRoot: demo, javaPath: join(t.dir, 'no-such-java.exe'), jarPath: jar }))
     })
     assert.equal(state.mcp.length, 0)
     assert.equal(state.skills.length, 1)
+    assert.match(state.warn.at(-1), /MCP 服务器 "jcodeindex" 未启动/)
+    assert.match(state.warn.at(-1), /未找到可用的 JCodeIndex 运行时/)
   } finally {
     t.cleanup()
   }
@@ -195,7 +194,7 @@ test('apply registers the skill before MCP and wraps errors thrown by mcpManager
     })
     assert.equal(state.mcp.length, 1)
     assert.equal(state.skills.length, 1)
-    assert.deepEqual(state.inject, [['skills'], ['settings']])
+    assert.deepEqual(state.inject, [['skills'], ['webServer'], ['settings']])
   } finally {
     t.cleanup()
   }
@@ -411,7 +410,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.doesNotThrow(emit)
       assert.equal(state.disposed, 4)
       assert.equal(state.mcp.length, 4)
-      assert.match(state.warn.at(-1), /配置无效，MCP 服务器 "jcodeindex" 未启动：.*未找到可用的 Java 21\+/)
+      assert.match(state.warn.at(-1), /MCP 服务器 "jcodeindex" 未启动：.*未找到可用的 JCodeIndex 运行时.*未找到可用的 Java 21\+/)
 
       // Fixing the value in place starts a fresh server without an app reload.
       current.javaPath = realJava
