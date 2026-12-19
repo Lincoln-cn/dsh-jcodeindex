@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { BUNDLED_JAR, resolveJava, resolveLaunchPlan } from '../lib/index.js'
+import { createCoreControlClient, waitForCoreOverview } from '../lib/core-client.js'
 
 const REQUEST_TIMEOUT_MS = 30_000
 const REINDEX_TIMEOUT_MS = 300_000
@@ -154,7 +155,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.1.1' },
+    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.5.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
@@ -164,7 +165,7 @@ async function initialize(client, label) {
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
 }
 
-async function callTool(client, name, args = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+async function callTool(client, name, args = {}, timeoutMs = REQUEST_TIMEOUT_MS, quiet = false) {
   const result = await client.request('tools/call', { name, arguments: args }, timeoutMs)
   if (result?.isError) {
     const text = result.content?.map((item) => item?.text ?? '').join(' ') ?? ''
@@ -179,19 +180,38 @@ async function callTool(client, name, args = {}, timeoutMs = REQUEST_TIMEOUT_MS)
     data = text
   }
   const preview = typeof data === 'string' ? data : JSON.stringify(data)
-  console.log(`  ✓ ${name}(${JSON.stringify(args)}) → ${clip(preview)}`)
+  if (!quiet) console.log(`  ✓ ${name}(${JSON.stringify(args)}) → ${clip(preview)}`)
   return data
+}
+
+async function waitForJob(client, jobId, project, timeoutMs = REINDEX_TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs
+  let last = null
+  while (Date.now() < deadline) {
+    const args = { job_id: jobId, ...(project ? { project } : {}) }
+    const status = await callTool(client, 'index_status', args, REQUEST_TIMEOUT_MS, true)
+    last = status?.job ?? null
+    if (last?.status === 'succeeded') return last
+    if (last?.status === 'failed') {
+      throw new Error(`索引任务 ${jobId} 失败：${last.error || '未提供错误信息'}`)
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, 200))
+  }
+  throw new Error(`索引任务 ${jobId} 在 ${timeoutMs}ms 内未完成：${clip(JSON.stringify(last))}`)
 }
 
 async function reindexWithRetry(client, args) {
   let lastError
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      const result = await callTool(client, 'reindex', args, REINDEX_TIMEOUT_MS)
-      assert.equal(result?.status, 'success', `reindex 应成功：${clip(JSON.stringify(result))}`)
-      assert.ok(typeof result.files_processed === 'number' && result.files_processed >= 1, `files_processed=${result.files_processed}`)
-      assert.ok(typeof result.symbols_count === 'number' && result.symbols_count > 0, `symbols_count=${result.symbols_count}`)
-      return result
+      const result = await callTool(client, 'reindex', args, REQUEST_TIMEOUT_MS)
+      assert.equal(result?.status, 'accepted', `reindex 应立即返回 accepted：${clip(JSON.stringify(result))}`)
+      const jobId = result.job?.job_id
+      assert.ok(typeof jobId === 'string' && jobId.length > 0, 'reindex 应返回嵌套 job.job_id')
+      const final = await waitForJob(client, jobId, typeof args.project === 'string' ? args.project : '')
+      assert.ok(typeof final.files_processed === 'number' && final.files_processed >= 1, `files_processed=${final.files_processed}`)
+      assert.ok(typeof final.symbols_count === 'number' && final.symbols_count > 0, `symbols_count=${final.symbols_count}`)
+      return { ...final, job_id: jobId }
     } catch (error) {
       lastError = error
       if (attempt < 3) {
@@ -205,11 +225,11 @@ async function reindexWithRetry(client, args) {
 
 const EXPECTED_TOOLS = [
   'complexity_report', 'detect_dead_code', 'find_annotations', 'find_api_routes', 'find_bean_sources',
-  'find_by_annotation', 'find_circular_deps', 'find_config_bindings', 'find_dependencies',
+  'find_by_annotation', 'find_circular_deps', 'find_conditional_beans', 'find_config_bindings', 'find_dependencies',
   'find_implementations', 'find_overrides', 'find_references', 'find_related_tests', 'find_route',
   'find_symbol', 'find_usages', 'get_bean_dependencies', 'get_bean_dependents', 'get_call_graph',
   'get_code_metrics', 'get_file_info', 'get_type_hierarchy', 'health', 'index_status', 'list_modules',
-  'list_projects', 'reindex', 'search_all_projects', 'search_code', 'search_config', 'search_symbols',
+  'list_projects', 'reindex', 'search_all_projects', 'search_code', 'search_config', 'search_symbols', 'trace_config_key',
 ]
 // McpServer.handleToolsList 只在多项目模式（projects.size() > 1）注册这两个工具。
 const MULTI_PROJECT_ONLY_TOOLS = ['list_projects', 'search_all_projects']
@@ -406,7 +426,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.1.1 进程）')
+    console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.2.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

@@ -81,10 +81,11 @@ for (const pattern of filesList) {
 const required = [
   'lib/index.js',
   'lib/runtime.js',
+  'lib/core-client.js',
   'client.js',
   'cordis.patch.yml',
   'skills/jcodeindex/SKILL.md',
-  'vendor/java-code-indexer-2.1.1.jar',
+  'vendor/java-code-indexer-2.2.0.jar',
   'locale/en.json',
   'locale/zh.json',
   'icon.svg',
@@ -99,12 +100,12 @@ for (const file of required) {
 check('发布清单不包含测试、脚本或 node_modules', ![...packed].some((file) => file.startsWith('test/') || file.startsWith('scripts/') || file.includes('node_modules')))
 
 // ---- bundled jar ----
-const JAR = 'vendor/java-code-indexer-2.1.1.jar'
-const EXPECTED_JAR_SHA256 = '1d3dc13e35b302198f6a1b21c037d10aafae5613bc9bdc3a4de437e9f47a5bf1'
-const EXPECTED_JAR_BYTES = 25400717
+const JAR = 'vendor/java-code-indexer-2.2.0.jar'
+const EXPECTED_JAR_SHA256 = '7e1296e9233077cda6e27497a1c68c1818defcdd5a8a767cac53b038349815d9'
+const EXPECTED_JAR_BYTES = 25472147
 if (existsSync(join(ROOT, JAR))) {
   const jarBytes = readFileSync(join(ROOT, JAR))
-  check('内置 jar 的 SHA-256 与已验证的 2.1.1 构建一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
+  check('内置 jar 的 SHA-256 与已验证的 2.2.0 构建一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
   check('内置 jar 大小与验证构建一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
   check('内置 jar 是 zip 文件（PK 魔数）', jarBytes[0] === 0x50 && jarBytes[1] === 0x4b)
 }
@@ -121,8 +122,11 @@ check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
 check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
 const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
-check('运行时模块固定官方 2.1.1 原生资产与校验信息', runtimeSource.includes("JCODEINDEX_VERSION = '2.1.1'") && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false && ['win32-x64', 'linux-x64', 'darwin-arm64'].every((key) => runtimeSource.includes(key)))
-check('原生下载只允许官方 GitHub Releases 地址且仅显式触发', runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.1.1') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
+check('运行时模块固定 2.2.0 与最低兼容版本，未发布原生资产时不保留假目录', runtimeSource.includes("JCODEINDEX_VERSION = '2.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({})') && runtimeSource.includes('export const NATIVE_PUBLISHED = false') && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
+check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Releases v2.2.0', runtimeSource.includes('isCompatibleCoreVersion(result.version)') && runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.2.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
+const hostSource = readText('lib/index.js')
+check('Host 集成 2.2.0 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-2.2.0.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
+check('Host 控制中心从核心新鲜度派生状态并提供 overview，不以本地 DB 冒充新鲜', hostSource.includes('export function deriveProjectState') && hostSource.includes('export function corePresentationState') && hostSource.includes("if (action === 'overview')") && hostSource.includes('await coreClient.overview(plan.dataDir)') && hostSource.includes('legacyFallback'))
 
 // ---- browser settings card (classic ModuleLoader module, no build step) ----
 if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
@@ -136,6 +140,8 @@ if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
   check('client.js 注册 contextMenu.icon 品牌图标并用于右键菜单项', client.includes("ctx.slots.inject('contextMenu.icon'") && client.includes("name: 'contextMenu.icon'") && client.includes('icon: MENU_ICON') && client.includes('data:image/svg+xml;base64,'))
   check('client.js 使用同源本地控制接口而非新端口', client.includes("const CONTROL_PATH = '/api/jcodeindex/rpc'") && client.includes('credentials: \'same-origin\'') && !/localhost:\d+|127\.0\.0\.1:\d+/.test(client))
   check('client.js 不直接操作 DOM 或写死颜色', !/\b(document\.|querySelector|appendChild|createElement$)/.test(client.replace(/h\s*=\s*React\.createElement|React\.createElement\(/g, '')) && !/(#[0-9a-fA-F]{3,8}\b|\brgba?\s*\(|\bhsla?\s*\()/.test(client))
+  check('client.js 注册独立 left-sidebar 代码索引面板并支持打开插件设置', client.includes("PANEL_ID = 'jcodeindex'") && client.includes("slots.inject('sidebar.panellist'") && client.includes("slots.inject('main'") && client.includes('JCodeIndexPanelIcon') && client.includes('JCodeIndexPanelPage') && client.includes("selectPanel('plugins')"))
+  check('client.js 展示核心新鲜度/真实阶段且不把过期/未知当作就绪', ['staleNotice', 'unavailableNotice', 'unknownNotice', 'formatJobProgress', 'phaseLabel', 'canScheduleIndex', 'overviewPollInterval'].every((token) => client.includes(token)) && client.includes("state === 'ready' && stats.available"))
 }
 
 // ---- locales ----
@@ -178,7 +184,7 @@ if (skillText) {
     check('SKILL.md 正文非空且足够详细', body.trim().length >= 1000, `${body.trim().length} 字符`)
     check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
   check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
-  check('SKILL.md 说明 Java/原生运行时选择与工作区配置', body.includes('runtimeMode') && body.includes('GraalVM') && body.includes('工作区'))
+  check('SKILL.md 说明 Java/原生运行时、工作区与 2.2.0 异步索引契约', body.includes('runtimeMode') && body.includes('GraalVM') && body.includes('工作区') && body.includes('31') && body.includes('33') && body.includes('find_conditional_beans') && body.includes('trace_config_key') && body.includes('job_id') && body.includes('index_notice'))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }
@@ -186,13 +192,13 @@ if (skillText) {
 // ---- license / changelog / readme ----
 const license = existsSync(join(ROOT, 'LICENSE')) ? readText('LICENSE') : ''
 check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && license.includes('Copyright (c) 2026 Lincoln-cn'))
-check('LICENSE 注明内置 jar 的第三方许可来源', license.includes('java-code-indexer-2.1.1.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
+check('LICENSE 注明内置 2.2.0 jar 的第三方许可来源', license.includes('java-code-indexer-2.2.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
 const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
 check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
-    check(`${readme} 非空并包含安装与配置说明`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode'))
+    check(`${readme} 非空并包含安装与配置说明、0.5 核心与新鲜度`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode') && text.includes('2.2.0') && text.includes('stale'))
   }
 }
 
@@ -201,4 +207,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.1.1 + 可选 GraalVM 原生运行时）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.2.0；原生 2.2.0 资产未发布时明确禁用下载）`)

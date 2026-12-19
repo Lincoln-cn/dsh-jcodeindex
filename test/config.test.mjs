@@ -231,7 +231,7 @@ test('resolveLaunchPlan single project builds java -jar args and roots paths at 
     assert.equal(plan.javaVersion, '21.0.7')
     assert.equal(plan.javaSource, 'javaPath')
     assert.equal(plan.jarPath, jarPath)
-    assert.deepEqual(plan.args, ['-jar', jarPath, '--project-root', root])
+  assert.deepEqual(plan.args, ['-jar', jarPath, '--project-root', root, '--no-auto-index-on-start'])
     assert.equal(plan.cwd, root)
     assert.match(plan.origin, /projectRoot/)
   } finally {
@@ -261,7 +261,7 @@ test('resolveLaunchPlan projects override projectRoot and generate a multi-proje
     assert.equal(plan.workspace, join(d.home, 'jcodeindex', 'workspaces', `projects-${expectedFp}`))
     assert.equal(plan.configFile, join(plan.workspace, '.jindexer', 'config.yaml'))
     assert.equal(plan.cwd, plan.workspace)
-    assert.deepEqual(plan.args, ['-jar', jarPath, '--project-root', plan.workspace])
+  assert.deepEqual(plan.args, ['-jar', jarPath, '--project-root', plan.workspace, '--no-auto-index-on-start'])
     const yaml = readFileSync(plan.configFile, 'utf8')
     assert.equal(yaml, renderWorkspaceConfig(plan.projects))
     assert.match(yaml, /^projects:$/m)

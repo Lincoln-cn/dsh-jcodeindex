@@ -21,42 +21,33 @@ function tempDir(t) {
 
 const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: 'x64' }
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
-const nativeOk = { ok: true, version: 'java-code-indexer v2.1.1', reason: '' }
+const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('official native targets are pinned by asset name, size and SHA-256', () => {
-  assert.equal(JCODEINDEX_VERSION, '2.1.1')
-  assert.deepEqual(Object.keys(NATIVE_TARGETS).sort(), ['darwin-arm64', 'linux-x64', 'win32-x64'])
-  for (const target of Object.values(NATIVE_TARGETS)) {
-    assert.match(target.sha256, /^[0-9a-f]{64}$/)
-    assert.ok(target.size > 30_000_000)
-    assert.ok(target.archive.includes('2.1.1'))
-    assert.equal(target.format, target.archive.endsWith('.zip') ? 'zip' : 'tar.gz')
-    assert.equal(nativeAssetUrl(target), `https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.1.1/${target.archive}`)
-  }
-  assert.equal(nativeTarget('win32', 'x64').executable, 'jindexer.exe')
+test('unpublished 2.2.0 native assets are not fabricated or confused with old binaries', () => {
+  assert.equal(JCODEINDEX_VERSION, '2.2.0')
+  assert.deepEqual(Object.keys(NATIVE_TARGETS), [])
+  assert.equal(nativeTarget('win32', 'x64'), null)
+  assert.equal(nativeAssetUrl({ archive: 'future.zip' }), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.2.0/future.zip')
   assert.equal(nativeTarget('freebsd', 'x64'), null)
-  assert.equal(nativeTarget('linux', 'arm64'), null)
 })
 
-test('resolveDshHome and managedNativeInfo use stable paths and report unsupported platforms', (t) => {
+test('resolveDshHome stays stable and managedNativeInfo reports unpublished native downloads', (t) => {
   assert.equal(resolveDshHome({ DSH_HOME: ' C:/dsh-data ' }, '/work', '/home/u'), resolve('C:/dsh-data'))
   assert.equal(resolveDshHome({}, '/work', '/home/u'), join('/home/u', '.dsh'))
   const dir = tempDir(t)
   const info = managedNativeInfo(dir, 'win32', 'x64')
-  assert.equal(info.supported, true)
+  assert.equal(info.supported, false)
+  assert.equal(info.published, false)
   assert.equal(info.installed, false)
-  assert.equal(info.path, join(dir, 'jcodeindex', 'runtimes', 'v2.1.1', 'win32-x64', 'jindexer.exe'))
-  mkdirSync(info.dir, { recursive: true })
-  writeFileSync(info.path, 'fake executable')
-  assert.equal(managedNativeInfo(dir, 'win32', 'x64').installed, true)
+  assert.equal(info.path, undefined)
+  assert.match(info.reason, /2\.2\.0.*尚未发布/)
   const unsupported = managedNativeInfo(dir, 'win32', 'arm64')
   assert.equal(unsupported.supported, false)
   assert.equal(unsupported.installed, false)
   assert.equal(unsupported.path, undefined)
-  assert.match(unsupported.reason, /暂不支持 win32-arm64/)
 })
 
-test('resolveNative accepts nativePath first, then a verified managed executable', (t) => {
+test('resolveNative accepts explicit 2.2+ binaries and rejects legacy native binaries', (t) => {
   const dir = tempDir(t)
   const explicit = join(dir, 'custom-jindexer.exe')
   writeFileSync(explicit, 'fake')
@@ -75,15 +66,12 @@ test('resolveNative accepts nativePath first, then a verified managed executable
   assert.equal(calls, 1)
 
   assert.throws(() => resolveNative({ nativePath: join(dir, 'missing.exe') }, { ...unix, dshHome: dir }), /nativePath 指向的原生可执行文件不存在/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /尚未安装 JCodeIndex 原生运行时/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /暂不支持 win32-arm64/)
-
-  const managed = managedNativeInfo(dir, 'win32', 'x64')
-  mkdirSync(managed.dir, { recursive: true })
-  writeFileSync(managed.path, 'fake')
-  const fallback = resolveNative({}, { ...unix, platform: 'win32', arch: 'x64', dshHome: dir, probeNative: () => nativeOk })
-  assert.equal(fallback.nativeSource, 'managed')
-  assert.equal(fallback.nativePath, managed.path)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /2\.2\.0 原生版尚未发布/)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /尚未发布或不支持 win32-arm64/)
+  assert.throws(
+    () => resolveNative({ nativePath: explicit }, { ...unix, dshHome: dir, probeNative: () => ({ ok: true, version: 'java-code-indexer v2.1.1', reason: '' }) }),
+    /版本不兼容.*需要 JCodeIndex 2\.2\.0\+.*2\.1\.1/,
+  )
   assert.throws(
     () => resolveNative({ nativePath: explicit }, { ...unix, dshHome: dir, probeNative: () => ({ ok: false, version: '', reason: 'boom' }) }),
     /原生运行时不可用.*boom/,
@@ -179,10 +167,10 @@ test('extractNativeArchive dispatches by pinned target format', (t) => {
   const dir = tempDir(t)
   const win = join(dir, 'win.zip')
   writeFileSync(win, makeZip([{ name: 'dir/jindexer.exe', data: exe, deflate: true }]))
-  assert.deepEqual(extractNativeArchive(readFileSync(win), NATIVE_TARGETS['win32-x64']), exe)
+  assert.deepEqual(extractNativeArchive(readFileSync(win), { platform: 'win32', arch: 'x64', format: 'zip', executable: 'jindexer.exe' }), exe)
   const linux = join(dir, 'linux.tgz')
   writeFileSync(linux, makeTar([{ name: 'dir/jindexer', data: exe }]))
-  assert.deepEqual(extractNativeArchive(readFileSync(linux), NATIVE_TARGETS['linux-x64']), exe)
+  assert.deepEqual(extractNativeArchive(readFileSync(linux), { platform: 'linux', arch: 'x64', format: 'tar.gz', executable: 'jindexer' }), exe)
 })
 
 test('resolveRuntime honors java, native and auto preference order', (t) => {
@@ -232,7 +220,8 @@ test('native launch plans omit jarPath and use --project-root directly', (t) => 
   assert.equal(plan.runtimeKind, 'native')
   assert.equal(plan.command, exe)
   assert.equal(plan.jarPath, undefined)
-  assert.deepEqual(plan.args, ['--project-root', project])
+  assert.deepEqual(plan.args, ['--project-root', project, '--no-auto-index-on-start'])
+  assert.equal(plan.dataDir, join(project, '.jindexer'))
   assert.equal(plan.cwd, project)
 })
 
@@ -247,9 +236,9 @@ test('inspectRuntimes is non-throwing and reports active, fallback and managed s
   assert.equal(auto.active.kind, 'java')
   assert.equal(auto.active.path, java)
   assert.equal(auto.error, '')
-  assert.equal(auto.managed.supported, true)
+  assert.equal(auto.managed.supported, false)
   assert.equal(auto.managed.installed, false)
-  assert.match(auto.managed.assetUrl, /linux-amd64\.tar\.gz$/)
+  assert.match(auto.managed.reason, /原生版尚未发布/)
 
   const native = inspectRuntimes({ runtimeMode: 'native', javaPath: java, nativePath: exe }, {
     ...options, probe: () => ({ ok: false, version: '', major: Number.NaN, reason: 'no java' }),
@@ -267,7 +256,7 @@ test('inspectRuntimes is non-throwing and reports active, fallback and managed s
   const manager = createRuntimeManager({ ...options, fetchImpl: async () => { throw new Error('network must not be used for status') } })
   assert.deepEqual(manager.snapshot(), { phase: 'idle' })
   assert.equal(manager.cancel(), false)
-  assert.equal(manager.managed().path, managedNativeInfo(dir, 'linux', 'x64').path)
+  assert.equal(manager.managed().path, undefined)
 })
 
 function fakeTarget(archive, executable = 'jindexer.exe', overrides = {}) {
@@ -284,16 +273,16 @@ function fakeResponse(stream, length) {
 test('createRuntimeManager verifies, extracts and installs only after an explicit start', async (t) => {
   const dir = tempDir(t)
   const payload = Buffer.from('MZ-verified-native-binary')
-  const archive = makeZip([{ name: 'jindexer-2.1.1/jindexer.exe', data: payload, deflate: true }])
+  const archive = makeZip([{ name: 'jindexer-2.2.0/jindexer.exe', data: payload, deflate: true }])
   const target = fakeTarget(archive)
   let requests = 0
   const manager = createRuntimeManager({
     platform: 'win32', arch: 'x64', dshHome: dir, target, probeNative: () => nativeOk,
     fetchImpl: async (url, init) => {
       requests += 1
-      assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.1.1/fake-native.zip')
+      assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.2.0/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-      assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/0.3.0')
+      assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/0.5.0')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })
@@ -307,7 +296,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
   assert.equal(done.phase, 'done')
   assert.equal(done.percent, 100)
   assert.equal(requests, 1)
-  const info = managedNativeInfo(dir, 'win32', 'x64')
+  const info = managedNativeInfo(dir, 'win32', 'x64', { key: 'win32-x64', executable: 'jindexer.exe' })
   assert.deepEqual(readFileSync(info.path), payload)
   const metadata = JSON.parse(readFileSync(info.metadataPath, 'utf8'))
   assert.equal(metadata.archiveSha256, target.sha256)
@@ -318,7 +307,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
 
 test('createRuntimeManager replaces a corrupt existing managed executable on Windows after verification', async (t) => {
   const dir = tempDir(t)
-  const info = managedNativeInfo(dir, 'win32', 'x64')
+  const info = managedNativeInfo(dir, 'win32', 'x64', { key: 'win32-x64', executable: 'jindexer.exe' })
   mkdirSync(info.dir, { recursive: true })
   writeFileSync(info.path, 'old corrupt binary')
   const payload = Buffer.from('fresh native binary')
@@ -335,7 +324,7 @@ test('createRuntimeManager replaces a corrupt existing managed executable on Win
 
 test('createRuntimeManager rejects a checksum mismatch without touching an existing executable', async (t) => {
   const dir = tempDir(t)
-  const info = managedNativeInfo(dir, 'win32', 'x64')
+  const info = managedNativeInfo(dir, 'win32', 'x64', { key: 'win32-x64', executable: 'jindexer.exe' })
   mkdirSync(info.dir, { recursive: true })
   writeFileSync(info.path, 'old corrupt binary')
   const archive = makeZip([{ name: 'bundle/jindexer.exe', data: Buffer.from('unexpected bytes'), deflate: true }])
@@ -376,7 +365,7 @@ test('createRuntimeManager cancellation aborts an in-flight download and leaves 
   assert.equal(manager.snapshot().phase, 'cancelled')
   assert.equal(manager.isRunning(), false)
   assert.equal(manager.cancel(), false)
-  const info = managedNativeInfo(dir, 'win32', 'x64')
+  const info = managedNativeInfo(dir, 'win32', 'x64', { key: 'win32-x64', executable: 'jindexer.exe' })
   assert.equal(existsSync(info.path), false)
   assert.deepEqual(readdirSync(info.dir), [])
 })

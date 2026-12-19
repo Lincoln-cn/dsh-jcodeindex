@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.4.0",
-  "description": "JCodeIndex for DeepSeek Harness: a fully local MCP server, usage skill and settings card for Java/Spring code indexing (symbols, references, call graphs, routes, beans, metrics). Pick DSH workspace folders (new or changed projects index automatically in the background), check runtimes, and use Java 21+ or an explicitly downloaded GraalVM native build.",
+  "version": "0.5.0",
+  "description": "JCodeIndex 2.2.0 for DeepSeek Harness: a local MCP server, usage skill, settings card and standalone Code Index panel for Java/Spring projects. One core process schedules background indexes and reports freshness, progress and failures; bundled Java 21+ runtime.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -15,10 +15,11 @@
   "files": [
     "lib/index.js",
     "lib/runtime.js",
+    "lib/core-client.js",
     "client.js",
     "cordis.patch.yml",
     "skills/jcodeindex/SKILL.md",
-    "vendor/java-code-indexer-2.1.1.jar",
+    "vendor/java-code-indexer-2.2.0.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",
@@ -63,7 +64,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/config.test.mjs test/runtime.test.mjs test/control.test.mjs test/overview.test.mjs test/plugin.test.mjs test/client.test.mjs",
+    "test": "node --test test/config.test.mjs test/runtime.test.mjs test/core-client.test.mjs test/control.test.mjs test/overview.test.mjs test/plugin.test.mjs test/client.test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "prepack": "node scripts/check-package.mjs"
   },

@@ -20,12 +20,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Bundled third-party software: vendor/java-code-indexer-2.1.1.jar is the
-JCodeIndex MCP server built from https://github.com/Lincoln-cn/JCodeIndexer
-(v2.1.1, MIT License), distributed unmodified.
+Bundled third-party software: vendor/java-code-indexer-2.2.0.jar is a JCodeIndex
+MCP server and loopback control-plane build prepared from the local
+JCodeIndex 2.2.0 source derived from
+https://github.com/Lincoln-cn/JCodeIndexer (MIT License), Copyright its authors.
 
-Optional GraalVM native builds are not bundled in this package. When the user
-explicitly requests a download, dsh-jcodeindex fetches the unmodified archive
-from the official JCodeIndexer GitHub Releases for v2.1.1, checks its fixed
-size and SHA-256, and extracts the jindexer executable. Those downloads remain
-under the upstream MIT License and any third-party licenses shipped with it.
+GraalVM native builds are not bundled in this package. The 2.2.0 download
+catalog is intentionally empty until official compatible assets are published;
+any later downloaded binaries remain under the upstream MIT License and any
+third-party licenses shipped with them.

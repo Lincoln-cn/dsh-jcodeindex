@@ -36,13 +36,20 @@ function withEnv(vars, fn) {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
   }
-  try {
-    return fn()
-  } finally {
+  const restore = () => {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key]
       else process.env[key] = value
     }
+  }
+  try {
+    const result = fn()
+    if (result && typeof result.then === 'function') return result.finally(restore)
+    restore()
+    return result
+  } catch (error) {
+    restore()
+    throw error
   }
 }
 
@@ -123,13 +130,16 @@ function makeCtx({ mcpThrows = false, skillThrows = false } = {}) {
 
 const realJava = findRealJava()
 const skipNoJava = realJava ? false : '本机未找到 Java 21+ 可执行文件'
+// Legacy CLI assertions simulate a core without the 2.2 control plane. Do not
+// wait the production grace period for a live MCP process in those tests.
+const fastOptions = { controlReadyTimeoutMs: 1 }
 
 test('apply without any configured project warns, skips MCP and still registers the skill', () => {
   const t = makeTemp()
   try {
     const { ctx, state } = makeCtx()
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      assert.doesNotThrow(() => apply(ctx, {}))
+    assert.doesNotThrow(() => apply(ctx, {}, fastOptions))
     })
     assert.equal(state.loggerName, 'dsh-jcodeindex')
     assert.deepEqual(state.mcp, [])
@@ -163,7 +173,7 @@ test('apply stays loaded and warns when a configured Java executable is missing'
     const jar = join(t.dir, 'fake.jar')
     writeFileSync(jar, 'x')
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      assert.doesNotThrow(() => apply(ctx, { projectRoot: demo, javaPath: join(t.dir, 'no-such-java.exe'), jarPath: jar }))
+  assert.doesNotThrow(() => apply(ctx, { projectRoot: demo, javaPath: join(t.dir, 'no-such-java.exe'), jarPath: jar }, fastOptions))
     })
     assert.equal(state.mcp.length, 0)
     assert.equal(state.skills.length, 1)
@@ -185,7 +195,7 @@ test('apply registers the skill before MCP and wraps errors thrown by mcpManager
     const { ctx, state } = makeCtx({ mcpThrows: true })
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
       assert.throws(
-        () => apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava }),
+        () => apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava }, fastOptions),
         (error) => {
           assert.match(error.message, /^\[dsh-jcodeindex\] 无法注册 MCP 服务器 "jcodeindex"：mcp boom$/)
           assert.equal(error.cause?.message, 'mcp boom')
@@ -210,7 +220,7 @@ test('apply registers a jcodeindex stdio MCP server with defaults and logs the p
     writeFileSync(jar, 'x')
     const { ctx, state } = makeCtx()
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava })
+      apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava }, fastOptions)
     })
     assert.equal(state.mcp.length, 1)
     const { name, entry } = state.mcp[0]
@@ -218,7 +228,7 @@ test('apply registers a jcodeindex stdio MCP server with defaults and logs the p
     assert.equal('enabled' in entry, false)
     assert.equal(entry.transport, 'stdio')
     assert.equal(entry.command, realJava)
-    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', demo])
+    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', demo, '--no-auto-index-on-start'])
     assert.equal(entry.cwd, demo)
     assert.deepEqual(entry.env, {})
     assert.equal(entry.toolLoading, 'on-demand')
@@ -256,7 +266,7 @@ test('apply forwards explicit engine options and the custom env to the registere
         startupTimeoutMs: 45_000,
         toolCallTimeoutMs: 120_000,
         env: { INDEXER_THREADS: '2', INDEXER_LOG_LEVEL: 'WARN' },
-      })
+      }, fastOptions)
     })
     const { entry } = state.mcp[0]
     assert.equal(entry.toolLoading, 'eager')
@@ -286,7 +296,7 @@ test('apply in projects mode writes the workspace YAML under DSH_HOME and regist
         projects: [{ name: 'alpha', root: alpha }, { name: 'beta', root: beta }],
         jarPath: jar,
         javaPath: realJava,
-      })
+      }, fastOptions)
     })
     assert.equal(state.mcp.length, 1)
     const { entry } = state.mcp[0]
@@ -296,7 +306,7 @@ test('apply in projects mode writes the workspace YAML under DSH_HOME and regist
       .slice(0, 16)
     const workspace = join(home, 'jcodeindex', 'workspaces', `projects-${fingerprint}`)
     assert.equal(entry.cwd, workspace)
-    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', workspace])
+    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', workspace, '--no-auto-index-on-start'])
     const yaml = readFileSync(join(workspace, '.jindexer', 'config.yaml'), 'utf8')
     assert.match(yaml, /^projects:$/m)
     assert.ok(yaml.includes('  - name: "alpha"'))
@@ -319,7 +329,7 @@ test('a failing scope.skills.register only logs a warning and does not break MCP
     writeFileSync(jar, 'x')
     const { ctx, state } = makeCtx({ skillThrows: true })
     withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      assert.doesNotThrow(() => apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava }))
+    assert.doesNotThrow(() => apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava }, fastOptions))
     })
     assert.equal(state.mcp.length, 1)
     assert.equal(state.skills.length, 0)
@@ -331,7 +341,7 @@ test('a failing scope.skills.register only logs a warning and does not break MCP
   }
 })
 
-test('volatile config updates hot-swap the MCP registration and invalid values withdraw it safely', { skip: skipNoJava }, () => {
+test('volatile config updates hot-swap the MCP registration and invalid values withdraw it safely', { skip: skipNoJava }, async () => {
   const t = makeTemp()
   try {
     const demoA = join(t.dir, 'demo-a')
@@ -364,8 +374,10 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
     const refs = Object.fromEntries(Object.keys(current).map((key) => [key, { get: () => current[key] }]))
     const emit = () => state.listeners.get('loader/volatile-update')([['projectRoot']])
 
-    withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
-      apply(ctx, refs, { spawn })
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 15))
+    await withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, async () => {
+      apply(ctx, refs, { spawn, ...fastOptions })
+      await flush()
       assert.equal(state.mcp.length, 1)
       assert.equal(state.disposed, 0)
       assert.equal(state.mcp[0].entry.cwd, demoA)
@@ -374,21 +386,23 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       // A launch-relevant volatile change commits into the refs; the old server is disposed before the new one is registered.
       current.projectRoot = demoB
       assert.doesNotThrow(emit)
+      await flush()
       assert.equal(state.mcp.length, 2)
       assert.equal(state.disposed, 1)
       assert.equal(state.mcp[1].entry.cwd, demoB)
-      assert.deepEqual(state.mcp[1].entry.args, ['-jar', jar, '--project-root', demoB])
+      assert.deepEqual(state.mcp[1].entry.args, ['-jar', jar, '--project-root', demoB, '--no-auto-index-on-start'])
       assert.equal(spawnCalls.length, 1, '手动保存切换到新的项目根目录后自动开始后台索引')
       assert.equal(spawnCalls[0].command, realJava)
       assert.deepEqual(spawnCalls[0].args, ['-jar', jar, '--project-root', demoB, '--index'])
       assert.equal(spawnCalls[0].options.cwd, demoB)
       assert.equal(state.skills.length, 1, 'skill must not be registered again on config updates')
       assert.equal(state.settingsConfigure.length, 1, 'settings presentation configured once')
-      assert.equal(state.warn.length, 0)
+      assert.ok(state.warn.every((line) => /控制面不可用|启动初始化跳过/.test(line)), 'only explicit legacy CLI fallback warnings are expected')
       assert.equal(state.info.length, 2)
 
       // The same launch plan does not restart the server.
       emit()
+      await flush()
       assert.equal(state.mcp.length, 2)
       assert.equal(state.disposed, 1)
 
@@ -396,6 +410,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       current.toolLoading = 'eager'
       current.env = { INDEXER_THREADS: '2' }
       emit()
+      await flush()
       assert.equal(state.mcp.length, 3)
       assert.equal(state.disposed, 2)
       assert.equal(state.mcp[2].entry.toolLoading, 'eager')
@@ -405,6 +420,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       // Clearing the project withdraws the server but keeps the skill and plugin active.
       current.projectRoot = ''
       assert.doesNotThrow(emit)
+      await flush()
       assert.equal(state.mcp.length, 3)
       assert.equal(state.disposed, 3)
       assert.match(state.warn.at(-1), /尚未配置要索引的 Java 项目/)
@@ -414,10 +430,12 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       current.toolLoading = 'on-demand'
       current.env = {}
       emit()
+      await flush()
       assert.equal(state.mcp.length, 3, 'still unconfigured, so no new server')
       assert.equal(state.disposed, 3)
       current.projectRoot = demoA
       emit()
+      await flush()
       assert.equal(state.mcp.length, 4)
       assert.equal(state.disposed, 3)
       assert.equal(state.mcp[3].entry.toolLoading, 'on-demand')
@@ -426,6 +444,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(spawnCalls[1].options.cwd, demoA)
       current.javaPath = join(t.dir, 'missing-java.exe')
       assert.doesNotThrow(emit)
+      await flush()
       assert.equal(state.disposed, 4)
       assert.equal(state.mcp.length, 4)
       assert.match(state.warn.at(-1), /MCP 服务器 "jcodeindex" 未启动：.*未找到可用的 JCodeIndex 运行时.*未找到可用的 Java 21\+/)
@@ -433,6 +452,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       // Fixing the value in place starts a fresh server without an app reload.
       current.javaPath = realJava
       emit()
+      await flush()
       assert.equal(state.mcp.length, 5)
       assert.equal(state.mcp[4].entry.cwd, demoA)
       assert.equal(spawnCalls.length, 2, '仅切换到另一个已打开且已见根目录的运行时不会重复索引')
@@ -445,7 +465,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
 })
 
 test('the bundled jar exists next to the package and is a non-trivial jar', () => {
-  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-2\.1\.1\.jar$/)
+  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-2\.2\.0\.jar$/)
   const bytes = readFileSync(BUNDLED_JAR)
   assert.ok(bytes.length > 1_000_000)
   assert.equal(bytes[0], 0x50)

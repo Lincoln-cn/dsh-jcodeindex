@@ -181,8 +181,8 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
   assert.deepEqual(calls, [[ops, 'rev-1'], [ops]])
 })
 
-test('代码索引面板派生：体积、耗时、筛选与汇总', () => {
-  const { formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects } = loadClient().mod.__test
+test('代码索引面板派生：体积、耗时、筛选与汇总只统计新鲜可读的数据', () => {
+  const { formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval } = loadClient().mod.__test
   assert.equal(formatBytes(0), '0 B')
   assert.equal(formatBytes(-1), '—')
   assert.equal(formatBytes(1024), '1.0 KB')
@@ -197,24 +197,65 @@ test('代码索引面板派生：体积、耗时、筛选与汇总', () => {
   assert.equal(formatIndexTime(null), '')
   assert.match(formatIndexTime(1797669037566), /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
   const projects = [
-    { state: 'ready', storage: { totalBytes: 2048 }, stats: { symbols: 10, files: 2 } },
-    { state: 'indexing', storage: { totalBytes: 512 }, stats: { symbols: 0, files: 0 } },
-    { state: 'error', storage: { totalBytes: 100 }, stats: { symbols: 4, files: 1 } },
-    { state: 'unindexed', storage: { totalBytes: 0 }, stats: { symbols: 0, files: 0 } },
-    { state: 'empty', storage: { totalBytes: 100 }, stats: { symbols: 0, files: 0 } },
+    { state: 'ready', storage: { totalBytes: 2048 }, stats: { available: true, symbols: 10, files: 2 } },
+    { state: 'indexing', storage: { totalBytes: 512 }, stats: { available: true, symbols: 5, files: 1 } },
+    { state: 'stale', storage: { totalBytes: 700 }, stats: { available: true, symbols: 100, files: 20 } },
+    { state: 'unknown', storage: { totalBytes: 300 }, stats: { available: true, symbols: 3, files: 1 } },
+    { state: 'unavailable', storage: { totalBytes: 50 }, stats: { available: true, symbols: 8, files: 2 } },
+    { state: 'error', storage: { totalBytes: 100 }, stats: { available: true, symbols: 4, files: 1 } },
+    { state: 'unindexed', storage: { totalBytes: 0 }, stats: { available: false, symbols: 0, files: 0 } },
+    { state: 'empty', storage: { totalBytes: 100 }, stats: { available: true, symbols: 0, files: 0 } },
     null,
   ]
-  assert.deepEqual(summarizeProjects(projects), { total: 5, ready: 1, indexing: 1, unindexed: 2, error: 1, totalBytes: 2760, totalSymbols: 14, totalFiles: 3 })
-  assert.equal(filterOverviewProjects(projects, 'all').length, 5)
+  assert.deepEqual(summarizeProjects(projects), { total: 8, ready: 1, indexing: 1, stale: 1, unavailable: 2, unindexed: 2, error: 1, totalBytes: 3810, totalSymbols: 10, totalFiles: 2 })
+  // 数据可读但不再新鲜的统计不能进入“已就绪符号/文件”总数；磁盘占用仍按实际文件汇总。
+  assert.equal(summarizeProjects([{ state: 'ready', stats: { available: false, symbols: 99, files: 8 } }]).totalSymbols, 0)
+  assert.equal(filterOverviewProjects(projects, 'all').length, 8)
   assert.deepEqual(filterOverviewProjects(projects, 'ready').map((p) => p.state), ['ready'])
+  assert.deepEqual(filterOverviewProjects(projects, 'indexing').map((p) => p.state), ['indexing'])
+  assert.deepEqual(filterOverviewProjects(projects, 'stale').map((p) => p.state), ['stale'])
+  assert.deepEqual(filterOverviewProjects(projects, 'unavailable').map((p) => p.state), ['unknown', 'unavailable'])
   assert.deepEqual(filterOverviewProjects(projects, 'unindexed').map((p) => p.state), ['unindexed', 'empty'])
   assert.deepEqual(filterOverviewProjects(projects, 'error').map((p) => p.state), ['error'])
   assert.equal(filterOverviewProjects(null, 'all').length, 0)
+  const translate = (key) => `T:${key}`
+  assert.equal(phaseLabel('queued', translate), 'T:panel.phase.queued')
+  assert.equal(phaseLabel('扫描文件', translate), 'T:panel.phase.scan')
+  assert.equal(phaseLabel('解析文件', translate), 'T:panel.phase.parse')
+  assert.equal(phaseLabel('自定义阶段', translate), '自定义阶段')
+  assert.equal(phaseLabel('', translate), '')
+  assert.equal(formatJobProgress({ backend: 'core', state: 'running', current: 7, total: 22 }), '7 / 22')
+  assert.equal(formatJobProgress({ backend: 'core', state: 'running', current: 30, total: 22 }), '22 / 22')
+  assert.equal(formatJobProgress({ backend: 'core', state: 'running', current: 0, total: 0 }), '')
+  assert.equal(formatJobProgress({ backend: 'core', state: 'running', current: -1, total: 22 }), '')
+  assert.equal(formatJobProgress({ backend: 'cli', state: 'running', current: 7, total: 22 }), '')
+  assert.equal(formatJobProgress({ backend: 'core', state: 'success', current: 7, total: 22 }), '')
+  assert.equal(canScheduleIndex(null), false)
+  assert.equal(canScheduleIndex({ runtimeReady: false }), false)
+  assert.equal(canScheduleIndex({ runtimeReady: true }), true)
+  assert.equal(canScheduleIndex({ runtimeReady: true, service: { available: true } }), true)
+  assert.equal(canScheduleIndex({ runtimeReady: true, service: { available: false, legacyFallback: true } }), true)
+  assert.equal(canScheduleIndex({ runtimeReady: true, service: { available: false, legacyFallback: false } }), false)
+  // 启动竞态：首次请求失败/核心尚未就绪时必须持续轮询，避免永久停在“服务不可用”。
+  assert.equal(overviewPollInterval(null, ''), 2000)
+  assert.equal(overviewPollInterval({ service: { available: true }, projects: [] }, 'network down'), 2000)
+  assert.equal(overviewPollInterval({ service: { available: false, legacyFallback: false }, projects: [] }, ''), 2500)
+  assert.equal(overviewPollInterval({ service: { available: false, legacyFallback: true }, projects: [] }, ''), 2500)
+  assert.equal(overviewPollInterval({ service: { available: true }, projects: [{ state: 'ready' }] }, ''), 0)
+  assert.equal(overviewPollInterval({ service: { available: true }, projects: [{ state: 'indexing' }] }, ''), 1500)
+  assert.equal(overviewPollInterval({ service: { available: false }, projects: [{ state: 'indexing' }] }, ''), 1500)
 })
 
-test('代码索引面板不会显示伪造进度百分比，运行时缺失时可禁用索引操作', () => {
-  assert.equal(/panel\.[^']*progress/.test(SOURCE), false)
-  assert.equal(SOURCE.includes("disabled: running || !overview.runtimeReady"), true)
+test('代码索引面板只展示核心报告的真实阶段/计数，并在运行时缺失或控制面不可用时禁用重建', () => {
+  // 下载进度是主机真实提供的百分比；索引任务本身没有百分比推算。
+  assert.equal(SOURCE.includes('function formatJobProgress(job)'), true)
+  assert.equal(SOURCE.includes('function overviewPollInterval(overview, error)'), true)
+  assert.equal(SOURCE.includes("role: project.state === 'stale' ? 'status' : 'alert'"), true)
+  assert.equal(SOURCE.includes("const stateKey = `panel.state.${project.state || 'unindexed'}`"), true)
+  assert.equal(SOURCE.includes("'panel.staleNotice'"), true)
+  assert.equal(SOURCE.includes("'panel.unavailableNotice'"), true)
+  assert.equal(SOURCE.includes("'panel.unknownNotice'"), true)
+  assert.equal(SOURCE.includes('disabled: running || !canSchedule || Boolean(busy) || Boolean(confirmRemove)'), true)
   assert.equal(SOURCE.includes("action: 'overview'"), true)
   assert.equal(SOURCE.includes("action: 'reindex'"), true)
   assert.equal(SOURCE.includes("action: 'addWorkspace'"), true)

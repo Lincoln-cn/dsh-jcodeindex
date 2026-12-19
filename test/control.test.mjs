@@ -74,9 +74,12 @@ function setup(t, overrides = {}) {
   const options = {
     env: {}, cwd: dir, platform: process.platform, arch: process.arch, homeDir: dir, dshHome: join(dir, '.dsh'),
     probe: customProbe ?? (() => ({ ok: true, version: '21.0.7', major: 21, reason: '' })),
-    probeNative: customProbeNative ?? (() => ({ ok: true, version: 'java-code-indexer v2.1.1', reason: '' })),
+    probeNative: customProbeNative ?? (() => ({ ok: true, version: 'java-code-indexer v2.2.0', reason: '' })),
     spawn,
     runtimeManager,
+    // These legacy CLI tests simulate a core without the HTTP control plane.
+    controlReadyTimeoutMs: 1,
+    coreClient: { overview: async () => { const error = new Error('control plane not present in CLI test'); error.code = 'CONTROL_UNAVAILABLE'; throw error } },
   }
   const center = createControlCenter(ctx, raw, logger, options)
   return {
@@ -101,7 +104,7 @@ test('dispatch status returns runtime, download and workspace list without throw
   const s = setup(t)
   const result = await s.center.dispatch({ action: 'status' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '2.1.1')
+  assert.equal(result.version, '2.2.0')
   assert.equal(result.runtimeMode, 'java')
   assert.equal(result.runtime.active.kind, 'java')
   assert.deepEqual(result.download, { phase: 'idle' })
@@ -260,22 +263,22 @@ test('reconcileProjects 只自动索引新出现的根，移除后重新加入�
   s.raw.projects = [{ name: 'alpha', root: s.alpha }, { name: 'beta', root: s.beta }]
   normalized = normalizeConfig(s.raw)
   plan = resolveLaunchPlan(normalized, options)
-  let outcome = s.center.reconcileProjects(normalized, plan)
+  let outcome = await s.center.reconcileProjects(normalized, plan)
   assert.deepEqual(outcome.failed, [])
   assert.deepEqual(outcome.started.map((job) => job.root), [s.beta], 'alpha 已在基线中，只启动真正新增的 beta')
   assert.equal(s.spawnCalls.length, 1)
-  outcome = s.center.reconcileProjects(normalized, plan)
+  outcome = await s.center.reconcileProjects(normalized, plan)
   assert.equal(outcome.started.length, 0)
   assert.equal(s.spawnCalls.length, 1)
 
   s.raw.projects = [{ name: 'beta', root: s.beta }]
   normalized = normalizeConfig(s.raw)
   plan = resolveLaunchPlan(normalized, options)
-  s.center.reconcileProjects(normalized, plan)
+  await s.center.reconcileProjects(normalized, plan)
   s.raw.projects.push({ name: 'alpha', root: s.alpha })
   normalized = normalizeConfig(s.raw)
   plan = resolveLaunchPlan(normalized, options)
-  outcome = s.center.reconcileProjects(normalized, plan)
+  outcome = await s.center.reconcileProjects(normalized, plan)
   assert.deepEqual(outcome.started.map((job) => job.root), [s.alpha], '移除后重新加入的目录再次触发索引')
   assert.equal(s.spawnCalls.length, 2)
 })

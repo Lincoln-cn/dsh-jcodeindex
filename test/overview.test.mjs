@@ -79,20 +79,26 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
     env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'),
     probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }), runtimeManager,
     spawn: () => { throw new Error('not used by overview') },
+    controlReadyTimeoutMs: 1,
+    coreClient: { overview: async () => { const error = new Error('core not installed in legacy fallback test'); error.code = 'CONTROL_UNAVAILABLE'; throw error } },
   }
   const center = createControlCenter({}, raw, null, options)
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '2.1.1')
+  assert.equal(result.version, '2.2.0')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
   assert.deepEqual(result.download, { phase: 'idle' })
+  // 只有磁盘数据库、但实时控制面不可用：统计可读也绝不能冒充“已就绪”。
   assert.deepEqual(result.projects.map((p) => [p.name, p.state, p.stats.symbols, p.stats.files, p.stats.references]), [
-    ['alpha', 'ready', 7, 3, 11],
+    ['alpha', 'unavailable', 7, 3, 11],
     ['beta', 'unindexed', 0, 0, 0],
   ])
+  assert.equal(result.service.available, false)
+  assert.equal(result.projects[0].freshness, null)
+  assert.equal(result.projects[0].serviceError.length > 0, true)
   assert.equal(result.projects[0].root, alpha)
   assert.equal(result.projects[0].job, null)
   assert.equal(result.projects[1].stats.available, false)

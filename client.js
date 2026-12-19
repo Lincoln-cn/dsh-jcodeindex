@@ -339,22 +339,28 @@ window.__ModuleLoader__.load({
       'panel.runtime.java': '运行时：Java {version}', 'panel.runtime.native': '运行时：GraalVM 原生版', 'panel.runtime.path': '可执行文件：{path}',
       'panel.runtime.missing': 'JCodeIndex 运行时尚不可用', 'panel.runtime.hint': '尚未找到可用的 Java 21+ 或原生版。请在设置中配置 Java，或点击“下载原生版”。',
       'panel.runtime.downloading': '原生版下载进度：{message}（{percent}%）',
-      'panel.stat.projects': '跟踪的工作区', 'panel.stat.ready': '已就绪', 'panel.stat.indexing': '索引中', 'panel.stat.symbols': '符号总数', 'panel.stat.files': '文件总数', 'panel.stat.storage': '索引占用',
-      'panel.filter.all': '全部 {n}', 'panel.filter.ready': '已就绪 {n}', 'panel.filter.indexing': '索引中 {n}', 'panel.filter.unindexed': '未索引 {n}', 'panel.filter.error': '异常 {n}',
+      'panel.stat.projects': '跟踪的工作区', 'panel.stat.ready': '已就绪', 'panel.stat.indexing': '索引中', 'panel.stat.stale': '索引已过期', 'panel.stat.unavailable': '不可用 / 未知', 'panel.stat.symbols': '已就绪符号', 'panel.stat.files': '已就绪文件', 'panel.stat.storage': '索引占用',
+      'panel.filter.all': '全部 {n}', 'panel.filter.ready': '已就绪 {n}', 'panel.filter.indexing': '索引中 {n}', 'panel.filter.stale': '已过期 {n}', 'panel.filter.unavailable': '不可用 {n}', 'panel.filter.unindexed': '未索引 {n}', 'panel.filter.error': '异常 {n}',
       'panel.filterEmpty': '此筛选下没有项目。',
-      'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
+      'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.stale': '已过期', 'panel.state.unavailable': '实时状态不可用', 'panel.state.unknown': '新鲜度未知', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
       'panel.symbols': '符号', 'panel.files': '文件', 'panel.refs': '引用', 'panel.chunks': '代码块', 'panel.storage': '索引占用', 'panel.lastIndexed': '上次索引',
       'panel.neverIndexed': '尚未索引', 'panel.unknown': '—', 'panel.statsUnavailable': '无法读取索引数据库：{reason}',
+      'panel.staleNotice': '此索引已过期：工作区有改动尚未建立索引，或索引由旧版核心生成，不能视为最新。请重建索引。',
+      'panel.unavailableNotice': '实时控制面不可用，无法确认此索引是否仍然新鲜。以下仅为磁盘上的历史统计，不代表索引已同步。',
+      'panel.unknownNotice': '实时控制面尚未返回可识别的新鲜度。此索引不能视为已就绪，请重试或重建索引。',
+      'panel.service.title': '实时索引服务不可用', 'panel.service.legacy': '当前为旧版核心回退模式：可以显式重建索引，但无法提供实时阶段进度或新鲜度校验。升级核心并重启 DSH 后可使用完整能力。', 'panel.service.blocked': '无法读取实时索引服务状态，请刷新重试；确认运行时仍可用后再开始索引。',
+      'panel.phase.queued': '排队中', 'panel.phase.starting': '准备中', 'panel.phase.running': '处理中', 'panel.phase.done': '已完成', 'panel.phase.failed': '失败', 'panel.phase.scan': '扫描文件', 'panel.phase.hash': '比对哈希', 'panel.phase.parse': '解析文件', 'panel.phase.write': '写入索引',
       'panel.start': '开始索引', 'panel.rebuild': '重建索引', 'panel.retry': '重试', 'panel.reindexing': '正在启动…', 'panel.remove': '移除',
       'panel.confirmRemoveTitle': '取消跟踪此工作区？', 'panel.confirmRemoveDesc': '将 {name} 从 JCodeIndex 移除。仅取消跟踪，不会删除磁盘上已有的 .jindexer 索引文件。', 'panel.cancel': '取消', 'panel.confirm': '确认移除',
       'panel.removeBusy': '正在移除…', 'panel.addBusy': '正在添加…', 'panel.close': '关闭',
       'panel.running': '正在后台建立/更新索引，已用时 {time}。离开页面后任务会继续运行。',
+      'panel.stage': '当前阶段：{phase}', 'panel.progress': '已处理：{progress}',
       'panel.finished': '最近一次索引成功，用时 {time}。', 'panel.failed': '索引失败：{message}', 'panel.log': '查看本次日志', 'panel.noLog': '任务没有输出日志。',
       'panel.started': '已开始索引：{name}', 'panel.removed': '已取消跟踪：{name}',
       'panel.added': '已添加工作区：{name}', 'panel.addedIndexStarted': '已添加工作区并开始后台索引：{name}',
       'panel.addedIndexFailed': '已添加工作区，但未能自动开始索引：{name}（{error}）。可点击“开始索引”重试。',
-      'panel.error': '操作失败：{message}', 'panel.rebuildDisabled': '没有可用运行时，暂时无法开始索引。请在设置中配置运行时。',
-      'panel.footnote': '索引保存在各项目自己的 .jindexer 目录中，不会上传源代码。状态仅在本面板打开时刷新。',
+      'panel.error': '操作失败：{message}', 'panel.rebuildDisabled': '没有可用运行时，暂时无法开始索引。请在设置中配置运行时。', 'panel.serviceDisabled': '实时索引服务不可用，暂时无法开始索引。请刷新状态或检查运行时。',
+      'panel.footnote': '索引保存在各项目自己的 .jindexer 目录中，不会上传源代码。运行期间每 1.5 秒刷新阶段与进度；离开本页后任务会继续在后台运行。',
     }
     const panelEn = {
       'panel.title': 'Code Index', 'panel.subtitle': 'Inspect JCodeIndex status for your workspaces, and build, rebuild or remove indexes in the background.',
@@ -365,22 +371,28 @@ window.__ModuleLoader__.load({
       'panel.runtime.java': 'Runtime: Java {version}', 'panel.runtime.native': 'Runtime: GraalVM native', 'panel.runtime.path': 'Executable: {path}',
       'panel.runtime.missing': 'The JCodeIndex runtime is not available yet', 'panel.runtime.hint': 'No Java 21+ or native build was found. Configure Java in settings, or click “Download native build”.',
       'panel.runtime.downloading': 'Native build download: {message} ({percent}%)',
-      'panel.stat.projects': 'Tracked workspaces', 'panel.stat.ready': 'Ready', 'panel.stat.indexing': 'Indexing', 'panel.stat.symbols': 'Total symbols', 'panel.stat.files': 'Total files', 'panel.stat.storage': 'Index storage',
-      'panel.filter.all': 'All {n}', 'panel.filter.ready': 'Ready {n}', 'panel.filter.indexing': 'Indexing {n}', 'panel.filter.unindexed': 'Not indexed {n}', 'panel.filter.error': 'Issues {n}',
+      'panel.stat.projects': 'Tracked workspaces', 'panel.stat.ready': 'Ready', 'panel.stat.indexing': 'Indexing', 'panel.stat.stale': 'Stale', 'panel.stat.unavailable': 'Unavailable / unknown', 'panel.stat.symbols': 'Symbols (ready)', 'panel.stat.files': 'Files (ready)', 'panel.stat.storage': 'Index storage',
+      'panel.filter.all': 'All {n}', 'panel.filter.ready': 'Ready {n}', 'panel.filter.indexing': 'Indexing {n}', 'panel.filter.stale': 'Stale {n}', 'panel.filter.unavailable': 'Unavailable {n}', 'panel.filter.unindexed': 'Not indexed {n}', 'panel.filter.error': 'Issues {n}',
       'panel.filterEmpty': 'No projects match this filter.',
-      'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
+      'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.stale': 'Stale', 'panel.state.unavailable': 'Live status unavailable', 'panel.state.unknown': 'Freshness unknown', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
       'panel.symbols': 'Symbols', 'panel.files': 'Files', 'panel.refs': 'References', 'panel.chunks': 'Chunks', 'panel.storage': 'Storage', 'panel.lastIndexed': 'Last indexed',
       'panel.neverIndexed': 'Never indexed', 'panel.unknown': '—', 'panel.statsUnavailable': 'Cannot read the index database: {reason}',
+      'panel.staleNotice': 'This index is stale: workspace changes are not indexed yet, or it was produced by an older core. Do not treat it as up to date. Rebuild the index.',
+      'panel.unavailableNotice': 'The live control plane is unavailable, so freshness cannot be confirmed. The figures below are historical on-disk statistics and do not mean the index is in sync.',
+      'panel.unknownNotice': 'The live control plane did not report a recognizable freshness state. This index is not considered ready; retry or rebuild it.',
+      'panel.service.title': 'Live indexing service is unavailable', 'panel.service.legacy': 'Legacy core fallback is active: explicit rebuilds are allowed, but live phase progress and freshness checks are unavailable. Upgrade the bundled core and restart DSH for the full experience.', 'panel.service.blocked': 'The live indexing service state could not be read. Refresh to retry; make sure the runtime is still available before indexing.',
+      'panel.phase.queued': 'Queued', 'panel.phase.starting': 'Starting', 'panel.phase.running': 'Running', 'panel.phase.done': 'Completed', 'panel.phase.failed': 'Failed', 'panel.phase.scan': 'Scanning files', 'panel.phase.hash': 'Comparing file hashes', 'panel.phase.parse': 'Parsing files', 'panel.phase.write': 'Writing index',
       'panel.start': 'Start indexing', 'panel.rebuild': 'Rebuild index', 'panel.retry': 'Retry', 'panel.reindexing': 'Starting…', 'panel.remove': 'Remove',
       'panel.confirmRemoveTitle': 'Stop tracking this workspace?', 'panel.confirmRemoveDesc': 'Remove {name} from JCodeIndex. This only stops tracking; existing .jindexer files on disk are not deleted.', 'panel.cancel': 'Cancel', 'panel.confirm': 'Remove',
       'panel.removeBusy': 'Removing…', 'panel.addBusy': 'Adding…', 'panel.close': 'Close',
       'panel.running': 'A background index job is building/updating this workspace. Elapsed {time}. It keeps running when you leave this page.',
+      'panel.stage': 'Phase: {phase}', 'panel.progress': 'Processed: {progress}',
       'panel.finished': 'The latest index run succeeded in {time}.', 'panel.failed': 'Indexing failed: {message}', 'panel.log': 'Show this run’s log', 'panel.noLog': 'The job produced no log output.',
       'panel.started': 'Indexing started: {name}', 'panel.removed': 'Stopped tracking: {name}',
       'panel.added': 'Workspace added: {name}', 'panel.addedIndexStarted': 'Workspace added and background indexing started: {name}',
       'panel.addedIndexFailed': 'Workspace added, but indexing could not start: {name} ({error}). Click “Start indexing” to retry.',
-      'panel.error': 'Operation failed: {message}', 'panel.rebuildDisabled': 'No runtime is available, so indexing cannot start. Configure a runtime in settings.',
-      'panel.footnote': 'Indexes live in each project’s own .jindexer directory; source code is never uploaded. Status refreshes only while this panel is open.',
+      'panel.error': 'Operation failed: {message}', 'panel.rebuildDisabled': 'No runtime is available, so indexing cannot start. Configure a runtime in settings.', 'panel.serviceDisabled': 'The live indexing service is unavailable, so indexing cannot start. Refresh status or check the runtime.',
+      'panel.footnote': 'Indexes live in each project’s own .jindexer directory; source code is never uploaded. Phase and progress refresh every 1.5 s while running; jobs keep going in the background when you leave this page.',
     }
     Object.assign(zh, panelZh)
     Object.assign(en, panelEn)
@@ -697,6 +709,7 @@ window.__ModuleLoader__.load({
 .jci-index-state-indexing { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); }
 .jci-index-state-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
 .jci-index-state-empty { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
+.jci-index-state-stale, .jci-index-state-unavailable, .jci-index-state-unknown { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
 .jci-index-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
 .jci-index-path { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; overflow-wrap: anywhere; }
 .jci-index-project-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
@@ -709,6 +722,9 @@ window.__ModuleLoader__.load({
 .jci-index-job { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .jci-index-job-running { color: var(--dsw-alias-state-business-primary); }
 .jci-index-job-error { color: var(--dsw-alias-state-error-primary); }
+.jci-index-job-detail { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jci-index-freshness { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.jci-index-freshness strong { color: var(--dsw-alias-state-warn-primary); font-weight: 600; }
 .jci-index-log { margin-top: 3px; }
 .jci-index-log .jci-output { max-height: 220px; }
 .jci-index-note { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
@@ -1854,17 +1870,23 @@ window.__ModuleLoader__.load({
     }
     function summarizeProjects(projects) {
       const list = Array.isArray(projects) ? projects.filter(Boolean) : []
-      const summary = { total: list.length, ready: 0, indexing: 0, unindexed: 0, error: 0, totalBytes: 0, totalSymbols: 0, totalFiles: 0 }
+      const summary = { total: list.length, ready: 0, indexing: 0, stale: 0, unavailable: 0, unindexed: 0, error: 0, totalBytes: 0, totalSymbols: 0, totalFiles: 0 }
       for (const project of list) {
         if (project.state === 'ready') summary.ready += 1
         else if (project.state === 'indexing') summary.indexing += 1
+        else if (project.state === 'stale') summary.stale += 1
+        else if (project.state === 'unavailable' || project.state === 'unknown') summary.unavailable += 1
         else if (project.state === 'error') summary.error += 1
         else summary.unindexed += 1
         const storage = project.storage || {}
         const stats = project.stats || {}
         summary.totalBytes += Number(storage.totalBytes) || 0
-        summary.totalSymbols += Number(stats.symbols) || 0
-        summary.totalFiles += Number(stats.files) || 0
+        // 只汇总已由实时控制面确认新鲜、且数据库可读的统计量。
+        // 过期、未知、正在重建或读取失败的历史数字不能冒充当前总数。
+        if (project.state === 'ready' && stats.available) {
+          summary.totalSymbols += Number(stats.symbols) || 0
+          summary.totalFiles += Number(stats.files) || 0
+        }
       }
       return summary
     }
@@ -1872,9 +1894,45 @@ window.__ModuleLoader__.load({
       const list = Array.isArray(projects) ? projects.filter(Boolean) : []
       if (filter === 'ready') return list.filter((p) => p && p.state === 'ready')
       if (filter === 'indexing') return list.filter((p) => p && p.state === 'indexing')
+      if (filter === 'stale') return list.filter((p) => p && p.state === 'stale')
+      if (filter === 'unavailable') return list.filter((p) => p && (p.state === 'unavailable' || p.state === 'unknown'))
       if (filter === 'unindexed') return list.filter((p) => p && (p.state === 'unindexed' || p.state === 'empty'))
       if (filter === 'error') return list.filter((p) => p && p.state === 'error')
       return list
+    }
+    const JOB_PHASE_KEYS = Object.freeze({
+      queued: 'panel.phase.queued', starting: 'panel.phase.starting', running: 'panel.phase.running',
+      done: 'panel.phase.done', failed: 'panel.phase.failed',
+      '扫描文件': 'panel.phase.scan', '比对哈希': 'panel.phase.hash', '解析文件': 'panel.phase.parse', '写入索引': 'panel.phase.write',
+    })
+    function phaseLabel(phase, t) {
+      const raw = typeof phase === 'string' ? phase.trim() : ''
+      if (!raw) return ''
+      const key = JOB_PHASE_KEYS[raw]
+      return key && typeof t === 'function' ? t(key) : raw
+    }
+    function formatJobProgress(job) {
+      if (!job || job.backend !== 'core' || job.state !== 'running') return ''
+      const current = Number(job.current)
+      const total = Number(job.total)
+      if (!Number.isFinite(current) || !Number.isFinite(total) || total <= 0 || current < 0) return ''
+      // 只显示核心实际报告的条目计数，不推算、不伪造百分比。
+      return `${Math.min(Math.floor(current), Math.floor(total))} / ${Math.floor(total)}`
+    }
+    function canScheduleIndex(overview) {
+      if (!overview || !overview.runtimeReady) return false
+      const service = overview.service
+      if (!service || service.available === true) return true
+      return service.legacyFallback === true
+    }
+    function overviewPollInterval(overview, error) {
+      // 索引运行期间及时刷新真实阶段；服务刚启动、不可用或请求失败时持续轻量重试。
+      if (!overview || error) return 2000
+      const projects = Array.isArray(overview.projects) ? overview.projects : []
+      if (projects.some((p) => p && p.state === 'indexing')) return 1500
+      const service = overview.service
+      if (!service || service.available !== true || service.legacyFallback === true) return 2500
+      return 0
     }
 
     function JCodeIndexPanelIcon({ size } = {}) {
@@ -1904,8 +1962,9 @@ window.__ModuleLoader__.load({
       const aliveRef = React.useRef(true)
       const projects = overview && Array.isArray(overview.projects) ? overview.projects : []
       const summary = summarizeProjects(projects)
-      const polling = projects.some((p) => p && p.state === 'indexing')
-      const filterNames = ['all', 'ready', 'indexing', 'unindexed', 'error']
+      const pollInterval = overviewPollInterval(overview, error)
+      const canSchedule = canScheduleIndex(overview)
+      const filterNames = ['all', 'ready', 'indexing', 'stale', 'unavailable', 'unindexed', 'error']
       const shown = filterOverviewProjects(projects, filter)
       const busyKey = busy ? busy.split(':').slice(1).join(':') : ''
 
@@ -1927,10 +1986,10 @@ window.__ModuleLoader__.load({
         return () => { aliveRef.current = false }
       }, [])
       React.useEffect(() => {
-        if (!polling) return undefined
-        const timer = setInterval(() => { setNow(Date.now()); load(true) }, 1500)
+        if (!pollInterval) return undefined
+        const timer = setInterval(() => { setNow(Date.now()); load(true) }, pollInterval)
         return () => clearInterval(timer)
-      }, [polling])
+      }, [pollInterval])
 
       const reindex = (project) => {
         const key = pathKey(project.root)
@@ -1988,6 +2047,7 @@ window.__ModuleLoader__.load({
       if (error && !overview) return h('div', { className: 'jci-index-page' }, styleSheet, header, h('p', { className: 'jci-index-notice jci-index-notice-error', role: 'alert' }, t('panel.loadFailed', { message: error })), button(t('panel.retry'), () => load(false)))
 
       let runtimeNode = null
+      let serviceNode = null
       if (overview) {
         const active = overview.runtime && overview.runtime.active
         if (overview.runtimeReady && active) {
@@ -2008,10 +2068,19 @@ window.__ModuleLoader__.load({
         if (isDownloadBusy(overview.download)) {
           runtimeNode = h(React.Fragment, null, runtimeNode, h('div', { className: 'jci-index-banner' }, t('panel.runtime.downloading', { message: overview.download.message || overview.download.phase || '', percent: overview.download.percent == null ? '—' : overview.download.percent })))
         }
+        const service = overview.service
+        if (service && service.available === false) {
+          serviceNode = h('div', { className: 'jci-index-banner jci-index-banner-warn', role: 'status' },
+            h('span', { className: 'jci-status-dot jci-status-dot-err' }),
+            h('strong', null, t('panel.service.title')),
+            service.error ? h('span', { className: 'jci-index-path' }, service.error) : null,
+            h('span', null, t(service.legacyFallback ? 'panel.service.legacy' : 'panel.service.blocked')),
+          )
+        }
       }
 
       const statsRow = overview ? h('div', { className: 'jci-index-stats' }, ...[
-        ['panel.stat.projects', summary.total], ['panel.stat.ready', summary.ready], ['panel.stat.indexing', summary.indexing],
+        ['panel.stat.projects', summary.total], ['panel.stat.ready', summary.ready], ['panel.stat.indexing', summary.indexing], ['panel.stat.stale', summary.stale], ['panel.stat.unavailable', summary.unavailable],
         ['panel.stat.symbols', summary.totalSymbols], ['panel.stat.files', summary.totalFiles], ['panel.stat.storage', formatBytes(summary.totalBytes)],
       ].map(([key, value]) => h('div', { key, className: 'jci-index-stat' }, h('span', { className: 'jci-index-stat-label' }, t(key)), h('span', { className: 'jci-index-stat-value' }, value)))) : null
 
@@ -2029,19 +2098,38 @@ window.__ModuleLoader__.load({
         const thisBusy = busyKey === key
         const stateKey = `panel.state.${project.state || 'unindexed'}`
         const actionLabel = running ? t('panel.reindexing') : project.state === 'unindexed' || project.state === 'empty' ? t('panel.start') : project.state === 'error' ? t('panel.retry') : t('panel.rebuild')
-        const actionTitle = !overview.runtimeReady ? t('panel.rebuildDisabled') : undefined
+        const actionTitle = !overview.runtimeReady ? t('panel.rebuildDisabled') : !canSchedule ? t('panel.serviceDisabled') : undefined
         const metric = (label, value) => h('div', { className: 'jci-index-metric' }, h('dt', null, label), h('dd', null, value))
         const indexedText = formatIndexTime(stats.lastIndexedAt) || t('panel.neverIndexed')
         let jobNode = null
         if (running) {
           const started = job && job.startedAt ? job.startedAt : now
-          jobNode = h('div', { className: 'jci-index-job jci-index-job-running', role: 'status' }, h('span', null, t('panel.running', { time: formatElapsed(Math.max(0, now - started)) })))
+          const phase = phaseLabel(job && job.phase, t)
+          const progress = formatJobProgress(job)
+          const detail = [
+            phase ? t('panel.stage', { phase }) : '',
+            progress ? t('panel.progress', { progress }) : '',
+            job && job.message ? job.message : '',
+          ].filter(Boolean)
+          jobNode = h('div', { className: 'jci-index-job jci-index-job-running', role: 'status' },
+            h('span', null, t('panel.running', { time: formatElapsed(Math.max(0, now - started)) })),
+            detail.length > 0 ? h('span', { className: 'jci-index-job-detail' }, ...detail.map((text, index) => h('span', { key: index }, text))) : null,
+          )
         } else if (job && job.state === 'error') {
           jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.failed', { message: job.error || '—' })))
         } else if (job && job.state === 'success' && job.startedAt && job.finishedAt) {
           jobNode = h('div', { className: 'jci-index-job' }, h('span', null, t('panel.finished', { time: formatElapsed(job.finishedAt - job.startedAt) })))
         }
         if (!jobNode && project.state === 'error' && stats.reason) jobNode = h('div', { className: 'jci-index-job jci-index-job-error', role: 'alert' }, h('span', null, t('panel.statsUnavailable', { reason: stats.reason })))
+        let freshnessNode = null
+        if (project.state === 'stale' || project.state === 'unavailable' || project.state === 'unknown') {
+          const noticeKey = project.state === 'stale' ? 'panel.staleNotice' : project.state === 'unavailable' ? 'panel.unavailableNotice' : 'panel.unknownNotice'
+          const reason = project.freshness && typeof project.freshness.reason === 'string' ? project.freshness.reason : ''
+          freshnessNode = h('div', { className: `jci-index-freshness jci-index-freshness-${project.state}`, role: project.state === 'stale' ? 'status' : 'alert' },
+            h('strong', null, t(noticeKey)),
+            reason ? h('span', null, reason) : null,
+          )
+        }
         if (jobNode && job) {
           jobNode = h(React.Fragment, null, jobNode, job.output ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.log')), h('pre', { className: 'jci-output' }, job.output)) : null)
         }
@@ -2052,10 +2140,11 @@ window.__ModuleLoader__.load({
               h('span', { className: 'jci-index-path jci-mono' }, project.root),
             ),
             h('div', { className: 'jci-index-project-actions' },
-              h('button', { type: 'button', title: actionTitle, className: 'jci-button jci-button-small jci-button-primary', disabled: running || !overview.runtimeReady || Boolean(busy) || Boolean(confirmRemove), onClick: () => reindex(project) }, busy === `reindex:${key}` ? t('panel.reindexing') : actionLabel),
+              h('button', { type: 'button', title: actionTitle, className: 'jci-button jci-button-small jci-button-primary', disabled: running || !canSchedule || Boolean(busy) || Boolean(confirmRemove), onClick: () => reindex(project) }, busy === `reindex:${key}` ? t('panel.reindexing') : actionLabel),
               h('button', { type: 'button', className: 'jci-button jci-button-small jci-index-button-danger', disabled: Boolean(busy), onClick: () => setConfirmRemove(project) }, busy === `remove:${key}` ? t('panel.removeBusy') : t('panel.remove')),
             ),
           ),
+          freshnessNode,
           h('dl', { className: 'jci-index-metrics' },
             metric(t('panel.symbols'), stats.available ? stats.symbols : t('panel.unknown')),
             metric(t('panel.files'), stats.available ? stats.files : t('panel.unknown')),
@@ -2104,6 +2193,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'jci-index-page' },
         styleSheet, header, runtimeNode,
+        serviceNode,
         error ? h('p', { className: 'jci-index-notice jci-index-notice-error', role: 'alert' }, t('panel.loadFailed', { message: error })) : null,
         notice ? h('p', { className: `jci-index-notice jci-index-notice-${notice.kind}`, role: notice.kind === 'error' ? 'alert' : 'status' }, notice.text) : null,
         statsRow, body,
@@ -2290,7 +2380,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects, INDEX_PANEL_ID },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, INDEX_PANEL_ID },
     }
   },
 })
