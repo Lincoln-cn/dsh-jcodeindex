@@ -262,6 +262,12 @@ test('代码索引面板只展示核心报告的真实阶段/计数，并在运�
   assert.equal(SOURCE.includes("action: 'removeWorkspace'"), true)
   assert.equal(SOURCE.includes("const styleSheet = h('style', null, CSS)"), true)
   assert.equal((SOURCE.match(/styleSheet/g) || []).length, 4)
+  // 主面板根容器必须自己成为滚动区：DSH 的 main 槽位会裁剪超出视口的内容。
+  const pageRule = SOURCE.match(/\.jci-index-page \{([^}]*)\}/)
+  assert.ok(pageRule)
+  assert.match(pageRule[1], /height: 100%/)
+  assert.match(pageRule[1], /min-height: 0/)
+  assert.match(pageRule[1], /overflow-y: auto/)
 })
 
 test('工作区右键菜单项带 JCodeIndex 品牌图标，图标槽渲染同一内嵌 SVG', async () => {

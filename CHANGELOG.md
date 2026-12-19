@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-19
+
+- 修复「代码索引」侧栏页面无法纵向滚动的问题：根容器现在占满 DSH main 槽位高度并自行纵向滚动（`height: 100%; min-height: 0; overflow-y: auto`），跟踪项目较多或展开日志后仍可滚动查看完整的项目列表与底部信息。
+- 新增客户端 CSS 契约测试与包自检，防止主面板再次丢失独立滚动容器；测试与包内文件清单保持不变。
+
 ## 0.5.0 — 2026-12-19
 
 - 集成 JCodeIndex 2.2.0 控制面：随包内置 Java 21+ 核心，提供 31 个单项目 / 33 个多项目工具（新增 `find_conditional_beans`、`trace_config_key`）。`reindex` 改为异步提交，按 `index_status(job_id)` 的真实任务状态轮询。

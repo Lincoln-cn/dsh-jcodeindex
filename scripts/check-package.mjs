@@ -142,6 +142,7 @@ if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
   check('client.js 不直接操作 DOM 或写死颜色', !/\b(document\.|querySelector|appendChild|createElement$)/.test(client.replace(/h\s*=\s*React\.createElement|React\.createElement\(/g, '')) && !/(#[0-9a-fA-F]{3,8}\b|\brgba?\s*\(|\bhsla?\s*\()/.test(client))
   check('client.js 注册独立 left-sidebar 代码索引面板并支持打开插件设置', client.includes("PANEL_ID = 'jcodeindex'") && client.includes("slots.inject('sidebar.panellist'") && client.includes("slots.inject('main'") && client.includes('JCodeIndexPanelIcon') && client.includes('JCodeIndexPanelPage') && client.includes("selectPanel('plugins')"))
   check('client.js 展示核心新鲜度/真实阶段且不把过期/未知当作就绪', ['staleNotice', 'unavailableNotice', 'unknownNotice', 'formatJobProgress', 'phaseLabel', 'canScheduleIndex', 'overviewPollInterval'].every((token) => client.includes(token)) && client.includes("state === 'ready' && stats.available"))
+  check('代码索引主页面的根容器自身可纵向滚动', /\.jci-index-page \{[^}]*height: 100%[^}]*overflow-y: auto/.test(client))
 }
 
 // ---- locales ----

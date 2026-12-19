@@ -6,10 +6,10 @@ Bring [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) local Java indexi
 
 Parsing, indexing and queries stay on your machine. No model is called and no account is needed. **Normal use is offline.**
 
-## What 0.5.0 provides
+## What 0.5.1 provides
 
 - **Bundled JCodeIndex 2.2.0 core**: `vendor/java-code-indexer-2.2.0.jar`, running on Java 21+. The 2.2.0 MCP process owns the **single** index scheduler instead of spawning a second indexing process beside itself.
-- **Standalone left-sidebar Code Index panel**: pinned by default (unpin with DSH's native controls). It shows runtime state, real freshness, disk usage, index counts, real job phases, elapsed time and logs. Refresh, add/remove DSH workspaces, start/rebuild/retry indexing and inspect the latest run from one page.
+- **Standalone left-sidebar Code Index panel**: pinned by default (unpin with DSH's native controls). It shows runtime state, real freshness, disk usage, index counts, real job phases, elapsed time and logs. Refresh, add/remove DSH workspaces, start/rebuild/retry indexing and inspect the latest run from one page. The page owns its vertical scroll area, so all projects, expanded logs and the footer stay reachable with the mouse wheel even when the list is long.
 - **Real freshness, never stale-as-ready**: the core reports `fresh`/fresh, `stale`, `empty`, `unknown` and failure states. Only fresh, usable indexes count toward ready projects and symbol/file totals. Stale, unavailable and unknown projects remain visibly separate.
 - **Real progress**: no invented percentage. The panel displays the core's phase (queued/scanning/parsing/writing), real counts when supplied, elapsed time, messages and captured output. Jobs continue after leaving the page; a job for the same project is reused, not duplicated.
 - **One core scheduler**: the plugin submits and reads jobs through an authenticated loopback control plane. MCP `reindex` and the panel share one job table. Startup does not rebuild non-empty existing indexes; only empty stores are initialized through the core. Only a legacy core without a control plane falls back to an explicit CLI reindex, and auth/application errors never start a second process.

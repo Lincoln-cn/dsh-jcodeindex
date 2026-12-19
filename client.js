@@ -680,7 +680,7 @@ window.__ModuleLoader__.load({
 .jci-progress { width: 100%; height: 4px; border: 0; border-radius: 999px; accent-color: var(--dsw-alias-state-business-primary); }
 .jci-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .jci-mt { margin-top: 8px; }
-.jci-index-page { box-sizing: border-box; width: 100%; max-width: 1180px; min-height: 100%; margin: 0 auto; padding: 28px clamp(18px, 3vw, 40px) 48px; display: flex; flex-direction: column; gap: 18px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.5; }
+.jci-index-page { box-sizing: border-box; width: 100%; max-width: 1180px; height: 100%; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; margin: 0 auto; padding: 28px clamp(18px, 3vw, 40px) 48px; display: flex; flex-direction: column; gap: 18px; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.5; }
 .jci-index-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .jci-index-brand { display: flex; align-items: flex-start; gap: 12px; min-width: 260px; }
 .jci-index-logo { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 11px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-primary); }
