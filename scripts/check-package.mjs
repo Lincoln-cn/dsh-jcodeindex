@@ -127,6 +127,7 @@ check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Relea
 const hostSource = readText('lib/index.js')
 check('Host 集成 2.2.0 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-2.2.0.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
 check('Host 控制中心从核心新鲜度派生状态并提供 overview，不以本地 DB 冒充新鲜', hostSource.includes('export function deriveProjectState') && hostSource.includes('export function corePresentationState') && hostSource.includes("if (action === 'overview')") && hostSource.includes('await coreClient.overview(plan.dataDir)') && hostSource.includes('legacyFallback'))
+check('Host 运行时技能注册同时提供 DSH 必需的正文与 source', /scope\.skills\.register\(\{[^}]*content:\s*skill\.content[^}]*source:\s*['"]runtime['"]/.test(hostSource))
 
 // ---- browser settings card (classic ModuleLoader module, no build step) ----
 if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
@@ -186,6 +187,7 @@ if (skillText) {
     check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
   check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
   check('SKILL.md 说明 Java/原生运行时、工作区与 2.2.0 异步索引契约', body.includes('runtimeMode') && body.includes('GraalVM') && body.includes('工作区') && body.includes('31') && body.includes('33') && body.includes('find_conditional_beans') && body.includes('trace_config_key') && body.includes('job_id') && body.includes('index_notice'))
+  check('SKILL.md 包含真实项目的结果边界、按需加载与本地降噪护栏', body.includes('只生成待核查候选') && body.includes('没有明确假设和 overrides') && body.includes('通常 4–8 个') && body.includes('exclude_patterns'))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }

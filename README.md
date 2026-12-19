@@ -6,9 +6,10 @@ Bring [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) local Java indexi
 
 Parsing, indexing and queries stay on your machine. No model is called and no account is needed. **Normal use is offline.**
 
-## What 0.5.1 provides
+## What 0.5.2 provides
 
 - **Bundled JCodeIndex 2.2.0 core**: `vendor/java-code-indexer-2.2.0.jar`, running on Java 21+. The 2.2.0 MCP process owns the **single** index scheduler instead of spawning a second indexing process beside itself.
+- **The bundled usage skill loads again**: runtime registration now supplies both the skill body and DSH's required `source: "runtime"` field, fixing `source must be a string` on newer DSH. The guide now also explains confidence limits and context-saving usage for real repositories.
 - **Standalone left-sidebar Code Index panel**: pinned by default (unpin with DSH's native controls). It shows runtime state, real freshness, disk usage, index counts, real job phases, elapsed time and logs. Refresh, add/remove DSH workspaces, start/rebuild/retry indexing and inspect the latest run from one page. The page owns its vertical scroll area, so all projects, expanded logs and the footer stay reachable with the mouse wheel even when the list is long.
 - **Real freshness, never stale-as-ready**: the core reports `fresh`/fresh, `stale`, `empty`, `unknown` and failure states. Only fresh, usable indexes count toward ready projects and symbol/file totals. Stale, unavailable and unknown projects remain visibly separate.
 - **Real progress**: no invented percentage. The panel displays the core's phase (queued/scanning/parsing/writing), real counts when supplied, elapsed time, messages and captured output. Jobs continue after leaving the page; a job for the same project is reused, not duplicated.
@@ -67,6 +68,15 @@ Ask the assistant to trace an `OrderService` call chain, find which config keys 
 - A `legacy` index needs one full rebuild. `stale` means source changed since the last index and can be rebuilt.
 - New `find_conditional_beans` evaluates `@ConditionalOnProperty` against `config_overrides`; unspecified properties are `unknown`, and Bean/missing/class/profile conditions are not guessed. New `trace_config_key` traces literal config definitions to `@ConfigurationProperties`, field-level `@Value` and environment reads.
 - `find_config_bindings` now covers those binding/read forms. `get_call_graph` reports `match_mode` and `coverage.complete=false` with a notice for name-based approximations. `search_code` supports regex, include/exclude, offset/limit and production/test breakdown, and is explicitly an index scan rather than runtime truth.
+
+## Using it on real repositories
+
+- **Check freshness before drawing conclusions**: start with `index_status` (`state`, `detection`, `indexing`, source revision when reported). Structural hits are navigation hints, not runtime truth; read the relevant source and cross-check with text search. An empty reference/call result does not prove absence.
+- **Treat `detect_dead_code` as a candidate generator only**: it may list non-Java/generated files, duplicate backups and symbols used through Spring lifecycle, scheduled/event/route entry points, Jackson/serialization, `@ConfigurationProperties` setters, reflection, or Lombok/record-generated accessors. Zero references never justify deletion; narrow to real source and review every candidate. Load it and other heavy audits only for a dedicated task.
+- **Give `find_conditional_beans` explicit hypotheses**: without `config_overrides` most results are `unknown` and the response can be large. Load it only when overrides are known, then verify against real configuration and wiring source.
+- **Read call-graph coverage**: inspect `match_mode` and `coverage.complete`; name-based approximations can miss polymorphism, reflection and callbacks. Do not call them a complete call chain.
+- **Keep searches quiet**: inspect `search_code` paths for docs/scripts/stale backups, then restrict with `include`/`exclude`. For Java/Spring work start with `index_status → find_symbol/get_file_info → find_references → search_code`; load 4–8 relevant tools per task and use small limits/pagination.
+- **Narrow the index**: for repositories with stale documentation or duplicate source snapshots, configure `include_patterns`/`exclude_patterns` in the project's own `.jindexer/config.yaml` (for example exclude `**/innerdoc/**` or `**/docs/**` only after confirming they are not needed). This is local JCodeIndex core configuration; the plugin does not create or edit it automatically. Rebuild from the panel and compare file counts and reference quality. See the bundled [SKILL.md](skills/jcodeindex/SKILL.md) for the full guide.
 
 ## Code Index panel
 

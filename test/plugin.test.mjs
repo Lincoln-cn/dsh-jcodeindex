@@ -79,6 +79,9 @@ function makeCtx({ mcpThrows = false, skillThrows = false } = {}) {
           skills: {
             register(skill) {
               if (skillThrows) throw new Error('skills boom')
+              // 贴近 DSH 的运行时技能校验：正文与来源缺一不可，否则后续加载失败。
+              if (typeof skill.source !== 'string') throw new Error(`loaded skill "${skill.name}" source must be a string`)
+              if (typeof skill.content !== 'string') throw new Error(`loaded skill "${skill.name}" content must be a string`)
               state.skills.push(skill)
               return () => {}
             },
@@ -150,6 +153,7 @@ test('apply without any configured project warns, skips MCP and still registers 
     assert.ok(state.skills[0].description.length > 20)
     assert.equal(typeof state.skills[0].content, 'string')
     assert.ok(state.skills[0].content.length > 1000)
+    assert.equal(state.skills[0].source, 'runtime')
     assert.equal('invocation' in state.skills[0], false)
     assert.equal('provider' in state.skills[0], false)
     assert.equal(state.settingsConfigure.length, 1)

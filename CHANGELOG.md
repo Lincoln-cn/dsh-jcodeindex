@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — 2026-12-19
+
+- 修复内置 `jcodeindex` 使用技能在 DSH 中加载失败：运行时注册现在保留正文 `content` 并同时提供必需的 `source: "runtime"`；单元测试的模拟技能注册也校验这两个字段，防止再次漏传。
+- 随包技能补充真实项目使用护栏：`detect_dead_code` 仅作候选生成（可能含备份副本及框架/生成代码访问者，零引用不能证明可删）；`find_conditional_beans` 无明确 overrides 时不单独调用；`get_call_graph` 要核对 `match_mode`/覆盖；`search_code` 限定源码目录并用小 limit/分页节省上下文。中英文 README 增加降噪与本地 `.jindexer/config.yaml` 范围配置建议；核心算法、jar 与工具 schema 未改动。
+
 ## 0.5.1 — 2026-12-19
 
 - 修复「代码索引」侧栏页面无法纵向滚动的问题：根容器现在占满 DSH main 槽位高度并自行纵向滚动（`height: 100%; min-height: 0; overflow-y: auto`），跟踪项目较多或展开日志后仍可滚动查看完整的项目列表与底部信息。

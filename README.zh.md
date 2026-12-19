@@ -6,9 +6,10 @@
 
 索引与查询都在本机完成，不调用大模型，也不需要账号。**正常使用不联网**。
 
-## 0.5.1 提供什么
+## 0.5.2 提供什么
 
 - **JCodeIndex 2.2.0 核心（随包）**：`vendor/java-code-indexer-2.2.0.jar`，Java 21+ 直接运行。2.2.0 的 MCP 服务器同时托管**唯一**的索引调度器；不再由一个 MCP 进程外面再并行启动第二个索引进程。
+- **内置使用技能可正常加载**：运行时注册 `jcodeindex` 时同时提供 DSH 要求的正文与来源字段（`source: "runtime"`），修复新版本 DSH 加载技能时报 `source must be a string` 的问题。真实项目中的引用/死代码等结果边界与省上下文用法已补进随包技能。
 - **独立的左侧栏「代码索引」面板**：默认固定在 DSH 导航栏，可用 DSH 自带功能取消固定。整页展示运行时、真实新鲜度、索引体积与任务阶段；可在面板中刷新、添加/移除 DSH 工作区、开始/重建/重试索引、查看本次日志与耗时。页面由自己的滚动区承载，工作区较多或展开日志后仍可滚轮滚动查看全部项目与页脚。
 - **真实新鲜度，不把旧索引报成“已就绪”**：核心以 `ready`（源码未变且可用的新索引）/ `stale`（索引过期）/ `empty` / `unknown` 等状态报告。面板只有对**新鲜可用**的索引计入「已就绪」和总符号/文件数；过期、不可用与未知分别显示，不混入就绪统计。
 - **真实进度**：不伪造百分比。后台索引显示核心给出的真实阶段（排队/扫描/解析/写入等）、已处理数与总数（核心提供时）、已用时、消息与输出日志。离开面板后任务继续；同项目已有任务会复用，不会重复启动。
@@ -38,7 +39,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 
 - **索引范围 / 工作区**：卡片列出 DSH 已注册的工作区，勾选后写入本插件的 `projects` 并热应用。新出现或根变化的项目会自动提交后台索引（现在由核心调度）；启动/重载时已有的非空索引不会仅因重载被全量重建。取消勾选/移除只取消跟踪。
 - **运行时**：`runtimeMode = auto | java | native`；显示 Java 21+ 探测结果及原生版状态。`nativePath` 仅接受可正常执行且版本 ≥ 2.2.0 的原生程序。
-- **工具加载方式**：按需加载（推荐）或全部加载。0.5.1 下单项目有 31 个工具，多项目有 33 个。
+- **工具加载方式**：按需加载（推荐）或全部加载。当前版本下单项目有 31 个工具，多项目有 33 个。
 - **高级设置**：`javaPath`、`nativePath`、`jarPath`、启动/调用超时、`env` 等。
 - **草稿与校验**：修改暂存草稿，逐项校验，保存才写入；revision 冲突时提示重载，不静默覆盖。
 
@@ -68,6 +69,15 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 - `legacy` 旧格式索引第一次需要完整重建；`stale` 表示源码较上次索引有变化，可重建更新。
 - 新增 `find_conditional_beans`（按 `config_overrides` 评估 `@ConditionalOnProperty`；未给属性一律 `unknown`，Bean/missing/class/profile 条件不猜测）与 `trace_config_key`（从配置定义追到 `@ConfigurationProperties`、字段级 `@Value` 和环境字面量读取）。
 - `find_config_bindings` 现在覆盖 `@ConfigurationProperties`、字段级 `@Value`、`Environment` 字面量读取；`get_call_graph` 返回 `match_mode` 与 `coverage.complete=false`，名称级近似会明确提示；`search_code` 支持 `regex`、`include`/`exclude`、`offset`/`limit`、生产/测试分组，并标注是本地扫描结果，不代表运行期行为。
+
+## 真实项目里的使用建议
+
+- **先确认索引新鲜，再下结论**：先看 `index_status` 的 `state`、`detection`、`indexing` 及源码版本信息。结构索引是定位线索，不等于运行期事实：最终要读相关源码，并用文本检索交叉核对；空引用、空调用不证明不存在。
+- **`detect_dead_code` 只当候选生成器**：它可能列出非 Java/生成文件、备份副本，以及被 Spring 生命周期、定时/事件/路由入口、Jackson/序列化、`@ConfigurationProperties` setter、反射或 Lombok/record 生成代码使用的成员。零引用不能作为删除依据；需限定真实源码目录并逐个人工核查。该工具和复杂度等重型审计只在专门任务按需加载。
+- **`find_conditional_beans` 需要明确假设**：不提供 `config_overrides` 时绝大多数结果只是 `unknown` 且返回很大；只在有具体假设时加载并传入 overrides，最终以真实配置与装配源码核对。
+- **`get_call_graph` 注意覆盖范围**：先看 `match_mode` 和 `coverage.complete`；名称级近似、多态、反射与回调都可能漏，不把近似结果称为完整调用链。
+- **让检索更安静**：`search_code` 先用返回路径判断是否混入文档/脚本/旧备份，再用 `include`/`exclude` 限定真实源码；Java/Spring 定位通常先 `index_status → find_symbol/get_file_info → find_references → search_code`，按任务每次只加载 4–8 个工具、用小 `limit` 和分页。
+- **缩小索引范围**：若仓库含旧文档/重复源码副本，可在项目根自己的 `.jindexer/config.yaml` 用 `include_patterns`/`exclude_patterns` 排除（例如确认不需要的 `**/innerdoc/**`、`**/docs/**`）。这是 JCodeIndex 核心的本地配置，插件不会自动生成或修改；先从面板重建，再比较文件数与引用质量。完整操作指南见随包 [SKILL.md](skills/jcodeindex/SKILL.md)。
 
 ## 「代码索引」面板
 

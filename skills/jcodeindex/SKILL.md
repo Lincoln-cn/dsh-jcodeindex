@@ -8,7 +8,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 ## 一、先确认工具可用
 
-- 工具名统一以 `mcp__jcodeindex__` 开头；加载后的实际调用名例如 `mcp__jcodeindex__find_symbol`、`mcp__jcodeindex__index_status`。若工具列表里只有 `mcp__jcodeindex__load_tools`，先调用它，参数 `tools` 是**原始工具名数组**，例如 `{"tools":["index_status","reindex","find_symbol","search_symbols"]}`，不要带前缀。加载后在下一轮出现。只加载本次需要的工具。单项目模式注册 **31** 个原始工具；`list_projects` 与 `search_all_projects` 仅多项目注册，多项目共 **33** 个。
+- 工具名统一以 `mcp__jcodeindex__` 开头；加载后的实际调用名例如 `mcp__jcodeindex__find_symbol`、`mcp__jcodeindex__index_status`。若工具列表里只有 `mcp__jcodeindex__load_tools`，先调用它，参数 `tools` 是**原始工具名数组**，例如 `{"tools":["index_status","reindex","find_symbol","search_symbols"]}`，不要带前缀。加载后在下一轮出现。只加载本次需要的工具，按任务分批（通常 4–8 个），不要一次加载全部索引工具。单项目模式注册 **31** 个原始工具；`list_projects` 与 `search_all_projects` 仅多项目注册（实际还会随核心新增能力增加，数量以工具清单为准；当前多项目共 **33** 个）。
 - 若完全看不到 `mcp__jcodeindex__` 工具：插件未启用、没有已启用的工作区、没有可用运行时或核心启动失败。请用户在 DSH 的插件 → JCodeIndex，或直接在左侧「代码索引」面板检查工作区、运行时和服务状态。索引不可用时可退回 `read` / `grep` / shell，但要说明结果不来自 JCodeIndex。
 
 ## 一·五、运行时、新鲜度与工作区
@@ -22,7 +22,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 1. **先看新鲜度**：调用 `index_status`，重点看 `state`（`empty`/`stale`/`fresh`/`unknown`）、`detection`（`none`/`legacy`/`mtime`/`git_commit_and_mtime`/…）、`indexing`、`job`、`notice` 与符号/文件数。必要时 `health`。`legacy` 旧格式或 `stale` 过期需要重建后才能信任查询结果。
 2. **需要更新时调用异步 `reindex`**：返回 `status:"accepted"` 只表示受理；从 `job.job_id` 取任务 ID，用 `index_status(job_id=…)` 轮询嵌套 `job.status`：`queued → running → succeeded | failed`。完成后看 `files_processed`、`symbols_count`、`duration_ms`；失败看 `error`。重复调用会复用进行中任务，不要并发重复提交。多项目指定 `project`。刚添加的新项目通常已自动提交，先查 `index_status`，不要立刻重复触发；已有新鲜数据直接查询，无需每次重建。
 3. **按任务选工具**：见速查。若普通查询返回 `index_notice`，先读其 `state/indexing/message`：可能旧格式、过期或后台索引中，这时结果可能不完整，应等待/重建后再确认；**空结果不能证明没有引用或调用**。
-4. **读源码确认**：索引是线索，不替代 `read`。修改代码前看真实相关行；结果与文件不一致时按新鲜度处理。
+4. **交叉核对并读源码**：结构结果只是线索，不替代 `read` 或文本搜索。结合 `index_status` 返回的源码版本/时间、查询结果的 `index_notice`、`coverage` 与 `match_mode` 判断证据强度；修改代码或下结论前看真实相关行。**空引用/空调用只能说明索引里没找到，不能证明不存在。** 同一会话复用已确认的结论，避免重复全量扫描。
 
 ## 三、工具速查（原始名 → 用途与关键参数）
 
@@ -54,17 +54,17 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - `find_bean_sources`：按 `type_name` 查 Bean 定义来源（@Bean 方法、组件类等）。
 - `find_config_bindings`：按 `config_prefix` 查绑定；现覆盖 `@ConfigurationProperties` 字段、字段级 `@Value`、`Environment` 字面量读取；`limit`。
 - `trace_config_key`（新增）：按 `config_key`（可给完整键或父前缀）追踪 YAML/Properties/.env 定义 + `@ConfigurationProperties` + 字段级 `@Value` + `*env*` 接收者的字面量 `getProperty/getRequiredProperty/containsProperty`；`limit`、`project`。看 `summary`、`bindings`、`config_entries` 与 `coverage`。只覆盖字面量；常量引用、拼接、嵌套占位符、方法参数 @Value、第三方 jar 不提取。
-- `find_conditional_beans`（新增）：按 `config_overrides`（`key=value,...`）、`filter`、`limit`、`project` 评估 `@ConditionalOnProperty` 候选及 `@Bean`。未给出的属性即使 `matchIfMissing=true` 也一律 `unknown`；`@ConditionalOnBean/MissingBean/Class/Expression`、`@Profile` 等一律 `unknown`。`present` 只是给定假设下可证满足，`absent` 才是条件矛盾；不要宣称运行时一定加载。
+- `find_conditional_beans`：按 `config_overrides`（`key=value,...`）、`filter`、`limit`、`project` 评估 `@ConditionalOnProperty` 候选及 `@Bean`。未给出的属性即使 `matchIfMissing=true` 也一律 `unknown`；`@ConditionalOnBean/MissingBean/Class/Expression`、`@Profile` 等一律 `unknown`。**没有明确假设和 overrides 时不要单独调用它来判 Bean 是否加载**：输出会很大且几乎全是 `unknown`。`present` 只是给定假设下可证满足，`absent` 才是条件矛盾；不要宣称运行时一定加载，最终用实际配置/条件装配源码核对。
 - `search_config`：`query` 搜配置；`config_type`（YAML/PROPERTIES/ENV）、`limit`。
 - `find_dependencies`：`query` 查 Maven/Gradle 依赖；`dep_type`（POM/GRADLE）、`limit`。
 - `search_all_projects`：跨项目全文搜索（仅多项目）。
 
 ### 文件、测试与度量
-- `search_code`：按 `query` 搜索引中的符号和代码块，默认不区分大小写字面子串；可选 `regex:true`（Java 正则、区分大小写、支持 `(?i)`）、`include`/`exclude`（后端按文件名/路径过滤，默认排除 target/.git 等）、`offset`/`limit`（默认20、上限200）、`project`。返回 `symbols/chunks/by_scope{production,test}/has_more/next_offset/mode/scan`；它是索引的本地扫描，不代表运行期行为；通配/正则的 highlights 为空。
+- `search_code`：按 `query` 搜索引中的符号和代码块，默认不区分大小写字面子串；可选 `regex:true`（Java 正则、区分大小写、支持 `(?i)`）、`include`/`exclude`（后端按文件名/路径过滤，默认排除 target/.git 等）、`offset`/`limit`（默认20、上限200）、`project`）。返回 `symbols/chunks/by_scope{production,test}/has_more/next_offset/mode/scan`；它是索引的本地扫描，不代表运行期行为；通配/正则的 highlights 为空。**默认结果可能混入未排除的文档、脚本、生成物或备份/忽略目录里的同名副本**；先看返回路径，再用 `include`/`exclude` 限定真实源码目录；引用、调用与死代码判断都要剔除重复类副本。
 - `get_file_info`：按 `file_path`（相对项目根）查看文件符号/调用。
 - `find_related_tests`：按 `class_name` 找相关测试。
 - `complexity_report`、`get_code_metrics`：按 `class_name` 或 `file_path` 看复杂度/度量。
-- `detect_dead_code`：疑似死代码；注意入口点与动态调用，空引用不等于可删，需人工确认；`limit`。
+- `detect_dead_code`：**只生成待核查候选，不是死代码裁决，更不是删除清单**。原始结果可能包含非 Java 文件、生成物/备份副本，以及被框架或运行期调用的方法/字段（Bean 生命周期、定时任务、事件监听、路由/消息入口、Jackson/序列化访问器、`@ConfigurationProperties` setter、反射、Lombok/record 合成访问器等，索引常查不到这些引用）。仅在专门的清理审计中按需加载，配合小 `limit` 和过滤；每个候选都要在真实源码目录全文核对“唯一自身出现”并人工排除入口、框架、动态调用与对外 API。不得仅凭零引用建议删除。
 - `find_circular_deps`：类间循环依赖；可选 `class_name`、`limit`。
 
 ## 四、结果使用与排错
@@ -73,3 +73,9 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - 报连接/启动/`mcp-manager`：确认插件启用、路径存在、运行时可用（Java 21+ 或兼容原生）、内置 jar 未被隔离。让用户在设置或「代码索引」面板查看状态。配置保存会自动热应用 MCP，无需重启插件；原生模式不传 `javaPath/jarPath`。原生旧版会被拒绝，不要建议用 2.1.1 原生替代。
 - `SQLITE_CORRUPT_VTAB` 或数据库 malformed：停止/禁用插件，把对应项目根 `.jindexer/` 下 `index.db`、`index.db-shm`、`index.db-wal` 移到备份，重新启用后重建；不会影响源码。
 - 工具调用超时：大项目首次异步索引可等；`toolCallTimeoutMs` 可调大。不要每次查询前都 `reindex`，先看 `index_status`。
+
+### 上下文成本与真实项目降噪
+
+- **按任务只加载必要工具**：定位/修 Bug 通常先 `index_status → find_symbol/get_file_info → find_references → search_code`；排查配置再按需加 `trace_config_key`、`find_config_bindings`、`search_config`；只有大型架构/清理审计才加载 `detect_dead_code`、`complexity_report`、`find_circular_deps` 等重型工具。
+- **小步查询**：先窄后宽，设置 `filter`、小 `limit`（如 10–20）、`include/exclude` 与分页；需要全项目概览时先看统计/分组计数，再按需展开。结果很大且落盘到临时文件时，用脚本只抽取所需字段/行并截断，不要把整份结果读回上下文；同一事实不要跨工具重复全文扫描。
+- **高噪仓库先缩小索引范围**：可建议用户在项目根的可选核心配置 `.jindexer/config.yaml` 中调整 `include_patterns` / `exclude_patterns`。例如确认不需要后排除旧备份/示例文档目录（如 `**/innerdoc/**`、`**/docs/**`）、构建与依赖目录，Java 项目保留 `**/*.java` 及需要的配置/构建文件。这是 JCodeIndex 核心级本地设置，本插件不会自动创建或修改；先确认排除不会丢失要查的源码/配置，再从「代码索引」重建并比较文件数与引用质量。
