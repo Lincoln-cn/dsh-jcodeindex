@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、API 路由、Spring Bean、配置绑定与新鲜度、测试和度量，并通过 jcodeindex 技能自动指导使用。点击左侧「代码索引」可查看真实索引状态、阶段、体积、WAL 与日志，直接添加工作区、后台重建或合并 WAL；设置页自动检查 Java 21+ 运行时与 GraalVM 兼容性，支持 projectRoot、projects、热切换和按需工具。内置 JCodeIndex 2.5.0，官方 2.5.0 原生构建未发布前不提供在线下载；未配置项目时不启动 MCP。"
+    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、API 路由、Spring Bean、配置绑定与新鲜度、测试和度量，并通过 jcodeindex 技能自动指导使用。点击左侧「代码索引」可查看真实索引状态、阶段、体积、WAL 与日志，直接添加工作区、后台重建或合并 WAL；设置页自动检查 Java 21+ 运行时与 GraalVM 兼容性，支持 projectRoot、projects、热切换和按需工具。内置 JCodeIndex 2.6.1，新增 compact/full、分页、AST 引用证据与校准死代码候选；官方 2.6.1 原生构建未发布前不提供在线下载；未配置项目时不启动 MCP。"
   }
 }

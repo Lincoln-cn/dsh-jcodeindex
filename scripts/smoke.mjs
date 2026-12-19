@@ -155,7 +155,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.5.0' },
+    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
@@ -299,7 +299,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(typeof health.version, 'string')
+    assert.equal(health.version, '2.6.1')
     assert.equal(health.projects, 1)
 
     await callTool(client, 'index_status')
@@ -309,6 +309,8 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     const status = await callTool(client, 'index_status')
     assert.ok((status.symbols ?? 0) > 0, `index_status.symbols 应大于 0：${clip(JSON.stringify(status))}`)
     assert.ok((status.files ?? 0) >= 3, `index_status.files 应至少包含 3 个 Java 文件：${status.files}`)
+    assert.equal(status.state, 'fresh')
+    assert.equal(status.index_format_version, '4')
 
     const search = await callTool(client, 'search_symbols', { query: 'Greeter' })
     assert.ok(Array.isArray(search.symbols) && search.symbols.length > 0, 'search_symbols 应命中 Greeter 相关符号')
@@ -316,10 +318,51 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const found = await callTool(client, 'find_symbol', { query: 'GreeterImpl' })
     assert.ok(JSON.stringify(found).includes('GreeterImpl'), 'find_symbol 应命中 GreeterImpl')
+    const refs = await callTool(client, 'find_references', { symbol_name: 'format', detail: 'full' }, REQUEST_TIMEOUT_MS, true)
+    const compactRefs = await callTool(client, 'find_references', { symbol_name: 'format' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(refs.evidence_mode, 'symbol_usages')
+    assert.ok(refs.usages_indexed >= 1, `usages_indexed=${refs.usages_indexed}`)
+    assert.equal(refs.exact_count, 1)
+    assert.equal(refs.ambiguous_count, 0)
+    assert.equal(refs.references.length, 1)
+    assert.equal(refs.references[0].resolution, 'exact')
+    assert.equal(refs.references[0].ambiguous, false)
+    assert.equal(refs.references[0].ref_kind, 'CALL')
+    assert.ok(typeof refs.references[0].basis === 'string' && refs.references[0].basis.length > 0, 'AST 证据应带 resolution basis')
+    assert.match(refs.references[0].context, /format\(name\)/)
+    assert.ok(Array.isArray(compactRefs.hint_codes) && compactRefs.hint_codes.includes('see_notice'), 'compact 应返回机器可读提示')
+    assert.equal('hint_codes' in refs, false, 'detail:full 应是完整旧输出，不附加 compact 提示')
+    const projected = await callTool(client, 'search_symbols', { query: 'Greeter', limit: 2, fields: ['name'] }, REQUEST_TIMEOUT_MS, true)
+    assert.ok(Array.isArray(projected.symbols) && projected.symbols.length === 2)
+    assert.ok(projected.symbols.every((symbol) => 'name' in symbol && !('annotations' in symbol)), 'fields 应裁剪非身份字段')
+    const firstPage = await callTool(client, 'search_symbols', { query: 'Greeter', limit: 1 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(firstPage.returned, 1)
+    assert.ok(firstPage.total >= 3, `fixture 应有多个 Greeter 符号：total=${firstPage.total}`)
+    assert.equal(firstPage.has_more, true)
+    assert.equal(firstPage.next_offset, 1)
+    assert.equal(firstPage.stop_reason, 'limit')
+    const secondPage = await callTool(client, 'search_symbols', { query: 'Greeter', limit: 1, offset: firstPage.next_offset }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(secondPage.offset, 1)
+    assert.equal(secondPage.returned, 1)
+    assert.notEqual(secondPage.symbols[0].qualified_name, firstPage.symbols[0].qualified_name)
+    const deadDefault = await callTool(client, 'detect_dead_code', {}, REQUEST_TIMEOUT_MS, true)
+    assert.equal(deadDefault.summary.uncertain_expanded, false)
+    assert.equal('uncertain' in deadDefault, false, 'uncertain 默认应折叠为计数')
+    const dead = await callTool(client, 'detect_dead_code', { include_uncertain: true, detail: 'full' }, REQUEST_TIMEOUT_MS, true)
+    assert.ok(dead.summary.usages_indexed >= 1, `usages_indexed=${dead.summary.usages_indexed}`)
+    assert.equal(typeof dead.summary.unresolved_usages, 'number')
+    assert.equal(dead.summary.uncertain_expanded, true)
+    assert.ok(Array.isArray(dead.uncertain))
+    assert.ok(Array.isArray(dead.dead_code) && dead.dead_code.length > 0)
+    assert.ok(dead.dead_code.some((item) => item.name === 'Calculator'), '公开 API 无内部引用应作为待复核候选')
+    assert.equal(typeof dead.dead_code[0].evidence?.exact_usages, 'number')
+    assert.ok(typeof dead.pagination?.dead_code?.next_offset !== 'undefined' || 'has_more' in dead.pagination?.dead_code)
+    assert.ok('uncertain' in dead.pagination, '多列表工具应给出各自的分页信息')
+    console.log(`✓ 2.6.1 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，未展开不确定项默认统计`)
 
     const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
     if (client.stray.length > 0) console.warn(`  ! 忽略了 ${client.stray.length} 行非 JSON 输出：${clip(client.stray[0], 120)}`)
-    console.log(`✓ 单项目模式通过：reindex processed=${reindexed.files_processed} 文件, symbols=${reindexed.symbols_count}, 耗时 ${reindexed.duration_ms}ms, progress 通知 ${progressCount} 条`)
+    console.log(`✓ 单项目模式通过：索引格式 ${status.index_format_version} fresh，reindex processed=${reindexed.files_processed} 文件, symbols=${reindexed.symbols_count}, 耗时 ${reindexed.duration_ms}ms, progress 通知 ${progressCount} 条`)
   } catch (error) {
     const log = client.stderr().trim()
     if (log) console.error(`--- JCodeIndex stderr（末尾）---\n${clip(log, 3000)}`)
@@ -426,7 +469,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.5.0 进程）')
+console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.6.1 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-12-19
+
+- 随包核心升级到 JCodeIndex **2.6.1**（`vendor/java-code-indexer-2.6.1.jar`，25,599,597 字节；SHA-256 `62666C3E7142A58466AAB074A3F0C36E97AA9A13432811CA4D452D774860C973`）。MCP 启动继续使用 `--no-auto-index-on-start`，单项目 31 / 多项目 33 个工具，工具名不变。官方 2.6.1 原生资产未提供校验数据前，内置 Java 21+ 仍为完整可用路径，在线下载保持禁用说明。
+- 2.6.1 修复真实 DSH 升级时发现的 AST 回填缺口：2.6.0 的索引器会把旧库格式标记升为 4，却因源码哈希未变跳过全部文件，`symbol_usages` 仍为空。2.6.1 新增独立的 `ast_usage_version`：格式或用法版本未升级、以及 2.6.0 已写格式 4 但缺少回填标记的旧库，本轮完整索引会强制重解析所有文件；无解析错误才确认回填，之后恢复增量跳过。核心回归测试从 3 个 Java 文件/无真实用法场景扩充到真实回填与伪新鲜库修复，全量 614 项通过。
+- 重写随包 `jcodeindex` 使用技能以对接 2.6.1 契约：默认 `detail:"compact"` 会截断较长 `context/content`、带 `context_truncated` 与 `hint_codes`，需要完整证据时用 `detail:"full"`；列表型工具支持 `offset/limit/detail/fields/max_result_bytes` 与统一分页，多列表工具按 `pagination.<list>.next_offset` 分别续页；`search_code` 保持自己的匹配与分页语义。README 中英文、语言元数据与设置占位文案同步到 2.6.1。
+- 新增引用证据使用规范：`find_references` 先看 `evidence_mode`（新 AST 证据 `symbol_usages`，旧回退 `code_references`）与逐条 `resolution`（仅 `exact` 可作为正向证据，`ambiguous` 只能表述为可能相关）；`basis` 按不透明字符串处理，带 `+subtype_dispatch` 为类型层次启发式。区分同名重载时优先用 `symbol_id`。
+- 重写死代码候选规范：`dead_code[]` 只是降噪后的待复核候选；`uncertain[]` 默认不返回，需要 `include_uncertain:true`，并按 `uncertain_by_reason` 区分歧义引用、仅测试引用、注解/文本提及、仅自引用等低置信原因；同时核对 `summary.usages_indexed/unresolved_usages/external_usages`，不得把候选或零引用表述为确认未使用或建议删除。
+- 索引格式由 3 升到 4：新核心会为旧库建表结构，但 AST `symbol_usages` 只由完整 `reindex` 回填；旧格式/旧回退不能被当成新证据。升级后请在「代码索引」面板逐个项目点「重建索引」，旧项目会先显示 `stale/legacy` 直至重建完成。控制面协议、实时面板、存储/WAL 维护和现有插件配置字段保持兼容；核心根级 `max_result_bytes` 保持核心默认值（32768），本版本未在插件设置卡片暴露该高级项。
+- 验证：更新 smoke 以覆盖真实 2.6.1 jar 的经整形工具列表、默认 compact 截断与 `detail:"full"`、`fields`、统一分页及 `pagination` 字段、异步 `reindex`、正式产物版本检查。实际结果：核心 `mvn test` 614 项通过；插件 `npm test` 90 项通过、包检查 97 项通过；`npm run smoke` 在单/多项目上 31/33 工具、`evidence_mode=symbol_usages` 的 exact 引用（`basis=this_or_owner_type`）、`hint_codes=see_notice`、`fields` 裁剪、分页 `0→1→2`、默认折叠 `uncertain`、展开后 `usages_indexed=3` 与 3 个待复核候选全部通过。DSH 实机升级后先如实显示格式 3 `stale/legacy`，随后完整重建两项目为格式 4 `fresh`，真实查询得到 AST `symbol_usages` 证据。
+
 ## 0.6.0 — 2026-12-19
 
 - 随包核心升级到 JCodeIndex **2.5.0**（`vendor/java-code-indexer-2.5.0.jar`，25,530,881 字节；SHA-256 `E1375737DD3A65CB3801F5669618ABDA57B2425CF76D295B077BDF2D4D88F8FC`）。MCP 启动继续使用 `--no-auto-index-on-start` 并传 `--project-root`，单项目 31 / 多项目 33 个工具，本次未增删工具。
