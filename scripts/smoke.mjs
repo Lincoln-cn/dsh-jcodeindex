@@ -155,11 +155,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.6' },
+  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.7' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
+  assert.equal(result.serverInfo.version, '2.8.0', 'serverInfo.version 应为随包核心 2.8.0')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -278,6 +279,93 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     '  greeting: hello',
     '',
   ].join('\n'))
+  // 2.8.0：Maven 只列项目自身 <dependencies> 的直接依赖；dependencyManagement / exclusions / profiles / 插件依赖都不算。
+  writeFixture(demoDir, 'pom.xml', [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<project xmlns="http://maven.apache.org/POM/4.0.0">',
+    '  <modelVersion>4.0.0</modelVersion>',
+    '  <groupId>com.example</groupId>',
+    '  <artifactId>demo</artifactId>',
+    '  <version>1.0.0</version>',
+    '  <dependencies>',
+    '    <dependency>',
+    '      <groupId>com.example.deps</groupId>',
+    '      <artifactId>direct-runtime</artifactId>',
+    '      <version>2.0.0</version>',
+    '    </dependency>',
+    '    <dependency>',
+    '      <groupId>org.junit.jupiter</groupId>',
+    '      <artifactId>junit-jupiter</artifactId>',
+    '      <version>5.10.2</version>',
+    '      <scope>test</scope>',
+    '      <exclusions>',
+    '        <exclusion>',
+    '          <groupId>org.example.excluded</groupId>',
+    '          <artifactId>excluded-transitive</artifactId>',
+    '        </exclusion>',
+    '      </exclusions>',
+    '    </dependency>',
+    '  </dependencies>',
+    '  <dependencyManagement>',
+    '    <dependencies>',
+    '      <dependency>',
+    '        <groupId>org.example.managed</groupId>',
+    '        <artifactId>managed-bom-dep</artifactId>',
+    '        <version>9.9.9</version>',
+    '      </dependency>',
+    '    </dependencies>',
+    '  </dependencyManagement>',
+    '  <profiles>',
+    '    <profile>',
+    '      <id>extra</id>',
+    '      <dependencies>',
+    '        <dependency>',
+    '          <groupId>org.example.profile</groupId>',
+    '          <artifactId>profile-only-dep</artifactId>',
+    '          <version>1.1.1</version>',
+    '        </dependency>',
+    '      </dependencies>',
+    '    </profile>',
+    '  </profiles>',
+    '  <build>',
+    '    <plugins>',
+    '      <plugin>',
+    '        <groupId>org.example.plugin</groupId>',
+    '        <artifactId>demo-maven-plugin</artifactId>',
+    '        <version>3.0.0</version>',
+    '        <dependencies>',
+    '          <dependency>',
+    '            <groupId>org.example.plugin</groupId>',
+    '            <artifactId>plugin-inner-dep</artifactId>',
+    '            <version>3.1.0</version>',
+    '          </dependency>',
+    '        </dependencies>',
+    '      </plugin>',
+    '    </plugins>',
+    '  </build>',
+    '</project>',
+    '',
+  ].join('\n'))
+  // 2.8.0：Gradle 旧式命名参数、真实作用域映射（runtimeOnly→runtime、compileOnly→provided、test*→test）
+  // 与 gradle.properties 点号变量（${gson.version}）。
+  writeFixture(demoDir, 'gradle.properties', [
+    'gson.version=2.10.1',
+    '',
+  ].join('\n'))
+  writeFixture(demoDir, 'build.gradle', [
+    'plugins {',
+    '    id \'java\'',
+    '}',
+    '',
+    'dependencies {',
+    '    implementation group: \'com.example.gradle\', name: \'named-args\', version: \'1.2.3\'',
+    '    runtimeOnly \'org.example.gradle:runtime-only:2.0.0\'',
+    '    compileOnly \'org.example.gradle:compile-only:3.0.0\'',
+    '    testImplementation \'org.example.gradle:test-only:4.0.0\'',
+    '    implementation "com.example.gradle:property-version:${gson.version}"',
+    '}',
+    '',
+  ].join('\n'))
   // 2.7.0 的 git 工作区摘要只在真实 git 仓库里有值；索引目录必须被忽略，否则索引自身的写入会被计入脏文件。
   writeFixture(demoDir, '.gitignore', ['.jindexer/', ''].join('\n'))
   execFileSync('git', ['init', '-q'], { cwd: demoDir, stdio: 'ignore' })
@@ -316,7 +404,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '2.7.0')
+    assert.equal(health.version, '2.8.0', 'health.version 应为随包核心 2.8.0')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -470,6 +558,88 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.ok(Array.isArray(unbound.verify_commands) && unbound.verify_commands.length > 0, '未绑定键应带 verify_commands')
     assert.ok(audit.unbound_config_keys.some((item) => item.normalized_key === 'server.port' || item.key === 'server.port' || String(item.key).endsWith('server.port')), `应发现 fixture 的 server.port：${clip(JSON.stringify(audit.unbound_config_keys.map((item) => item.key)))}`)
 
+    // 2.8.0：依赖/配置查询与列表分页修复（工具数/字段/索引格式不变；契约仍为 2.7.0 的 34 工具 / 26 整形 / 格式 4）。
+    // fixture 的 pom.xml 有 2 个直接依赖（其余为 dependencyManagement/exclusions/profiles/插件依赖）；
+    // build.gradle 有 5 个依赖（命名参数 1、runtimeOnly 1、compileOnly 1、testImplementation 1、点号属性版本 1）。
+    const depsAll = await callTool(client, 'find_dependencies', { query: '*' }, REQUEST_TIMEOUT_MS, true)
+    const depNames = depsAll.dependencies.map((dep) => dep.artifact_id)
+    assert.equal(depsAll.total, 7, `2.8.0 find_dependencies total 应为真实 COUNT(*)=7：${clip(JSON.stringify(depsAll))}`)
+    assert.equal(depsAll.returned, 7, `2.8.0 find_dependencies returned=${depsAll.returned}`)
+    assert.equal(depsAll.has_more, false, 'find_dependencies 一次取完时 has_more 应为 false')
+    assert.ok(depNames.includes('direct-runtime') && depNames.includes('junit-jupiter'), `Maven 直接依赖应返回：${clip(JSON.stringify(depNames))}`)
+    for (const excluded of ['excluded-transitive', 'managed-bom-dep', 'profile-only-dep', 'plugin-inner-dep', 'demo-maven-plugin']) {
+      assert.ok(!depNames.includes(excluded), `2.8.0 Maven 结果不应包含非自身直接依赖 ${excluded}：${clip(JSON.stringify(depNames))}`)
+    }
+    const depByArtifact = new Map(depsAll.dependencies.map((dep) => [dep.artifact_id, dep]))
+    assert.equal(depByArtifact.get('direct-runtime')?.scope, 'compile', 'Maven 默认 scope 应为 compile')
+    assert.equal(depByArtifact.get('junit-jupiter')?.scope, 'test', 'Maven test scope 应保留')
+    assert.equal(depByArtifact.get('named-args')?.group_id, 'com.example.gradle', 'Gradle 旧式命名参数应解析出 group')
+    assert.equal(depByArtifact.get('named-args')?.version, '1.2.3', 'Gradle 旧式命名参数应解析出 version')
+    assert.equal(depByArtifact.get('named-args')?.scope, 'compile', 'implementation 应映射为 compile')
+    assert.equal(depByArtifact.get('runtime-only')?.scope, 'runtime', '2.8.0 runtimeOnly 应映射为 runtime')
+    assert.equal(depByArtifact.get('compile-only')?.scope, 'provided', '2.8.0 compileOnly 应映射为 provided')
+    assert.equal(depByArtifact.get('test-only')?.scope, 'test', '2.8.0 testImplementation 应映射为 test')
+    assert.equal(depByArtifact.get('property-version')?.version, '2.10.1', '2.8.0 应解析 gradle.properties 点号变量 ${gson.version}')
+    assert.equal(depByArtifact.get('property-version')?.scope, 'compile', 'implementation 带属性版本应映射为 compile')
+    const pomDeps = await callTool(client, 'find_dependencies', { dep_type: 'POM' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(pomDeps.total, 2, `2.8.0 dep_type:POM total=${pomDeps.total}`)
+    const gradleDeps = await callTool(client, 'find_dependencies', { dep_type: 'GRADLE' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(gradleDeps.total, 5, `2.8.0 dep_type:GRADLE total=${gradleDeps.total}`)
+    const depsPage = await callTool(client, 'find_dependencies', { query: '*', limit: 2 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(depsPage.total, 7, '2.8.0 find_dependencies 分页时 total 仍应为真实总数 7')
+    assert.equal(depsPage.returned, 2)
+    assert.equal(depsPage.offset, 0)
+    assert.equal(depsPage.limit, 2)
+    assert.equal(depsPage.has_more, true)
+    assert.equal(depsPage.next_offset, 2, '2.8.0 find_dependencies 应给出 next_offset')
+    assert.equal(depsPage.dependencies.length, 2, 'find_dependencies 当前页只应返回 limit 条')
+    const depsPage2 = await callTool(client, 'find_dependencies', { query: '*', limit: 2, offset: depsPage.next_offset }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(depsPage2.offset, 2)
+    assert.equal(depsPage2.returned, 2)
+    assert.notEqual(depsPage2.dependencies[0].artifact_id, depsPage.dependencies[0].artifact_id, 'find_dependencies 用 next_offset 应取到后续条目')
+    for (const literal of ['%', '_', '\\']) {
+      const hit = await callTool(client, 'find_dependencies', { query: literal }, REQUEST_TIMEOUT_MS, true)
+      assert.equal(hit.total, 0, `2.8.0 find_dependencies query=${JSON.stringify(literal)} 应按字面量匹配（fixture 不含该字符，应为 0 命中）：${clip(JSON.stringify(hit.dependencies?.map((dep) => dep.artifact_id)))}`)
+    }
+    // search_config：query=server 命中 application.yml 的 2 个配置条目（同文件任一命中 → 该文件所有条目都出现，content 是整份原文）。
+    const configFirst = await callTool(client, 'search_config', { query: 'server', limit: 1 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(configFirst.total, 2, `2.8.0 search_config total 应为真实 COUNT(*)=2：${clip(JSON.stringify({ total: configFirst.total, entries: configFirst.config_entries }))}`)
+    assert.equal(configFirst.returned, 1)
+    assert.equal(configFirst.has_more, true)
+    assert.equal(configFirst.next_offset, 1, '2.8.0 search_config 应给出 next_offset')
+    assert.equal(configFirst.config_entries.length, 1, 'search_config 当前页只应返回 limit 条')
+    const configEntry = configFirst.config_entries[0]
+    assert.equal(typeof configEntry.content, 'string', 'search_config content 应为整份文件原文')
+    assert.ok(configEntry.content.includes('server:') && configEntry.content.includes('port: 8080'), 'content 应包含命中的 server.port 原文')
+    assert.ok(configEntry.content.includes('app:') && configEntry.content.includes('greeting: hello'), 'content 应是整份文件原文（含同文件未命中的 app.greeting）')
+    const configSecond = await callTool(client, 'search_config', { query: 'server', limit: 1, offset: configFirst.next_offset }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(configSecond.offset, 1)
+    assert.equal(configSecond.returned, 1)
+    assert.equal(configSecond.has_more, false, 'search_config 第二页应已到末页')
+    assert.ok(configSecond.next_offset == null, 'search_config 末页 next_offset 应为 null 或被省略')
+    assert.notEqual(configSecond.config_entries[0].key, configEntry.key, 'search_config 第二页应返回同一文件里的另一个配置键')
+    for (const literal of ['%', '_', '\\']) {
+      const hit = await callTool(client, 'search_config', { query: literal }, REQUEST_TIMEOUT_MS, true)
+      assert.equal(hit.total, 0, `2.8.0 search_config query=${JSON.stringify(literal)} 应按字面量匹配（fixture 不含该字符，应为 0 命中）：${clip(JSON.stringify(hit.config_entries?.map((entry) => entry.key)))}`)
+    }
+    // 2.8.0：非法参数返回 JSON-RPC 顶层 error（-32603，message 以 "Tool execution failed: " 开头并含可读的参数错误），不再是 result.isError。
+    const rpcErrorCases = [
+      ['find_dependencies', { query: '*', dep_type: 'NPM' }, /dep_type 必须是 POM 或 GRADLE/],
+      ['find_dependencies', { query: '*', limit: 0 }, /参数无效: limit/],
+      ['search_config', { query: 'server', limit: 0 }, /参数无效: limit/],
+    ]
+    for (const [name, args, pattern] of rpcErrorCases) {
+      await assert.rejects(
+        () => client.request('tools/call', { name, arguments: args }),
+        (error) => {
+          const message = String(error?.message ?? '')
+          return /JSON-RPC 错误 -32603/.test(message) && /Tool execution failed:/.test(message) && pattern.test(message)
+        },
+        `2.8.0 非法参数应返回 JSON-RPC 顶层 error（可读 error.message）：${name} ${JSON.stringify(args)}`,
+      )
+    }
+    console.log(`✓ 2.8.0 依赖/配置/错误语义通过：find_dependencies total=${depsAll.total}（POM ${pomDeps.total} + GRADLE ${gradleDeps.total}，命名参数 named-args@${depByArtifact.get('named-args').version}，属性版本 property-version@${depByArtifact.get('property-version').version}，runtimeOnly→${depByArtifact.get('runtime-only').scope} / compileOnly→${depByArtifact.get('compile-only').scope} / testImplementation→${depByArtifact.get('test-only').scope}），分页 limit=2 → next_offset=${depsPage.next_offset}；search_config query=server total=${configFirst.total}，两页 returned=${configFirst.returned}+${configSecond.returned}，next_offset=${configFirst.next_offset}，content=整份原文；%/_/反斜杠字面量无命中；非法 dep_type 与 limit 均返回顶层 JSON-RPC error 且 message 可读`)
+
     // 2.7.0 工作区变更端到端：修改已跟踪文件 → index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）。
     writeFileSync(join(demoDir, calculatorRel), calculatorSource.replace('return a + b;', 'return a + b + 1;'), 'utf8')
     let dirtyStatus = null
@@ -500,7 +670,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     const recovered = await callTool(client, 'index_status', {}, REQUEST_TIMEOUT_MS, true)
     assert.equal(recovered.state, 'fresh', `恢复并重建后 index_status.state 应为 fresh：${clip(JSON.stringify(recovered))}`)
     assert.equal(recovered.index_worktree_digest, recovered.current_worktree_digest, '重建后建索引摘要与当前摘要应重新一致')
-  console.log(`✓ 2.6.x/2.7.0 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计；framework_usage=${dead.summary.framework_usage_total}，read_write_asymmetry=${dead.summary.read_write_asymmetry_total}，export=${exported.export.bytes}B；audit_config_tree 未绑定键=${audit.summary.unbound_config_keys_total}（返回 ${audit.summary.unbound_config_keys_returned}），audit.pagination.has_more=${audit.pagination.unbound_config_keys.has_more}`)
+  console.log(`✓ 2.6.x/2.7.0/2.8.0 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计；framework_usage=${dead.summary.framework_usage_total}，read_write_asymmetry=${dead.summary.read_write_asymmetry_total}，export=${exported.export.bytes}B；audit_config_tree 未绑定键=${audit.summary.unbound_config_keys_total}（返回 ${audit.summary.unbound_config_keys_returned}），audit.pagination.has_more=${audit.pagination.unbound_config_keys.has_more}`)
   console.log(`✓ 2.7.0 工作区观测通过：clean snapshot=${status.index_worktree_digest}；修改后 stale/worktree_changed，indexed=${dirtyStatus.index_worktree_digest} vs current=${dirtyStatus.current_worktree_digest}（脏文件 ${dirtyStatus.current_worktree_dirty_files} 个），health stale_projects=${dirtyHealth.stale_projects}/ready_projects=${dirtyHealth.ready_projects}；重建后恢复 fresh`)
 
     const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
@@ -633,7 +803,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.7.0 进程）')
+  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.8.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

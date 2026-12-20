@@ -85,7 +85,7 @@ const required = [
   'client.js',
   'cordis.patch.yml',
   'skills/jcodeindex/SKILL.md',
-  'vendor/java-code-indexer-2.7.0.jar',
+  'vendor/java-code-indexer-2.8.0.jar',
   'locale/en.json',
   'locale/zh.json',
   'icon.svg',
@@ -100,12 +100,12 @@ for (const file of required) {
 check('发布清单不包含测试、脚本或 node_modules', ![...packed].some((file) => file.startsWith('test/') || file.startsWith('scripts/') || file.includes('node_modules')))
 
 // ---- bundled jar ----
-const JAR = 'vendor/java-code-indexer-2.7.0.jar'
-const EXPECTED_JAR_SHA256 = '8ea7fd6367b527313e9f7f888e0b009cf1163646ef06ff7ed358461afb4f390b'
-const EXPECTED_JAR_BYTES = 25630669
+const JAR = 'vendor/java-code-indexer-2.8.0.jar'
+const EXPECTED_JAR_SHA256 = '09b0fddd92e87044c46816817142a9ff7f78df66457beebed5bd97801f0ef659'
+const EXPECTED_JAR_BYTES = 25642458
 if (existsSync(join(ROOT, JAR))) {
   const jarBytes = readFileSync(join(ROOT, JAR))
-  check('内置 jar 的 SHA-256 与已验证的 2.7.0 官方 Release 资产一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
+  check('内置 jar 的 SHA-256 与已验证的 2.8.0 官方 Release 资产一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
   check('内置 jar 大小与验证构建一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
   check('内置 jar 是 zip 文件（PK 魔数）', jarBytes[0] === 0x50 && jarBytes[1] === 0x4b)
 }
@@ -122,10 +122,10 @@ check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
 check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
 const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
-check('运行时模块固定内置 2.7.0、最低兼容 2.2.0，未接入已校验原生下载时不保留假目录', runtimeSource.includes("JCODEINDEX_VERSION = '2.7.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({})') && runtimeSource.includes('export const NATIVE_PUBLISHED = false') && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
-check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Releases v2.7.0', runtimeSource.includes('isCompatibleCoreVersion(result.version)') && runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.7.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
+check('运行时模块固定内置 2.8.0、最低兼容 2.2.0，未接入已校验原生下载时不保留假目录', runtimeSource.includes("JCODEINDEX_VERSION = '2.8.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({})') && runtimeSource.includes('export const NATIVE_PUBLISHED = false') && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
+check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Releases v2.8.0', runtimeSource.includes('isCompatibleCoreVersion(result.version)') && runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.8.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
 const hostSource = readText('lib/index.js')
-check('Host 集成 2.7.0 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-2.7.0.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
+check('Host 集成 2.8.0 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-2.8.0.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
 check('Host 控制中心透传 2.5.0 新鲜度/范围/存储/维护并支持空闲项目合并 WAL', hostSource.includes('export function deriveProjectState') && hostSource.includes("if (action === 'overview')") && hostSource.includes('await coreClient.overview(plan.dataDir)') && hostSource.includes('normalizeCoreMaintenance') && hostSource.includes('currentScopeFingerprint') && hostSource.includes("action === 'checkpointWal'") && hostSource.includes("action: 'checkpoint_truncate'"))
 check('Host 控制中心透传 2.7.0 工作区脏摘要、脏文件计数与核心提交行', ['indexWorktreeDigest', 'currentWorktreeDigest', 'indexedWorktreeDirtyFiles', 'currentWorktreeDirtyFiles', 'commitLine', 'index_commit_line'].every((token) => hostSource.includes(token)))
 check('Host 运行时技能注册同时提供 DSH 必需的正文与 source', /scope\.skills\.register\(\{[^}]*content:\s*skill\.content[^}]*source:\s*['"]runtime['"]/.test(hostSource))
@@ -189,10 +189,11 @@ if (skillText) {
     check('SKILL.md 正文非空且足够详细', body.trim().length >= 1000, `${body.trim().length} 字符`)
     check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
   check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
-  check('SKILL.md 说明 Java/原生运行时、工作区与 2.7.0 新鲜度、输出整形、证据和 WAL 契约', ['runtimeMode', 'GraalVM', '工作区', '32', '34', 'find_conditional_beans', 'trace_config_key', 'job_id', 'index_notice', '2.7.0', 'resolution', 'ambiguous', 'include_uncertain', 'detail:"full"', 'next_offset', 'index_format_version', 'scope_changed', 'config_error', 'walBytes'].every((token) => body.includes(token)))
+  check('SKILL.md 说明 Java/原生运行时、工作区与 2.7.0/2.8.0 新鲜度、输出整形、证据和 WAL 契约', ['runtimeMode', 'GraalVM', '工作区', '32', '34', 'find_conditional_beans', 'trace_config_key', 'job_id', 'index_notice', '2.7.0', '2.8.0', 'resolution', 'ambiguous', 'include_uncertain', 'detail:"full"', 'next_offset', 'index_format_version', 'scope_changed', 'config_error', 'walBytes'].every((token) => body.includes(token)))
     check('SKILL.md 包含真实项目的结果边界、按需加载与本地降噪护栏', body.includes('只生成待核查候选') && body.includes('没有明确假设和 overrides') && body.includes('通常 4–8 个') && body.includes('exclude_patterns'))
     check('SKILL.md 包含 0.7.5 专项审计漏斗、读写不对称与四类反查护栏', ['专项审计', 'summary.usage_evidence_complete', 'used_only_by_tests', '读写不对称', 'git grep -n -F', '框架/反射入口', '历史处置', 'find_implementations', 'prod_refs/test_refs'].every((token) => body.includes(token)))
     check('SKILL.md 包含 2.7.0 新增的 audit_config_tree、框架用法/读写不对称/export 证据字段与默认扫描范围', ['audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'index_commit_line', 'index_worktree_digest', 'worktree_changed', 'index_non_java_sources', 'confidence_reason', 'verify_commands', 'prod_refs', 'test_refs', 'last_test', 'export'].every((token) => body.includes(token)))
+    check('SKILL.md 包含 2.8.0 的依赖/配置查询修复行为与边界（直接依赖、Gradle 作用域、字面量分页、顶层 JSON-RPC 错误、严格布尔）', ['直接依赖', 'dependencyManagement', 'exclusions', 'runtimeOnly', 'gradle.properties', '字面量', 'COUNT(*)', 'JSON-RPC', 'error.message', '整份文件', '严格', 'next_offset'].every((token) => body.includes(token)))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }
@@ -200,13 +201,15 @@ if (skillText) {
 // ---- license / changelog / readme ----
 const license = existsSync(join(ROOT, 'LICENSE')) ? readText('LICENSE') : ''
 check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && license.includes('Copyright (c) 2026 Lincoln-cn'))
-check('LICENSE 注明内置 2.7.0 jar 的第三方许可来源', license.includes('java-code-indexer-2.7.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
+check('LICENSE 注明内置 2.8.0 jar 的第三方许可来源', license.includes('java-code-indexer-2.8.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
 const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
 check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
-    check(`${readme} 非空并包含安装与配置说明、0.7.6 与 2.7.0 契约`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode') && text.includes('0.7.6') && text.includes('2.7.0') && text.includes('index_format_version') && text.includes('pagination.') && text.includes('include_uncertain') && text.includes('stale') && text.includes('scope_changed') && text.includes('config_error') && text.includes('walBytes') && text.includes('audit') && text.includes(pkg.version) && ['audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'index_non_java_sources', 'index_commit_line', 'worktree_changed', 'confidence_reason', 'verify_commands'].every((token) => text.includes(token)))
+    check(`${readme} 非空并包含安装与配置说明、0.7.7、2.8.0 与 2.7.0 契约`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode') && text.includes('0.7.7') && text.includes('2.8.0') && text.includes('2.7.0') && text.includes('index_format_version') && text.includes('pagination.') && text.includes('include_uncertain') && text.includes('stale') && text.includes('scope_changed') && text.includes('config_error') && text.includes('walBytes') && text.includes('audit') && text.includes(pkg.version) && ['audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'index_non_java_sources', 'index_commit_line', 'worktree_changed', 'confidence_reason', 'verify_commands'].every((token) => text.includes(token)))
+    const literalWord = readme === 'README.md' ? 'literal' : '字面量'
+    check(`${readme} 说明 2.8.0 依赖/配置查询修复的行为边界（直接依赖、Gradle 作用域、字面量分页、顶层 JSON-RPC 错误、严格布尔、整文件 content）`, ['find_dependencies', 'search_config', 'dependencyManagement', 'exclusions', 'runtimeOnly', 'gradle.properties', literalWord, 'COUNT(*)', 'next_offset', 'JSON-RPC', 'error.message', 'config_error', 'content', 'unquoted', '1/0'].every((token) => text.includes(token)))
   }
 }
 
@@ -215,4 +218,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.7.0；本版未接入已校验的 2.7.0 原生下载，明确禁用托管下载）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.8.0；本版未接入已校验的 2.8.0 原生下载，明确禁用托管下载）`)

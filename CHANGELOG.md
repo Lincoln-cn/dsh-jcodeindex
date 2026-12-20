@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.7 — 2026-12-20
+
+- **升级内置核心到 JCodeIndex 2.8.0**（`vendor/java-code-indexer-2.8.0.jar`）。随包 JAR 与 [v2.8.0 官方 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.8.0) 的官方发布资产一致：25,642,458 字节，SHA-256 `09b0fddd92e87044c46816817142a9ff7f78df66457beebed5bd97801f0ef659`，`--version` 输出 `java-code-indexer v2.8.0`。说明：本地 `target/java-code-indexer-2.8.0.jar` 是同源构建（25,642,497 字节，SHA-256 `53f423044d3b98cc8ec7d36387d03aca4be76903c09032262e6eff0b6187d7f3`），GitHub Release 工作流的 fix multi-release JAR 步骤会重新打包，最终官方资产为上述 25,642,458 字节版本，本插件以官方发布资产为准。
+- **纯修复版，契约不变**：工具仍为单项目 32 个、多项目 34 个；经 OutputShaper 整形的列表工具仍为 26 个；索引格式 4、AST 证据版本 `"1"`、MCP 工具 schema/响应字段/配置项与索引迁移逻辑均无变化。已有 2.7.0 的格式 4 索引无需重建。
+- **`find_dependencies` 只列 Maven 项目自身直接依赖**：不再包含 `dependencyManagement`、POM `<build><plugins>` 的插件依赖、`<profiles>` 依赖或 `<exclusions>` 排除项。Gradle 修复旧式命名参数（`implementation group: 'g', name: 'a', version: 'v'`）、真实作用域映射（`runtimeOnly`→`runtime`、`compileOnly`→`provided`、`testImplementation`/`testRuntimeOnly`→`test` 等）与 `gradle.properties` 点号变量解析。
+- **`search_config` / `find_dependencies` 真实分页**：接受 `limit`/`offset`，`total` 为真正的 `COUNT(*)`，有更多时返回 `next_offset`；`query` 中 `%`/`_`/`\` 按字面量匹配（`find_dependencies` 的 `query:"*"` 仍为全部）。注意 `search_config` 的 `content` 是整份文件原文：同一文件任一命中都会返回该文件的全部条目，按 `key` 定位更精确。
+- **非法参数与严格布尔**：非法 `limit`/`offset`、`dep_type` 等现在返回 MCP 顶层 JSON-RPC `error` 对象（客户端直接呈现可读的 `error.message`），不再是 `result.isError`；YAML 未加引号整数 `1`/`0` 在布尔位被严格拒绝（`config_error`）；旧版平铺配置别名可与同一小节共存。
+- **技能与文档**：`skills/jcodeindex/SKILL.md` 更新至 2.8.0，新增「二·七、2.8.0 修复后的查询、分页与错误语义」并同步 `search_config`/`find_dependencies` 速查与排错；`README.md`、`README.zh.md`（新增 2.8.0 行为修复、排错表与内置资产校验）、`locale/en.json`、`locale/zh.json`、设置占位、LICENSE 与 `package.json` 同步到 0.7.7 / 2.8.0。
+- **版本与校验门禁**：`package.json`、运行时默认下载地址/User-Agent、内置 JAR 路径与 SHA-256/字节数、技能必含 token、测试期望均更新；`scripts/check-package.mjs` 新增 2.8.0 行为文档守门与官方资产校验。
+- **验证**：插件 `npm test` **92** 项全部通过（`tests 92`、`pass 92`、`fail 0`）；`node scripts/check-package.mjs` **104** 项全部通过；`node scripts/smoke.mjs` 在真实 Java 21.0.7 + 随包 JCodeIndex 2.8.0 JAR 上单/多项目全部通过（约 28 秒）：握手 `serverInfo.version = 2.8.0`，工具数单项目 32 / 多项目 34，索引格式 4 fresh；真实夹具 `find_dependencies` `query:"*"` total=7（POM 2 + GRADLE 5，命名参数与 `gradle.properties` 点号变量解析正确，`runtimeOnly→runtime`、`compileOnly→provided`、`testImplementation→test`），`limit:2` 时 `total=7`、`next_offset=2` 续页；`search_config` `query:"server"` total=2、`limit:1` 两页 `returned=1+1`、`next_offset=1` 且 `content` 为整份原文；`%`/`_`/反斜杠按字面量无命中；非法 `dep_type` 与 `limit:0` 返回顶层 JSON-RPC error 且 `error.message` 可读。
+
 ## 0.7.6 — 2026-12-20
 
 - **升级内置核心到 JCodeIndex 2.7.0**（`vendor/java-code-indexer-2.7.0.jar`）。随包 JAR 与 [v2.7.0 官方 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.7.0) 的 `java-code-indexer-2.7.0.jar` 资产一致：25,630,669 字节，SHA-256 `8ea7fd6367b527313e9f7f888e0b009cf1163646ef06ff7ed358461afb4f390b`，`--version` 输出 `java-code-indexer v2.7.0`。插件侧仍用 Java 21+ 运行内置 JAR；上游 2.7.0 原生归档未接入托管下载（保持禁用）。

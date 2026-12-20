@@ -6,9 +6,10 @@
 
 索引与查询都在本机完成，不调用大模型，也不需要账号。**正常使用不联网**。
 
-## 0.7.6 提供什么
+## 0.7.7 提供什么
 
-- **随包 JCodeIndex 2.7.0 核心，并保留证据驱动的专项审计**：`vendor/java-code-indexer-2.7.0.jar`，Java 21+ 直接运行。MCP 服务器同时托管**唯一**的索引调度器；启动参数 `--no-auto-index-on-start` 避免插件另起进程，MCP `reindex` 与面板共享同一个后台任务表。工具数量现为**单项目 32 个、多项目 34 个**：2.7.0 新增 **`audit_config_tree`**（全量配置树审计：未绑定配置键、已绑定但未被读取的 `@ConfigurationProperties` 字段），核心还会自动向列表工具注入公共输出参数（经 OutputShaper 整形的工具 25→26 个）。随包 `jcodeindex` 技能继续使用“索引闸门 → 候选分层 → 读写不对称 → 四类反查”的审计方法，并改为消费 2.7.0 的真实输出：原生 `framework_usage[]`/`read_write_asymmetry[]` 列表、逐候选 `confidence_reason`/`verify_commands`、`evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test` 与 `audit_config_tree`。
+- **0.7.7 内置 2.8.0 修复版（无新工具、无新字段）**：仍为 34 个工具（单项目 32 个）、26 个经 OutputShaper 整形的列表工具、索引格式 4，MCP 工具 schema、配置项与索引迁移逻辑均不变。`find_dependencies` 只报告 Maven 项目**自身直接声明**的依赖，不再包含 `dependencyManagement`、POM 的 `<build><plugins>` 依赖、profile 依赖或 `<exclusions>` 里的条目；Gradle 解析修正旧式命名参数（如 `implementation group: 'g', name: 'a', version: 'v'`）、真实作用域映射（`runtimeOnly`→`runtime`、`compileOnly`→`provided`、`testImplementation`→`test` 等）与 `gradle.properties` 点号变量。`search_config` 与 `find_dependencies` 现在按 `limit`/`offset`/`next_offset` 真实分页，`total` 是真正的 `COUNT(*)`；`query` 中的 `%`、`_`、`\` 按**字面量**匹配（`find_dependencies` 的 `query:"*"` 仍表示全部）。`search_config` 的 `content` 是整份文件原文：同一文件任一命中都会返回该文件的全部配置条目，按 `key` 定位更精确。非法参数（如 `limit:0`、`dep_type:"NPM"`）现在由 MCP 返回 JSON-RPC 顶层 `error` 对象（读 `error.message`），不再是 `result.isError`；YAML 未加引号的整数 `1`/`0`（裸写 1/0）在布尔位会被严格拒绝（`config_error`），旧版平铺配置别名可与同一小节共存。
+- **随包 JCodeIndex 2.8.0 核心，并保留证据驱动的专项审计**：`vendor/java-code-indexer-2.8.0.jar`，Java 21+ 直接运行。MCP 服务器同时托管**唯一**的索引调度器；启动参数 `--no-auto-index-on-start` 避免插件另起进程，MCP `reindex` 与面板共享同一个后台任务表。工具数量现为**单项目 32 个、多项目 34 个**：2.7.0 新增 **`audit_config_tree`**（全量配置树审计：未绑定配置键、已绑定但未被读取的 `@ConfigurationProperties` 字段），核心还会自动向列表工具注入公共输出参数（经 OutputShaper 整形的工具 25→26 个）。随包 `jcodeindex` 技能继续使用“索引闸门 → 候选分层 → 读写不对称 → 四类反查”的审计方法，并改为消费 2.7.0 的真实输出：原生 `framework_usage[]`/`read_write_asymmetry[]` 列表、逐候选 `confidence_reason`/`verify_commands`、`evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test` 与 `audit_config_tree`。
 - **更完整的死代码证据（2.7.0 `detect_dead_code`）**：`framework_usage[]` 与 `read_write_asymmetry[]` **始终返回**（没有 `include_framework_usage`/`include_read_write_asymmetry` 参数，只有 `uncertain[]` 受 `include_uncertain` 控制折叠）。`framework_usage[]` 是框架/反射使用的**正向归类**（`confidence:"high"`，如 Logback 反射 setter、注入字段、record/Jackson/Lombok/persistence 访问器、配置绑定），**不是死代码候选**；`read_write_asymmetry[]` 列出“读取侧有生产调用、写入侧生产调用为 0”的类（`confidence:"medium"`，启发式）。`summary` 新增 `framework_usage_total`、`framework_usage_by_reason`、`read_write_asymmetry_total`。`dead_code`/`uncertain`/`framework_usage` 每项新增 `confidence_reason` 与 `verify_commands`，其 `evidence` 新增 `prod_refs`（= `exact_usages + ambiguous_usages`）、`test_refs`（= `test_usages`）与 `last_test`（第一条测试文件 `"file:line"` 或 `null`）。新增 `export:true`：把完整未截断报告写到 `<root>/.jindexer/exports/dead-code-<时间戳>.json`，顶层 `export: {file, relative_path, bytes, lists, hint}`（失败为 `{error:"export_failed: …"}`）。
 - **新鲜度开始跟踪工作区（2.7.0）**：`index_status`/`health` 新增 `index_worktree_digest`、`current_worktree_digest`、`indexed_worktree_dirty_files`、`current_worktree_dirty_files`。同一 `HEAD` 下脏文件摘要变化时项目为 `state:"stale"`、`detection:"worktree_changed"`；记录的提交与当前 `HEAD` 不一致时仍为 `stale`（`git_head`/`git_commit_and_mtime`）。非 git 项目或空索引中这些字段为 `null`/省略。核心在带顶层 `project` 的普通查询结果顶层附带 `index_commit_line`（如 `索引对应提交 abc1234 vs 当前 HEAD abc1234`），这是说明文字，不要解析；面板在就绪信息区展示它，并按 `worktree_changed` 解释建索引时与当前的脏文件数差异。
 - **默认索引范围收窄（2.7.0）**：`index_non_java_sources` 默认改为 `false`，默认不再索引 Kotlin/Scala/Shell，只索引 `.java`、配置文件（`.yml/.yaml/.properties/.env`）与 `pom.xml`/`build.gradle(.kts)`。`respect_gitignore: true`（默认）时 `ProjectScope` 默认追加排除 `**/innerdoc/**`、`**/tmp/**`、`**/temp/**`、`**/.tmp/**`；`respect_gitignore: false` 时这些默认排除不生效。`search_code` 的工作区文本扫描不受来源类型限制。已有索引需完整 `reindex` 一次才会清理之前入库的被排除文件并写入新的工作区摘要元数据；索引格式仍为 4，无新表、无迁移。
@@ -24,8 +25,8 @@
 | 项 | 要求 |
 | --- | --- |
 | DSH | Desktop 0.3.0-rc.4 及以上（本插件在该版本实测） |
-| Java | 内置 2.7.0 jar 需要 Java 21+。`JAVA_HOME` 指向旧版本时，可在设置卡片填写 `javaPath` |
-| GraalVM 原生版（可选） | 需要 **2.2.0+** 的原生 `jindexer`（完整新证据契约需要 2.6.3+，2.7.0 新增的工具/字段需要 2.7.0+），可在高级设置 `nativePath` 手工指定。上游 v2.7.0 Release 已发布原生归档，但**本插件版本尚未接入并验证这些可执行文件**，因此设置里的托管在线下载仍呈禁用说明，插件不会下载冒充；已有 Java 21+ 即完整可用 |
+| Java | 内置 2.8.0 jar 需要 Java 21+。`JAVA_HOME` 指向旧版本时，可在设置卡片填写 `javaPath` |
+| GraalVM 原生版（可选） | 需要 **2.2.0+** 的原生 `jindexer`（完整新证据契约需要 2.6.3+，2.7.0 新增的工具/字段需要 2.7.0+），可在高级设置 `nativePath` 手工指定。上游 v2.8.0 Release 已发布原生归档，但**本插件版本尚未接入并验证这些可执行文件**，因此设置里的托管在线下载仍呈禁用说明，插件不会下载冒充；已有 Java 21+ 即完整可用 |
 | OS | Windows 实测；其他平台的单元测试覆盖路径/运行时逻辑，但未在真实 DSH Desktop 验证 |
 
 ## 安装与更新
@@ -41,7 +42,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 
 - **索引范围 / 工作区**：卡片列出 DSH 已注册的工作区，勾选后写入本插件的 `projects` 并热应用。新出现或根变化的项目会自动提交后台索引（现在由核心调度）；启动/重载时已有的非空索引不会仅因重载被全量重建。取消勾选/移除只取消跟踪。
 - **运行时**：`runtimeMode = auto | java | native`；显示 Java 21+ 探测结果及原生版状态。`nativePath` 仅接受可正常执行且版本 ≥ 2.2.0 的原生程序。
-- **工具加载方式**：按需加载（推荐）或全部加载。当前版本下单项目有 32 个工具，多项目有 34 个；2.7.0 新增 `audit_config_tree`。
+- **工具加载方式**：按需加载（推荐）或全部加载。当前版本下单项目有 32 个工具，多项目有 34 个；2.7.0 新增 `audit_config_tree`（2.8.0 数量不变）。
 - **高级设置**：`javaPath`、`nativePath`、`jarPath`、启动/调用超时、`env` 等。
 - **草稿与校验**：修改暂存草稿，逐项校验，保存才写入；revision 冲突时提示重载，不静默覆盖。
 
@@ -52,7 +53,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 | `runtimeMode` | `"auto" \| "java" \| "native"` | `"auto"` | 自动先试 Java 21+，否则兼容的原生版；`java`/`native` 只试对应项 |
 | `javaPath` | string | `""` | 首选 Java 可执行文件；填写后是严格候选，不合格不回退；留空才依次看 `JCODEINDEX_JAVA`、`JAVA_HOME`、`PATH` |
 | `nativePath` | string | `""` | 已有的 JCodeIndex 2.2.0+ GraalVM 原生可执行文件；旧版无控制面会被拒绝 |
-| `jarPath` | string | `""` | 覆盖内置核心 jar；留空使用随包 2.7.0。自定义核心最低兼容 2.2.0 控制面；存储详情、范围指纹和 WAL 维护需要 2.5.0+，新证据契约与索引格式 4 需要 2.6.3+，`audit_config_tree`/`framework_usage`/`read_write_asymmetry`/`index_commit_line` 与工作区摘要字段需要 2.7.0+ |
+| `jarPath` | string | `""` | 覆盖内置核心 jar；留空使用随包 2.8.0。自定义核心最低兼容 2.2.0 控制面；存储详情、范围指纹和 WAL 维护需要 2.5.0+，新证据契约与索引格式 4 需要 2.6.3+，`audit_config_tree`/`framework_usage`/`read_write_asymmetry`/`index_commit_line` 与工作区摘要字段需要 2.7.0+ |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | 按需经 `mcp__jcodeindex__load_tools` 加载，或启动即全部可见 |
 | `startupTimeoutMs` | number | `60000` | MCP 启动超时（1000–300000） |
 | `toolCallTimeoutMs` | number | `600000` | 单次 MCP 工具调用超时（1000–3600000） |
@@ -64,13 +65,21 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 
 对助手说「用 JCodeIndex 查 `OrderService` 的调用链」「哪些配置键绑定到 `PaymentProperties`」「改这个 Bean 前哪些调用方受影响」即可。工具前缀为 `mcp__jcodeindex__`；按需模式下先调用 `mcp__jcodeindex__load_tools({tools:[原始名...]})`。完整速查见 [SKILL.md](skills/jcodeindex/SKILL.md)。
 
+### 2.8.0 行为修复（与 2.7.0 契约一致，无新工具或字段）
+
+- **依赖只列直接依赖**：`find_dependencies` 在 Maven 模块上只返回项目自身声明的直接依赖，不再包含 `dependencyManagement`、`<exclusions>`、profile 依赖或 POM `<build><plugins>` 里的依赖；需要它们时请查看 POM 源码。Gradle 依赖仍来自 `build.gradle`/`build.gradle.kts`。
+- **Gradle 解析修正**：旧式命名参数（`implementation group: 'g', name: 'a', version: 'v'` 等）可正确识别，作用域按真实配置映射（`runtimeOnly`→`runtime`、`compileOnly`→`provided`、`testImplementation`/`testRuntimeOnly`→`test` 等），`gradle.properties` 里的点号变量可解析；无法静态求值的动态版本仍按实际返回（可能缺版本）。
+- **`search_config` 与 `find_dependencies` 真实分页**：两者接受 `limit`/`offset`，`total` 为真正的 `COUNT(*)`，并返回 `returned`/`has_more`/`next_offset`（有更多时）。`query` 按**字面量**匹配：`%`、`_`、`\` 不是 SQL 通配符；`find_dependencies` 的 `query:"*"` 仍表示全部。`search_config` 的 `content` 是整份文件原文，同一文件任一命中都会返回该文件的所有配置条目——按 `key` 过滤更精确，并用 `next_offset` 翻页。
+- **非法参数返回 JSON-RPC 顶层 error**：核心现在返回 `{"jsonrpc":"2.0","id":…,"error":{"code":…,"message":"…参数无效…"}}`，而不是带 `isError:true` 的成功结果。MCP 客户端（包括 DSH）直接呈现 `error.message`；请读取该消息修正参数（例如非正的 `limit`，或 `find_dependencies` 的 `dep_type:"NPM"`），不要原样重试，也不要去 `content[].text` 里找这类错误。
+- **YAML 布尔更严格**：布尔项里未加引号的整数 `1`/`0`（unquoted，例如 `index_non_java_sources: 1`）现在会被直接拒绝并报告 `config_error`，不再强制转换；请写 `true`/`false`，确需字符串时加引号。旧版平铺配置别名仍可与同一小节共存。
+
 ### 2.7.0 的调用约定（保留 2.6.x 语义）
 
 - `reindex` 是**异步**的：返回 `status:"accepted"` 与 `job.job_id`；随后用 `index_status({job_id})` 轮询，看嵌套 `job.status` 从 `queued → running → succeeded | failed`。不要仅凭顶层 accepted 判断完成，也无需重复调用 `reindex`（同项目已有任务会复用）。结束的任务还报告 `warnings`（如非 Java 解析器告警）、`errors`（2.6.3 起包含 Java 解析错误 `<相对路径>: <错误>`）与 `ast_usage_pending_files`（AST 用法提取失败、下次增量索引会重试的 Java 文件）。**`status:"succeeded"` 但带 `warnings`、解析错误或待重试文件时任务并未失败**，面板保留成功态并展示明细；不过 `ast_usage_pending_files` 非空仍表示 AST 证据不完整。
 - 查询前看 `index_status.state/detection/indexing`。普通查询结果若带 `index_notice`（见下方状态说明），要先提示结果可能不完整，不能把空结果当“没有引用/没有调用”。`fresh` 也不代表运行期事实，最终仍需读源码与运行时验证。**2.7.0** 新增 `detection:"worktree_changed"`（同一 `HEAD`、脏文件摘要变化）与 `index_worktree_digest`/`current_worktree_digest`/`indexed_worktree_dirty_files`/`current_worktree_dirty_files`；带顶层 `project` 的普通查询结果顶层还附带说明文字 `index_commit_line`。`health` 的这些字段与 `index_commit_line` 位于 `health.project_stats[]`/`health.index_notice` 内，顶层没有；非 git 项目或空索引省略或为 `null`。在 git 工作区中 `index_status` 顶层返回这四个字段与 `index_commit_line`。
 - **索引格式现在是 4**：`state=stale` 的 `detection=legacy` 表示 `index_format_version` 缺失或低于 4（从旧核心升级且尚未重建的格式 3 即属此类），需要一次完整重建；只做增量索引不会补写新的 AST `symbol_usages` 表。插件启动采用 `--no-auto-index-on-start`，不会在升级后静默重建所有项目，请在面板逐个项目点「重建索引」。`scope_changed` 表示包含/排除范围指纹与建索引时不同；`git_head`、`mtime`、`git_commit_and_mtime` 等表示源码变化，重建更新。`unknown/config_error` 先修正范围配置。所有原因以核心报告为准。
 - **AST 用法证据本身也可能过期或不完整（2.6.3）**：`index_status`（以及同源的 `/v1/overview` 项目项）新增 `ast_usage_version`、`ast_usage_expected_version`（当前期望 `"1"`）、`ast_usage_complete`、`ast_usage_pending_files`（数量，未知为 `null`）与 `ast_usage_pending_sample`（待重试文件样例）；`health.project_stats[]` 与 `list_projects` 项目条目附带其中 `ast_usage_version`、`ast_usage_complete`、`ast_usage_pending_files` 三项（随包 2.6.3 实际输出，不含期望版本与样例字段）。`state:"stale"` 且 `detection:"ast_usage_missing"` 表示版本缺失或不匹配；`detection:"ast_usage_incomplete"` 表示上次索引有 Java 文件的 AST 用法提取失败，后续增量索引会定向重试这些文件。`ast_usage_complete` 为 false 时，**引用结果与死代码结论不可信，空引用不能证明没有引用**；应查看 `errors`、修复解析问题后 `reindex`，完整重建是可靠的兜底。2.6.0–2.6.2 写出的旧库即使有失败文件也没有失败清单，首次升级不会自动发现，建议对这类旧项目做一次完整重建。
-- **统一输出整形与分页**：列表工具默认 `detail:"compact"`，较长 `context/content`（约 160 字符）可能截断并带 `context_truncated:true`/`hint_codes`；需要完整证据时传 `detail:"full"`，只需部分字段可传 `fields`。统一分页字段为 `offset/limit/total/returned/has_more/next_offset/stop_reason`；多列表工具（调用图、死代码的 `dead_code`/`uncertain`/`framework_usage`/`read_write_asymmetry`、`audit_config_tree` 的 `unbound_config_keys`/`bound_but_unread_fields`、配置追踪、文件信息、类型层次）必须分别使用 `pagination.<list>.next_offset` 翻页。2.7.0 起核心自动向列表工具注入这些公共输出参数（经 OutputShaper 整形的工具 25→26 个）；`audit_config_tree` 的专属参数只有可选的 `project`（默认每页 50、最大 200），没有 `export` 或过滤参数。`search_code` 保持自己的匹配与分页结构，不套用其他列表工具规则。核心根级 `max_result_bytes`（1024–524288，默认 32768）可由项目 `.jindexer/config.yaml` 调整；插件设置卡片未暴露该高级项。
+- **统一输出整形与分页**：列表工具默认 `detail:"compact"`，较长 `context/content`（约 160 字符）可能截断并带 `context_truncated:true`/`hint_codes`；需要完整证据时传 `detail:"full"`，只需部分字段可传 `fields`。统一分页字段为 `offset/limit/total/returned/has_more/next_offset/stop_reason`；多列表工具（调用图、死代码的 `dead_code`/`uncertain`/`framework_usage`/`read_write_asymmetry`、`audit_config_tree` 的 `unbound_config_keys`/`bound_but_unread_fields`、配置追踪、文件信息、类型层次）必须分别使用 `pagination.<list>.next_offset` 翻页。2.7.0 起核心自动向列表工具注入这些公共输出参数（经 OutputShaper 整形的工具 25→26 个）；`audit_config_tree` 的专属参数只有可选的 `project`（默认每页 50、最大 200），没有 `export` 或过滤参数。`search_code` 保持自己的匹配与分页结构，不套用其他列表工具规则。**2.8.0**：`search_config` 与 `find_dependencies` 改为真实分页（`total` 为真正的 `COUNT(*)`，有更多时返回 `has_more`/`next_offset`），`query` 中的 `%`/`_`/`\` 按字面量匹配（`find_dependencies` 可用 `query:"*"` 表示全部）；`search_config` 的 `content` 是整份文件原文，请按 `key` 定位。核心根级 `max_result_bytes`（1024–524288，默认 32768）可由项目 `.jindexer/config.yaml` 调整；插件设置卡片未暴露该高级项。
 - **引用证据看模式与 resolution**：`find_references` 返回的 `evidence_mode=symbol_usages` 是新 AST 证据；旧回退为 `code_references`。新证据逐条看 `resolution`：`exact` 可作正向引用证据，`ambiguous` 只能表述为“可能相关/需查源码”。`basis` 作不透明字符串处理，带 `+subtype_dispatch` 后缀表示类型层次推断的子类重写分派候选，是启发式而非确定运行期绑定。同名重载会混在一起，精确查某重载先用 `find_symbol` 取 `symbol_id`。
 - **死代码只是校准后的待复核候选**：`detect_dead_code` 的 `dead_code[]` 不等于确认可删；`uncertain[]` 默认折叠，需要 `include_uncertain:true`，并按 `uncertain_by_reason` 区分 `ambiguous_usage`、`used_only_by_tests`、`annotation_string_mention`、`text_mention_only`、`self_reference_only` 等低置信原因（以实际输出为准）。`summary.usages_indexed` 说明新证据是否已建立；`unresolved_usages`、`external_usages` 非零时尤其不能宣称“确认未使用”。旧格式索引必须先完整重建再看结论。**2.6.3 新增证据门槛**：`summary.usage_status` 为 `complete`、`indexing`、`ast_usage_missing`、`ast_usage_version_mismatch`、`ast_usage_pending_files` 之一；只有 `complete` 时 `summary.usage_evidence_complete` 为 true，`summary.ast_usage_version`、`ast_usage_expected_version`、`ast_usage_pending_files` 说明原因。证据不完整时核心返回空的 `dead_code[]`，把所有原候选降级到 `uncertain[]`（`reason:"usage_index_incomplete"`，默认仍折叠），并在顶层附带 `warning`。绝不能把这些 `uncertain` 项当作死代码候选或宣称“确认未使用”；先修复索引。插件在此时展示证据不完整告警、不显示“没有死代码”的结论，并把 `uncertain` 与候选分开呈现。
 - **2.7.0 为 `detect_dead_code` 增加正向证据、读写不对称与导出**：`framework_usage[]`（`category:"framework_or_reflective_usage"`、`confidence:"high"`，原因如 `logback_reflection_setter`、`injected_field`、`record_accessor`、`jackson_accessor`、`lombok_generated_accessor`、`configuration_binding_accessor`、`persistence_accessor`）是**已有的框架/反射使用，永远不是死代码候选**；`read_write_asymmetry[]`（`class_name`、`qualified_name`、`file`、`line`、`category:"read_write_asymmetry"`、`confidence:"medium"`、`reason:"read_paths_called_but_write_paths_uncalled"`、`confidence_reason`、`write_prod_calls`/`read_prod_calls`、`write_test_calls`/`read_test_calls`、`write_methods[]`/`read_methods[]`（含 `name`/`qualified_name`/`line`/`method_kind`/`prod_calls`/`test_calls`/`prod_call_locations`）与 `verify_commands`）列出“读取侧有生产 `EXACT` AST 调用、写入侧为零”的类——`medium` 启发式，**没有 `name`/`evidence`/`prod_refs`/`test_refs` 字段**，只统计精确解析、非自调用的生产 `CALL`。两个数组始终返回，分别在 `pagination.framework_usage`/`pagination.read_write_asymmetry` 下分页；**没有** `include_framework_usage`/`include_read_write_asymmetry` 参数（传入会被忽略，不要在提示或 UI 中暴露这两个不存在的开关）。`summary` 新增 `framework_usage_total`、`framework_usage_by_reason` 与 `read_write_asymmetry_total`。`dead_code[]`/`uncertain[]`/`framework_usage[]` 每项的 `evidence` 新增 `prod_refs`（= `exact_usages + ambiguous_usages`）、`test_refs`（= `test_usages`）与 `last_test`（第一条测试文件路径的 `"file:line"` 字符串或 `null`，不是对象）；项顶层新增 `confidence_reason`（中文说明文案，不是枚举码，不要与 `reason` 混用）与 `verify_commands`（两条 `git grep -n -F` 命令）。`used_only_by_tests` 展示为 `evidence.prod_refs: 0`、`evidence.test_refs: N`、`evidence.last_test`；顶层没有 `prod_refs`。`export:true` 把完整未截断报告写到 `<root>/.jindexer/exports/dead-code-<yyyyMMdd-HHmmss-SSS>.json`，并在顶层增加 `export: {file, relative_path, bytes, lists, hint}`：`file` 是绝对路径，`lists` 是四个全量列表（`dead_code`/`uncertain`/`framework_usage`/`read_write_asymmetry`）在文件中的条数，文件内容不受 `include_*`/`limit`/`max_result_bytes` 影响（未展开的 `uncertain` 也会导出）。导出失败为 `{error:"export_failed: …"}`，要如实转述，不能当成空结果。2.7.0 的 `notice` 文案略有调整，不要依赖精确文本匹配。
@@ -100,7 +109,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 - 工作区新鲜度与提交信息（2.7.0，插件 0.7.6）：就绪信息区展示核心给出的 `index_commit_line`（有则显示）。当 `state:"stale"` 且 `detection:"worktree_changed"` 时，卡片说明脏文件摘要与建索引时不一致（存在未提交/未索引改动，提交或保存后重建），并在核心提供计数时展示 `indexed_worktree_dirty_files` 与 `current_worktree_dirty_files`。非 git 或空项目不显示这些字段；过期项目仍不计入就绪，不会显示为已就绪。
 - 任务诊断（2.6.3）：`succeeded` 但带 `warnings`、`errors` 或 `ast_usage_pending_files` 的任务保持成功徽标，并增加警告行（如“完成但有告警 / N 个 AST 文件待重试”）与可折叠明细，列出告警、Java 解析错误与待重试文件。告警不会把任务判为失败；失败任务另外展示错误。
 - 操作：开始/重建索引（异步提交）、重试、移除（二次确认，仅取消跟踪）、合并 WAL（核心空闲时才可点）；核心控制面不可用或无兼容原生时禁用并解释原因。若核心不可达但计划仍可用，界面显示降级说明并允许旧版 CLI 显式索引。索引结果若带自动 WAL 维护回执，会单独播报回收结果；`partial/failed` 不掩盖索引成功。
-- 添加工作区对话框只列出尚未跟踪的 DSH 工作区；添加后自动提交索引并显示结果。升级到核心 2.7.0 后，既有格式 4 索引仍可查询，但建议对每个已跟踪项目执行一次完整重建，以写入新的工作区摘要元数据并按新的默认范围清理被排除文件（`innerdoc`/`tmp`/`temp`/`.tmp`、非 Java 源码）；格式 3 的 `legacy` 索引仍按原约定需要完整重建。
+- 添加工作区对话框只列出尚未跟踪的 DSH 工作区；添加后自动提交索引并显示结果。从 2.7.0 升级到核心 2.8.0 无需重建：格式 4 索引、工作区元数据与 34 个工具的契约均未变。从 2.6.x 升级来的项目仍建议对每个已跟踪项目执行一次完整重建，以写入 2.7.0 的工作区摘要元数据并按新的默认范围清理被排除文件（`innerdoc`/`tmp`/`temp`/`.tmp`、非 Java 源码）；格式 3 的 `legacy` 索引仍按原约定需要完整重建。
 
 ## 架构与隐私
 
@@ -108,16 +117,16 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 DSH Host
  ├─ lib/index.js       Host：MCP/skills、同源 /api/jcodeindex/rpc、配置热应用
  ├─ lib/core-client.js 读取 <dataDir>/control.json，经回环 HTTP+Bearer 访问核心
- ├─ lib/runtime.js     Java 21+ 探测；2.2.0+ 原生兼容检查（本版未接入已校验的 2.7.0 托管下载，禁用下载）
+ ├─ lib/runtime.js     Java 21+ 探测；2.2.0+ 原生兼容检查（本版未接入已校验的 2.8.0 托管下载，禁用下载）
  ├─ client.js          设置卡片 + 左侧「代码索引」整页面板 + 右键菜单
- └─ vendor/java-code-indexer-2.7.0.jar
+ └─ vendor/java-code-indexer-2.8.0.jar
         └─ MCP stdio + 127.0.0.1 随机端口控制面 + 单一索引任务表
 ```
 
-- 内置核心是 [JCodeIndex v2.7.0 官方 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.7.0) 的 `java-code-indexer-2.7.0.jar`：**25,630,669** 字节，SHA-256：`8ea7fd6367b527313e9f7f888e0b009cf1163646ef06ff7ed358461afb4f390b`，`--version` 输出 `java-code-indexer v2.7.0`，与 GitHub Release 资产哈希一致。它保留 2.6.3/2.6.4 的 MCP 工具、AST 用法证据状态、范围指纹、存储/WAL 观测、`/v1/maintenance` 及输出整形与证据语义，并新增 2.7.0 契约：第 34 个工具 `audit_config_tree`、`framework_usage[]`/`read_write_asymmetry[]` 与逐候选证据快捷字段、`export`、`index_commit_line` 与工作区摘要、以及更窄的默认索引范围。索引格式仍为 4，无新表、无迁移，已有 2.6.3/2.6.4 格式 4 索引可原地使用；建议完整重建一次以写入新的工作区摘要元数据并清理被新默认范围排除的文件。
+- 内置核心是 [JCodeIndex v2.8.0 官方 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.8.0) 的 `java-code-indexer-2.8.0.jar`：**25,642,458** 字节，SHA-256：`09b0fddd92e87044c46816817142a9ff7f78df66457beebed5bd97801f0ef659`，`--version` 输出 `java-code-indexer v2.8.0`，与 GitHub Release 官方资产（工作流由 multi-release 构建输入重新打包）大小与哈希一致，插件内置的就是这份官方资产。2.8.0 是纯修复版：34 个工具（单项目 32 个）、26 个经 OutputShaper 整形的列表工具、索引格式 4、配置项与 MCP schema 均不变；保留 2.6.3/2.6.4/2.7.0 契约——AST 用法证据状态、范围指纹、存储/WAL 观测、`/v1/maintenance`、输出整形与证据语义、`audit_config_tree`、`framework_usage[]`/`read_write_asymmetry[]` 与 `confidence_reason`/`verify_commands`/export、`index_commit_line` 与工作区摘要，以及更窄的默认索引范围——同时修复依赖与配置查询：Maven 只列直接依赖、Gradle 命名参数/作用域/点号属性、真实 SQL 分页与字面量匹配、非法参数返回顶层 JSON-RPC 错误、严格 YAML 布尔。2.7.0 的格式 4 索引可原地使用、无需重建；仅从 2.6.x 升级的项目建议完整重建一次。
 - 核心启动时在其顶层数据目录写 `control.json`（回环端口、随机令牌、pid、版本）。插件每次请求都重读，不缓存凭据，不在错误/日志中输出令牌；只接受 `127.0.0.1` 与协议版本 1。旧 2.1.1 核心没有该文件，因此不会新建并行索引进程，只告警并显示不可用/受限的旧版回退。
 - 多项目控制文件位于生成的 workspace 目录下的 `.jindexer/`；各项目自己的数据库仍在 `<root>/.jindexer/`。插件读取 SQLite 只用只读连接，不修改数据库。
-- DSH 页面经同源 `/api/jcodeindex/rpc` 访问 Host，Host 经本机回环访问核心。需要联网的只有你显式触发的原生包下载；**本版尚未接入并验证上游 2.7.0 原生可执行文件，托管下载保持禁用，当前不会下载**。插件最低兼容已有的 2.2.0+ 原生程序，但完整的新鲜度/存储/WAL 能力建议使用 2.5.0+，格式 4 的 AST 引用证据与死代码新语义需要 2.6.3+，2.7.0 的工具与字段（`audit_config_tree`、`framework_usage`、`read_write_asymmetry`、`index_commit_line`、工作区摘要）需要 2.7.0+；2.1.1 原生程序没有控制面会被拒绝。
+- DSH 页面经同源 `/api/jcodeindex/rpc` 访问 Host，Host 经本机回环访问核心。需要联网的只有你显式触发的原生包下载；**本版尚未接入并验证上游 2.8.0 原生可执行文件，托管下载保持禁用，当前不会下载**。插件最低兼容已有的 2.2.0+ 原生程序，但完整的新鲜度/存储/WAL 能力建议使用 2.5.0+，格式 4 的 AST 引用证据与死代码新语义需要 2.6.3+，2.7.0 的工具与字段（`audit_config_tree`、`framework_usage`、`read_write_asymmetry`、`index_commit_line`、工作区摘要）需要 2.7.0+；2.1.1 原生程序没有控制面会被拒绝。
 - 禁用/卸载插件不会自动删除源码索引、workspace 配置或下载的原生版。不要把密钥写进 `env`。
 
 ## 排错
@@ -126,14 +135,18 @@ DSH Host
 | --- | --- |
 | 面板显示「服务不可用」/红色 | 查看提示：核心可能在启动中，稍后点刷新；长期不可用检查 DSH 日志、MCP 是否注册、`javaPath`/`jarPath`。认证失败不会自动回退到 CLI；需刷新页面或重启插件 |
 | 卡片是旧样式、没有「代码索引」 | 按 DSH 顶栏刷新按钮重载客户端；Host 更新后浏览器不会凭空更新已加载的 JS |
-| 面板显示「已过期 stale」 | 点卡片的「重建索引」；它是异步任务，观察真实阶段与日志，结束后自动刷新统计。格式 3 旧索引会提示 `legacy`，必须完整重建才会写入 AST 用法证据；范围变化 `scope_changed` 也按核心建议重建；配置错误 `config_error` 先修正 `.jindexer/config.yaml` 的范围规则。升级到核心 2.7.0 后建议每个项目完整重建一次，以写入工作区摘要元数据并应用新的默认范围排除 |
+| 面板显示「已过期 stale」 | 点卡片的「重建索引」；它是异步任务，观察真实阶段与日志，结束后自动刷新统计。格式 3 旧索引会提示 `legacy`，必须完整重建才会写入 AST 用法证据；范围变化 `scope_changed` 也按核心建议重建；配置错误 `config_error` 先修正 `.jindexer/config.yaml` 的范围规则。从 2.7.0 升级到 2.8.0 无需重建（契约与格式不变）；从 2.6.x 升级的项目建议每个项目完整重建一次，以写入 2.7.0 工作区摘要元数据并应用新的默认范围排除 |
 | 面板显示已过期且原因为 `worktree_changed`（2.7.0） | 同一 `HEAD` 下工作区脏文件摘要与建索引时不同（对比 `indexed_worktree_dirty_files` 与 `current_worktree_dirty_files`）：提交/保存改动后重建，重建前引用与符号结果可能落后于当前工作区 |
 | 面板显示「AST 证据不完整」 | `state:"stale"` 且 `detection` 为 `ast_usage_missing`（版本缺失或不匹配）或 `ast_usage_incomplete`（部分 Java 文件 AST 用法提取失败，见 `ast_usage_pending_files`/`ast_usage_pending_sample`）。查看 `errors`（含 Java 解析错误），修复解析问题后点「重建索引」；增量索引也会定向重试失败文件。从 2.6.0–2.6.2 升级的旧项目没有失败清单，建议完整重建一次。证据不完整时不要依据空引用或死代码结果作结论 |
 | `reindex` 成功但显示告警或待重试文件 | 任务没有失败：展开明细查看 `warnings`（非 Java 解析器告警）、Java 解析 `errors` 与 `ast_usage_pending_files`。待重试文件非空说明 AST 证据仍不完整，修复解析错误后重试 |
 | `detect_dead_code` 出现「证据不完整」告警或 `usage_status` 不是 `complete` | `dead_code` 为空、原候选在 `uncertain`（`reason:"usage_index_incomplete"`），不得把它们当死代码候选或宣称“确定未使用”。先按 `index_status` 的 `ast_usage_complete`/`detection`/`errors` 修复并重建，再重新评估 |
+| `find_dependencies` 不再列出被管理/被排除/插件依赖 | 2.8.0 的预期行为：Maven 结果只含模块自身直接依赖；`dependencyManagement`、`<exclusions>`、profile 依赖与 POM 插件依赖已故意排除，请查 POM 源码 |
+| `search_config` 返回了命中文件里所有键的条目 | 2.8.0 的预期行为：`content` 是整份文件原文，任一命中会返回该文件所有条目；按 `key` 过滤，并用 `limit`/`offset`/`next_offset` 翻页（`total` 是真正的 `COUNT(*)`） |
+| 出现 JSON-RPC 错误「…参数无效…」而不是工具结果 | 2.8.0 严格校验参数：读取 `error.message` 并修正参数（如 `limit` 必须为正整数，`find_dependencies` 的 `dep_type` 必须是 `POM` 或 `GRADLE`）。这是 JSON-RPC 顶层 `error` 对象，不是 `result.isError` |
+| 把 `1`/`0` 写进布尔项后出现 `config_error` | 2.8.0 起 YAML 布尔项严格拒绝未加引号的 `1`/`0`（unquoted，裸写 1/0）；请写 `true`/`false`（确需字符串则加引号），再检查状态/重建 |
 | 面板显示「不可用/未知」 | 核心新鲜度无法确认，不要当作已就绪；查运行中任务/控制面状态，必要时重建 |
 | WAL 待合并量非零 | 这是增量索引后的正常状态，不表示索引损坏；点「合并 WAL」或等下一次全量重建由核心自动收尾。`partial`/忙时稍后重试；主库空闲页需深度压缩才会缩小 |
-| 原生下载按钮禁用 | 本版尚未接入并验证上游 2.7.0 原生归档，因此托管下载保持禁用。使用 Java 21+，或自行准备可见的 2.2.0+ `jindexer` 填 `nativePath`（新证据需要 2.6.3+，2.7.0 新增工具与字段需要 2.7.0+）；2.1.1 原生程序不兼容 |
+| 原生下载按钮禁用 | 本版尚未接入并验证上游 2.8.0 原生归档，因此托管下载保持禁用。使用 Java 21+，或自行准备可见的 2.2.0+ `jindexer` 填 `nativePath`（新证据需要 2.6.3+，2.7.0 新增工具与字段需要 2.7.0+）；2.1.1 原生程序不兼容 |
 | 报 Java 版本不足 | 安装 JDK 21+，把 `javaPath` 指向它或修正 `JAVA_HOME` |
 | 工具没有出现 | 确认已跟踪工作区且运行时可用；保存或勾选后会自动热应用 MCP |
 | `reindex` 返回 accepted 但尚未完成 | 正常：用 `index_status` 的 `job.status` 或面板查看进度；无需重复 reindex |
