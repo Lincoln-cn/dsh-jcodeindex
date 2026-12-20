@@ -155,7 +155,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.4' },
+  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.5' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')

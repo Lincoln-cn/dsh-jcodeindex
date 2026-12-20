@@ -6,7 +6,9 @@
 
 索引与查询都在本机完成，不调用大模型，也不需要账号。**正常使用不联网**。
 
-## 0.7.4 提供什么
+## 0.7.5 提供什么
+
+- **随包技能加入证据驱动的审计方法（0.7.5，audit playbook）**：`jcodeindex` 技能新增一套基于现有 2.6.4 工具的专项审计流程——先以新鲜索引和完整 AST 用法证据为闸门；把 `detect_dead_code` 候选从 medium、uncertain 逐层筛到 `used_only_by_tests`；不只找零调用，也主动寻找“读取侧活跃、写入侧零调用”的读写不对称；每条结论都反查生产调用面、框架/反射入口、真实消费方和历史处置。插件运行逻辑、MCP 工具清单和随包 2.6.4 核心均未改动。
 
 - **JCodeIndex 2.6.4 核心（随包）**：`vendor/java-code-indexer-2.6.4.jar`，Java 21+ 直接运行。MCP 服务器同时托管**唯一**的索引调度器；启动参数 `--no-auto-index-on-start` 避免插件另起进程，MCP `reindex` 与面板共享同一个后台任务表。单项目仍为 31 个工具，多项目为 33 个。2.6.4 是纯性能版本：新增精确符号名索引、逐文件引用缓存与批量引用写入，大型项目全量索引实测约 21 倍提速；不改变工具、字段、配置、HTTP 端点或索引格式（仍为 4）。既有 2.6.3 输出与证据语义完整保留：默认紧凑输出与完整输出、统一分页/字段裁剪/体积预算、AST 用法证据和校准后的死代码候选；`reindex` 报告 `warnings`、`errors`（含 Java 解析错误）与 `ast_usage_pending_files`，项目状态含 `ast_usage_complete`，证据不完整时候选降级为 `uncertain`。从 2.6.3 升级到 2.6.4 **无需重建索引**，旧格式 4 库在首次启动时自动补建辅助索引。
 - **更适合模型的输出与证据**：内核提供 `detail:"compact"` 默认截断、`hint_codes`、`context_truncated` 与 `detail:"full"` 完整值；列表型工具支持 `offset/limit/fields/max_result_bytes`，多列表工具按 `pagination.<list>.next_offset` 分开续页。`find_references` 新增 `evidence_mode:symbol_usages`、`resolution:exact|ambiguous` 与 `basis`（`+subtype_dispatch` 为启发式）；`detect_dead_code` 区分确定证据缺失的 `dead_code[]` 与默认折叠的 `uncertain[]`（`include_uncertain:true`），并报告 `unresolved_usages/external_usages`。随包技能已按这些语义重写。

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5 — 2026-12-20
+
+- **更新随包 `jcodeindex` 技能：新增证据驱动的专项审计流程**。基于 JCodeIndex 2.6.4 的真实审计反馈，补充“索引闸门 → 候选分层 → 读写不对称 → 四类反查”的方法：先确认 `health` / `index_status` 的新鲜度、AST 证据完整性和待重试文件，证据不完整时不把零引用写成缺陷；`detect_dead_code` 候选先看 medium，再用 `include_uncertain=true` 优先审查 `used_only_by_tests`，对注解字符串、文本提及和歧义证据逐条核实；除零调用外主动寻找读取路径活跃但写入/记录/缓存入口零调用的半接线组件；每条结论交叉核对生产引用、框架/反射/SPI 入口、真实消费方与历史 issue（含只修一半的遗留）。同时写明工具边界：路由存在不代表权限放行，配置追踪覆盖不到未绑定 YAML 键或零读取 getter，接口实现分析可能漏掉代理/工厂产物；并说明 `summary.usage_evidence_complete` 与 `index_status.ast_usage_complete` 的区别。技能仍保留常规查询的轻量路径与按需加载约束，不增加第二个技能。
+- **插件能力与核心不变**：这是技能与文档更新；MCP 工具名与单/多项目 31/33 工具数、设置卡片、代码索引面板、控制协议和索引语义均无改动，随包核心仍为 JCodeIndex 2.6.4（`vendor/java-code-indexer-2.6.4.jar`，校验值同 0.7.4）。给引擎方的改进建议（框架/反射误报单独分类、读写不对称报告、候选附带生产/测试引用数、未绑定 YAML 键检测、更稳健的工作区脏文件摘要等）记录为后续核心方向，不在本版伪装成已提供的能力。
+- **版本与校验同步**：包版本、运行时下载 User-Agent、冒烟客户端标识、对应测试期望与包自检规则更新到 0.7.5；自检新增技能中审计流程关键词的守门检查。
+- **验证**：插件 `npm test` **91** 项全部通过（`fail 0`）；`node scripts/check-package.mjs` **98** 项全部通过；自检守门新增对专项审计关键词、0.7.5 版本与中英文 README 审计说明的检查。插件运行代码与随包核心版本未变，本次未重新发布或重跑核心测试。
+
 ## 0.7.4 — 2026-12-20
 
 - **升级内置核心到 JCodeIndex 2.6.4**（`vendor/java-code-indexer-2.6.4.jar`）。随包 JAR 是 [v2.6.4 官方 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.6.4) 的原始资产：**25,605,929** 字节，SHA-256 `b8f0982ce6ad72fc621987e79469d29d06042ffc7ae314f57e4f8e5a7f21f602`，与官方 `checksums-2.6.4.sha256` 一致；`--version` 输出 `java-code-indexer v2.6.4`。

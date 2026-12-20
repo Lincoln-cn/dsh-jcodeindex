@@ -188,7 +188,8 @@ if (skillText) {
     check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
   check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
   check('SKILL.md 说明 Java/原生运行时、工作区与 2.6.3 新鲜度、输出整形、证据和 WAL 契约', ['runtimeMode', 'GraalVM', '工作区', '31', '33', 'find_conditional_beans', 'trace_config_key', 'job_id', 'index_notice', '2.6.3', 'resolution', 'ambiguous', 'include_uncertain', 'detail:"full"', 'next_offset', 'index_format_version', 'scope_changed', 'config_error', 'walBytes'].every((token) => body.includes(token)))
-  check('SKILL.md 包含真实项目的结果边界、按需加载与本地降噪护栏', body.includes('只生成待核查候选') && body.includes('没有明确假设和 overrides') && body.includes('通常 4–8 个') && body.includes('exclude_patterns'))
+    check('SKILL.md 包含真实项目的结果边界、按需加载与本地降噪护栏', body.includes('只生成待核查候选') && body.includes('没有明确假设和 overrides') && body.includes('通常 4–8 个') && body.includes('exclude_patterns'))
+    check('SKILL.md 包含 0.7.5 专项审计漏斗、读写不对称与四类反查护栏', ['专项审计', 'summary.usage_evidence_complete', 'used_only_by_tests', '读写不对称', 'git grep -n -F', '框架/反射入口', '历史处置', 'find_implementations', 'prod_refs/test_refs'].every((token) => body.includes(token)))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }
@@ -202,7 +203,7 @@ check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
-    check(`${readme} 非空并包含安装与配置说明、0.7.4 的 2.6.4 性能更新与 2.6.x 输出整形/证据/格式4/WAL`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode') && text.includes('0.7.4') && text.includes('2.6.4') && text.includes('2.6.3') && text.includes('index_format_version') && text.includes('pagination.') && text.includes('include_uncertain') && text.includes('stale') && text.includes('scope_changed') && text.includes('config_error') && text.includes('walBytes') && text.includes(pkg.version))
+    check(`${readme} 非空并包含安装与配置说明、0.7.5 的审计技能更新与 2.6.4/2.6.x 契约`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode') && text.includes('0.7.5') && text.includes('2.6.4') && text.includes('2.6.3') && text.includes('index_format_version') && text.includes('pagination.') && text.includes('include_uncertain') && text.includes('stale') && text.includes('scope_changed') && text.includes('config_error') && text.includes('walBytes') && text.includes('audit') && text.includes(pkg.version))
   }
 }
 

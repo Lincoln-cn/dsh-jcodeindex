@@ -1,6 +1,6 @@
 ---
 name: jcodeindex
-description: 使用 JCodeIndex 本地索引理解和导航 Java/Spring 项目：查找符号定义、引用证据、调用图、接口路由、Bean 依赖、条件 Bean、配置键追踪、相关测试与代码度量。当任务涉及 Java 代码库、跨文件定位调用关系、排查路由或依赖，或需要比纯文本搜索更结构化的结果时使用；工具以 mcp__jcodeindex__ 为前缀。
+description: 使用 JCodeIndex 本地索引理解和导航 Java/Spring 项目：查找符号定义、引用证据、调用图、接口路由、Bean 依赖、条件 Bean、配置键追踪、相关测试与代码度量，并在死代码清理、半接线组件和配置审计中给出有证据的筛选流程。当任务涉及 Java 代码库、跨文件定位调用关系、排查路由或依赖、评估零引用候选或需要比纯文本搜索更结构化的结果时使用；工具以 mcp__jcodeindex__ 为前缀。
 ---
 # JCodeIndex 代码索引使用指南
 
@@ -24,7 +24,22 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 3. **按任务选工具**：见速查。若普通查询返回 `index_notice`，先读其 `state/indexing/message`：可能旧格式、过期或后台索引中，这时结果可能不完整，应等待/重建后再确认；2.6.3 的 `index_notice` 还会带 `ast_usage_version`/`ast_usage_complete`/`ast_usage_pending_files`，为 `ast_usage_missing`/`ast_usage_incomplete` 时先完成 AST 用法回填/重试；**空结果不能证明没有引用或调用**。
 4. **交叉核对并读源码**：结构结果只是线索，不替代 `read` 或文本搜索。结合 `index_status` 返回的源码版本/时间、查询结果的 `index_notice`、`coverage`、`evidence_mode` 与证据字段判断强度；修改代码或下结论前看真实相关行。**空引用/空调用只能说明索引里没找到，不能证明不存在。** 同一会话复用已确认的结论，避免重复全量扫描。
 
-## 二·五、自 2.6.3 起的统一输出整形与分页
+## 二·五、专项审计：把候选变成有证据的缺陷
+
+> 仅在用户要求死代码清理、半接线组件排查、配置审计或健康/监控失真调查时执行。日常定位和修 Bug 仍按上一节的轻量流程；工具输出是线索，不是缺陷清单。
+
+1. **先过索引与证据闸门**：查 `health`/`index_status`，确认 `state:"fresh"`、`indexing:false`、格式 4、`ast_usage_complete:true`、`ast_usage_pending_files` 为空且没有阻塞性解析错误。调用 `detect_dead_code` 后还要看其自身 `summary.usage_status:"complete"` 与 `summary.usage_evidence_complete:true`（`index_status` 用的是 `ast_usage_complete`，两者不要混写）；不满足时先修复错误并 `reindex`，不得把 `uncertain` 或空 `dead_code[]` 写成“没有引用”。**`fresh` 只说明当前检测认为结构索引就绪，不等于提交一致或运行期可达**：默认检测经常依赖 mtime，在切分支、合并、切换 worktree、批量重构或工作区有未提交改动后可能误判；高可信审计要把索引报告的 `head_commit` 等提交信息与 `git rev-parse HEAD`、`git status --porcelain` 对照，不一致或无法确认时先完整重建再下结论。
+2. **分层消费候选**：先读 `summary`、`uncertain_by_reason` 与各列表分页计数，不把整份候选当 bug。`dead_code[]` 里的 medium/public-API 残留先视为集中清理线索，价值通常低于行为缺陷，不要逐条上报。随后用 `include_uncertain:true` 取低置信项，**优先看 `used_only_by_tests`**：生产调用面疑似为零、却有测试守护，可能是生产接线丢失或回归；测试本身不是生产调用证据。`annotation_string_mention`、`text_mention_only`、`self_reference_only`、`ambiguous_usage` 等要逐条读源码，框架/反射/SPEL 常在其中。原因集合以实际返回为准。
+3. **主动找“读写不对称/半接线”**：比整体零调用更高价值的模式是类还活着、读路径被端点/健康检查/前端消费，但写入/记录/缓存/重试入口没有生产调用，导致监控值恒定、健康项虚报或缓存永不更新。可把 `put* / cache* / record* / schedule* / update* / cleanup* / trigger* / publish* / persist*` 及 setter/事件处理当作**检索启发式**（不是死代码判定），对命中的类追问“谁写入、谁读取、读出的值给谁看、消费方实际看到什么”。若读侧也无真实消费方，不要升格成用户可见缺陷。`find_usages` 可辅助看字段读写，但动态入口仍需人工核对。
+4. **每条候选做四类反查**，工具零结果不代替核实：
+   - **生产调用面**：用 `find_references` 的 `exact` 结果与 `git grep -n -F` 等源码检索交叉，按路径/模块区分主源码、测试、示例和生成物；`ambiguous` 或文本命中只作待核实线索，最终写清 file:line。
+   - **框架/反射入口**：检查 `@Scheduled`、`@EventListener`、`@Bean`、`@PostConstruct`、`@ConditionalOn*`、`@Profile`、SPI/接口回调、动态代理/工厂、Jackson/record/Lombok 访问器、`@Autowired(required=false)` 注入点、`@Value`/SPEL 字符串，以及 Logback/XML 等外部配置的反射 setter。注解出现只代表候选入口，还要确认条件成立且调用链可达。
+   - **真实消费方与影响**：从注入点/端点映射追到前端、告警或健康检查；说明哪条路径被误导、触发条件与可观察后果。没有消费方的形状按低影响/加固处理，不夸大严重级别。
+   - **历史处置**：仓库使用 GitHub Issues 且 `gh` 可用时，用 `gh issue list --state all --search` 按类名、方法名、配置键、指标名查已开/已关闭问题。旧问题只修了相邻路径时，新报告必须写明遗留关系和仍未覆盖的证据，避免把半修复当新缺陷或重复上报。
+5. **工具边界要明说**：`find_api_routes` 只证明映射存在，不代表放行；权限/过滤器/认证需查 Spring Security 配置并尽可能运行态验证。`find_implementations` 看不到运行期才注册的 `ObjectProvider`、动态代理、工厂/条件 Bean 时不能断言“零实现”。`trace_config_key`/`find_config_bindings` 能找定义、绑定和显式读取，但**发现不了 YAML 中写了却无绑定字段的键**，也不会自动证明 getter 被消费；需核对 YAML 祖先链、绑定字段与实际读取点，区分“能设/能回显”和“有人用”。`search_symbols`/`find_symbol` 找定义快，`@Value` 字符串、XML、YAML 和反射名字仍用 `git grep` 或配置搜索补查。
+6. **报告与降噪**：候选多时用 `detail:"compact"`、`fields`、小 `limit`、`max_result_bytes` 与各列表 `next_offset` 分批；若宿主把大结果落盘，用脚本只提取名称、计数、原因与分页游标，不依赖被截断的屏幕摘要或凭印象拼数量。上 issue 只写通过四类反查的项：环境/核心版本、索引状态、精确证据位置、为何不是框架/测试使用、影响路径、历史关联与建议验证方式。2.6.4 本身尚不输出逐候选的 `prod_refs/test_refs`、不做读写不对称分类、也不自动发现未绑定 YAML 键，这些缺口需要人工反查，不要编造字段或能力。
+
+## 二·六、自 2.6.3 起的统一输出整形与分页
 
 - **先选 `detail`**：多数列表工具默认 `detail:"compact"`，为省上下文会把较长的 `context` / `content`（约 160 字符）截断，并加 `context_truncated:true`（若出现于返回）与 `hint_codes`。`hint_codes` 是稳定的机器提示码，可据此调整下一次调用，不要把截断片段当成完整源码。需要看完整上下文、完整调用表达式或候选的 `basis` 等证据时，传 `detail:"full"`；`find_symbol` 的 `include_context` 等专用参数仍按其 schema。不要无条件全量 `full`，只对真正要读的记录取完整值或翻页。
 - **项目字段裁剪**：列表项只要少数字段时传 `fields:["name","file","line",...]`（具体可裁字段以该工具 schema 为准）；同时仍需 `detail` 决定保留字段的完整值。`include_context:false` 等工具专用精简开关可叠加使用。
@@ -33,7 +48,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 ## 三、工具速查（原始名 → 用途与关键参数）
 
-> 实际参数/可选值以本轮工具 JSON Schema 为准。下列列表型查询通常都支持二·五节的 `offset/limit/detail/fields` 与统一分页返回。
+> 实际参数/可选值以本轮工具 JSON Schema 为准。下列列表型查询通常都支持二·六节的 `offset/limit/detail/fields` 与统一分页返回。
 
 ### 项目与索引
 - `list_projects`：列出项目（仅多项目）。

@@ -283,7 +283,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
       requests += 1
   assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.6.4/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/0.7.4')
+  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/0.7.5')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })
