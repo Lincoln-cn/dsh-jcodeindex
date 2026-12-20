@@ -65,13 +65,13 @@ window.__ModuleLoader__.load({
       'toolLoading.recommended': '推荐',
       'toolLoading.onDemand.desc': '工具默认不占用每轮上下文；模型先调用 mcp__jcodeindex__load_tools，再使用需要的索引工具。',
       'toolLoading.eager.title': '全部加载',
-      'toolLoading.eager.desc': '启动后直接暴露全部索引工具（单项目 31 个，多项目 33 个），每轮占用更多上下文。',
+      'toolLoading.eager.desc': '启动后直接暴露全部索引工具（单项目 32 个，多项目 34 个），每轮占用更多上下文。',
       'advanced.summary': '高级设置',
       'advanced.javaPath.label': 'Java 21+ 可执行文件',
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-  'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.6.4',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.7.0',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -133,13 +133,13 @@ window.__ModuleLoader__.load({
       'toolLoading.recommended': 'Recommended',
       'toolLoading.onDemand.desc': 'Tools take no per-turn context by default. The model first calls mcp__jcodeindex__load_tools, then uses the index tools it needs.',
       'toolLoading.eager.title': 'Load all tools',
-      'toolLoading.eager.desc': 'Exposes every index tool immediately (31 in single-project mode, 33 in multi-project mode), using more context on every turn.',
+      'toolLoading.eager.desc': 'Exposes every index tool immediately (32 in single-project mode, 34 in multi-project mode), using more context on every turn.',
       'advanced.summary': 'Advanced settings',
       'advanced.javaPath.label': 'Java 21+ executable',
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-  'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.6.4',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.7.0',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -373,6 +373,10 @@ window.__ModuleLoader__.load({
       'panel.fresh.astUsageIncompleteFallback': '部分 Java 文件的 AST 用法提取失败：引用证据不完整，空引用结果与死代码结论不可信。请查看下方解析错误，修复后重建索引；增量索引会定向重试。',
       'panel.fresh.astUsageEvidenceIncomplete': 'AST 用法证据不完整：引用结果与死代码结论不可信，空引用结果不能当作没有引用。请重建索引完成 AST 用法回填。',
       'panel.fresh.pendingSample': '待重试文件示例：{files}',
+      'panel.fresh.worktreeChanged': '工作区脏文件摘要与建索引时不一致：已有未提交或未索引的改动，引用与符号结果可能落后于当前工作区。请重建索引。',
+      'panel.fresh.worktreeIndexed': '建索引时的脏文件：{count} 个',
+      'panel.fresh.worktreeCurrent': '当前脏文件：{count} 个',
+      'panel.commitLine': '核心提交信息：{line}',
       'panel.storage.title': '索引存储明细',
       'panel.storage.db': '主库', 'panel.storage.wal': 'WAL 待合并', 'panel.storage.shm': 'SHM', 'panel.storage.total': '物理总占用', 'panel.storage.freeEstimate': '主库空闲页估算',
       'panel.storage.walHint': 'WAL 是预写事务日志：待合并量非零是正常现象，合并并截断后可释放其中的帧。', 'panel.storage.freeHint': '空闲页需要核心执行深度压缩（VACUUM）才会释放；清理 WAL 不会缩小主库。',
@@ -431,6 +435,10 @@ window.__ModuleLoader__.load({
       'panel.fresh.astUsageIncompleteFallback': 'AST usage extraction failed for some Java files: reference evidence is incomplete, so empty reference results and dead-code conclusions are unreliable. Review the parse errors below and rebuild after fixing them; the next incremental index retries these files.',
       'panel.fresh.astUsageEvidenceIncomplete': 'AST usage evidence is incomplete: reference results and dead-code conclusions are unreliable, and empty results do not prove there are no references. Rebuild the index to backfill AST usage evidence.',
       'panel.fresh.pendingSample': 'Files pending retry (sample): {files}',
+      'panel.fresh.worktreeChanged': 'The workspace dirty-file digest differs from the one recorded when indexing: there are uncommitted or unindexed changes, so reference and symbol results may lag behind the working tree. Rebuild the index.',
+      'panel.fresh.worktreeIndexed': 'Dirty files when indexed: {count}',
+      'panel.fresh.worktreeCurrent': 'Dirty files now: {count}',
+      'panel.commitLine': 'Core commit info: {line}',
       'panel.storage.title': 'Index storage details',
       'panel.storage.db': 'Main database', 'panel.storage.wal': 'WAL to checkpoint', 'panel.storage.shm': 'SHM', 'panel.storage.total': 'Physical total', 'panel.storage.freeEstimate': 'Free-page estimate',
       'panel.storage.walHint': 'WAL is the write-ahead transaction log. A non-zero pending size is normal; checkpointing and truncating can release its frames.', 'panel.storage.freeHint': 'Free pages require an explicit VACUUM to release; a WAL cleanup does not shrink the main database.',
@@ -2048,6 +2056,13 @@ window.__ModuleLoader__.load({
       if (project.state === 'stale' && detection === 'scope_changed') {
         return t('panel.fresh.scopeChanged') + (reason ? `\n${t('panel.fresh.detail', { reason })}` : '')
       }
+      if (project.state === 'stale' && detection === 'worktree_changed') {
+        const lines = []
+        if (freshness.indexedWorktreeDirtyFiles != null) lines.push(t('panel.fresh.worktreeIndexed', { count: freshness.indexedWorktreeDirtyFiles }))
+        if (freshness.currentWorktreeDirtyFiles != null) lines.push(t('panel.fresh.worktreeCurrent', { count: freshness.currentWorktreeDirtyFiles }))
+        if (reason) lines.push(t('panel.fresh.detail', { reason }))
+        return t('panel.fresh.worktreeChanged') + (lines.length > 0 ? `\n${lines.join('\n')}` : '')
+      }
       if (project.state === 'stale' && detection === 'legacy') {
         return t('panel.fresh.legacy') + (reason ? `\n${t('panel.fresh.detail', { reason })}` : '')
       }
@@ -2337,6 +2352,10 @@ window.__ModuleLoader__.load({
             h('strong', null, freshnessText),
           )
         }
+        const commitLineText = typeof viewFreshness.commitLine === 'string' ? viewFreshness.commitLine.trim() : ''
+        const commitNode = commitLineText
+          ? h('div', { className: 'jci-index-note jci-index-commit', style: { overflowWrap: 'anywhere' } }, h('span', { className: 'jci-mono' }, t('panel.commitLine', { line: commitLineText })))
+          : null
         if (jobNode && job) {
           const remarks = jobDiagnostics(job)
           const remarkBlocks = [
@@ -2401,6 +2420,7 @@ window.__ModuleLoader__.load({
             ),
           ),
           freshnessNode,
+          commitNode,
           h('dl', { className: 'jci-index-metrics' },
             metric(t('panel.symbols'), stats.available ? stats.symbols : t('panel.unknown')),
             metric(t('panel.files'), stats.available ? stats.files : t('panel.unknown')),

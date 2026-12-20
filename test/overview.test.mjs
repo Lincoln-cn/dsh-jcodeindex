@@ -87,7 +87,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '2.6.4')
+  assert.equal(result.version, '2.7.0')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
@@ -346,7 +346,7 @@ test('2.6.3 的 AST 用法证据元数据进入 overview freshness，证据不�
     errors: ['src/Broken.java: 解析失败'], warnings: ['解析器提示'], ast_usage_pending_files: ['src/Broken.java'],
   }
   const coreOverview = {
-    version: '2.6.4', mode: 'multi', default_project: 'ok',
+    version: '2.7.0', mode: 'multi', default_project: 'ok',
     projects: [
       base('ok', {}),
       base('missing', { state: 'stale', detection: 'ast_usage_missing', ast_usage_version: null, ast_usage_complete: false, ast_usage_pending_files: null, notice: '缺少 AST 用法证据，请重建索引' }),
@@ -369,7 +369,7 @@ test('2.6.3 的 AST 用法证据元数据进入 overview freshness，证据不�
   t.after(() => center.dispose())
   const view = await center.dispatch({ action: 'overview' })
   assert.equal(view.ok, true)
-  assert.equal(view.version, '2.6.4')
+  assert.equal(view.version, '2.7.0')
   assert.deepEqual(view.projects.map((project) => project.state), ['ready', 'stale', 'stale', 'indexing'])
 
   const [okProject, missingProject, pendingProject, indexingProject] = view.projects
@@ -404,4 +404,78 @@ test('2.6.3 的 AST 用法证据元数据进入 overview freshness，证据不�
   // 后台索引进行中：即使 AST 元数据暂不完整也呈现“索引中”，不判失败。
   assert.equal(indexingProject.state, 'indexing')
   assert.equal(indexingProject.job.state, 'running')
+})
+
+test('2.7.0 的工作区摘要、脏文件计数与核心提交行进入 overview freshness，并透传 worktree_changed 过期判定', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-270-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dirs = {}
+  for (const name of ['top', 'health']) {
+    dirs[name] = join(root, name)
+    mkdirSync(dirs[name])
+  }
+  const base = (name, extra) => ({
+    name, root: dirs[name], state: 'fresh', detection: 'git_commit_and_mtime', indexing: false, symbols: 5, files: 2, chunks: 7,
+    index_format_version: 4, ast_usage_version: '1', ast_usage_expected_version: '1', ast_usage_complete: true,
+    ast_usage_pending_files: 0, ast_usage_pending_sample: [], ...extra,
+  })
+  const coreOverview = {
+    version: '2.7.0', mode: 'multi', default_project: 'top',
+    projects: [
+      // index_status 顶层直接带工作区字段（git 工作区）。
+      base('top', {
+        index_worktree_digest: 'aaaa1111', current_worktree_digest: 'bbbb2222',
+        indexed_worktree_dirty_files: 1, current_worktree_dirty_files: 3,
+        index_commit_line: ' 索引对应提交 abc1234（脏文件 1 个/摘要 aaaa1111） vs 当前 HEAD def5678（脏文件 3 个/摘要 bbbb2222） ',
+      }),
+      // health.project_stats[] 只在 health 对象里给出这些字段；detection=worktree_changed 表示脏摘要已偏离。
+      base('health', {
+        state: 'stale', detection: 'worktree_changed',
+        health: {
+          index_worktree_digest: 'cccc3333', current_worktree_digest: 'dddd4444',
+          indexed_worktree_dirty_files: 4, current_worktree_dirty_files: 6,
+          index_commit_line: '索引对应提交 abc1234（脏文件 4 个/摘要 cccc3333） vs 当前 HEAD def5678（脏文件 6 个/摘要 dddd4444）',
+          message: '工作区有未入索引的改动',
+        },
+        notice: '工作区摘要变化，请重建索引',
+      }),
+    ],
+  }
+  const raw = normalizeConfig({
+    runtimeMode: 'java', javaPath: join(root, 'fake-java.exe'),
+    projects: ['top', 'health'].map((name) => ({ name, root: dirs[name] })),
+  })
+  const options = {
+    env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'),
+    probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }),
+    runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
+    spawn: () => { throw new Error('overview must not spawn a CLI process') },
+    coreClient: { overview: async () => coreOverview },
+  }
+  const center = createControlCenter({}, raw, null, options)
+  t.after(() => center.dispose())
+  const view = await center.dispatch({ action: 'overview' })
+  assert.equal(view.ok, true)
+  assert.equal(view.version, '2.7.0')
+  assert.deepEqual(view.projects.map((project) => project.state), ['ready', 'stale'])
+
+  const [topProject, healthProject] = view.projects
+  const top = topProject.freshness
+  assert.equal(top.indexWorktreeDigest, 'aaaa1111')
+  assert.equal(top.currentWorktreeDigest, 'bbbb2222')
+  assert.equal(top.indexedWorktreeDirtyFiles, 1)
+  assert.equal(top.currentWorktreeDirtyFiles, 3)
+  assert.equal(top.commitLine, '索引对应提交 abc1234（脏文件 1 个/摘要 aaaa1111） vs 当前 HEAD def5678（脏文件 3 个/摘要 bbbb2222）')
+  assert.equal(top.detection, 'git_commit_and_mtime')
+
+  const health = healthProject.freshness
+  assert.equal(healthProject.state, 'stale')
+  assert.equal(health.detection, 'worktree_changed')
+  assert.equal(health.indexWorktreeDigest, 'cccc3333')
+  assert.equal(health.currentWorktreeDigest, 'dddd4444')
+  assert.equal(health.indexedWorktreeDirtyFiles, 4)
+  assert.equal(health.currentWorktreeDirtyFiles, 6)
+  assert.match(health.commitLine, /脏文件 4 个\/摘要 cccc3333.*脏文件 6 个\/摘要 dddd4444/)
+  assert.match(health.reason, /工作区有未入索引的改动/)
+
 })

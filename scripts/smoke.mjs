@@ -4,8 +4,8 @@
 //   single-project mode and multi-project mode (generated workspace config).
 // Run: npm run smoke
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -155,7 +155,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.5' },
+  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.6' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
@@ -224,7 +224,7 @@ async function reindexWithRetry(client, args) {
 }
 
 const EXPECTED_TOOLS = [
-  'complexity_report', 'detect_dead_code', 'find_annotations', 'find_api_routes', 'find_bean_sources',
+  'audit_config_tree', 'complexity_report', 'detect_dead_code', 'find_annotations', 'find_api_routes', 'find_bean_sources',
   'find_by_annotation', 'find_circular_deps', 'find_conditional_beans', 'find_config_bindings', 'find_dependencies',
   'find_implementations', 'find_overrides', 'find_references', 'find_related_tests', 'find_route',
   'find_symbol', 'find_usages', 'get_bean_dependencies', 'get_bean_dependents', 'get_call_graph',
@@ -259,7 +259,8 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     '}',
     '',
   ].join('\n'))
-  writeFixture(demoDir, 'src/main/java/com/example/demo/Calculator.java', [
+  const calculatorRel = 'src/main/java/com/example/demo/Calculator.java'
+  const calculatorSource = [
     'package com.example.demo;',
     '',
     'public class Calculator {',
@@ -268,7 +269,8 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     '    }',
     '}',
     '',
-  ].join('\n'))
+  ].join('\n')
+  writeFixture(demoDir, calculatorRel, calculatorSource)
   writeFixture(demoDir, 'src/main/resources/application.yml', [
     'server:',
     '  port: 8080',
@@ -276,6 +278,12 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     '  greeting: hello',
     '',
   ].join('\n'))
+  // 2.7.0 的 git 工作区摘要只在真实 git 仓库里有值；索引目录必须被忽略，否则索引自身的写入会被计入脏文件。
+  writeFixture(demoDir, '.gitignore', ['.jindexer/', ''].join('\n'))
+  execFileSync('git', ['init', '-q'], { cwd: demoDir, stdio: 'ignore' })
+  execFileSync('git', ['add', '-A'], { cwd: demoDir, stdio: 'ignore' })
+  execFileSync('git', ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', 'commit', '-q', '-m', 'init'], { cwd: demoDir, stdio: 'ignore' })
+  const headShort = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: demoDir, encoding: 'utf8' }).trim()
 
   const plan = resolveLaunchPlan(
     { projectRoot: demoDir, jarPath: BUNDLED_JAR, javaPath },
@@ -295,12 +303,26 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.equal(names.length, expectedSingle.length, `单项目 tools/list 数量不符：实际 ${names.length}，预期 ${expectedSingle.length}`)
     for (const expected of expectedSingle) assert.ok(names.includes(expected), `单项目 tools/list 缺少工具 ${expected}`)
     for (const tool of list.tools) assert.equal(typeof tool.inputSchema?.type, 'string', `工具 ${tool.name} 应带 inputSchema`)
+    // 2.7.0：33→34 工具，新增 audit_config_tree；detect_dead_code 有 export，但没有两个 include_* 开关（两列表始终返回）。
+    const deadTool = list.tools.find((tool) => tool.name === 'detect_dead_code')
+    const deadProps = deadTool?.inputSchema?.properties ?? {}
+    assert.ok('export' in deadProps, 'detect_dead_code 应支持 2.7.0 的 export 参数')
+    assert.ok('include_uncertain' in deadProps, 'detect_dead_code 应保留 include_uncertain 参数')
+    assert.equal('include_framework_usage' in deadProps, false, '2.7.0 没有 include_framework_usage 参数（framework_usage 始终返回）')
+    assert.equal('include_read_write_asymmetry' in deadProps, false, '2.7.0 没有 include_read_write_asymmetry 参数（read_write_asymmetry 始终返回）')
+    const auditTool = list.tools.find((tool) => tool.name === 'audit_config_tree')
+    assert.ok(auditTool && auditTool.inputSchema?.type === 'object', '2.7.0 应暴露 audit_config_tree 工具')
     console.log(`✓ 单项目 tools/list 返回 ${names.length} 个工具（均为 JCodeIndex 原始名，无 mcp__ 前缀；多项目专属的 ${MULTI_PROJECT_ONLY_TOOLS.join('、')} 不出现）`)
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-  assert.equal(health.version, '2.6.4')
+    assert.equal(health.version, '2.7.0')
     assert.equal(health.projects, 1)
+    const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
+    assert.ok(healthStats, 'health.project_stats 应含项目条目')
+    assert.equal(typeof healthStats.index_commit_line, 'string', '2.7.0 health.project_stats[] 应含 index_commit_line')
+    assert.equal('index_commit_line' in health, false, 'health 顶层不带 index_commit_line（位于 project_stats[]/index_notice）')
+    // 未建索引时工作区摘要为空，核心（Gson）会省略 null 字段：此处不要求四个观测键存在，只确认不会误报就绪。
 
     await callTool(client, 'index_status')
     const reindexed = await reindexWithRetry(client, {})
@@ -325,6 +347,27 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.equal(status.ast_usage_complete, true, `ast_usage_complete=${status.ast_usage_complete}`)
     assert.equal(status.ast_usage_pending_files, 0, `ast_usage_pending_files=${status.ast_usage_pending_files}`)
     assert.ok(Array.isArray(status.ast_usage_pending_sample) && status.ast_usage_pending_sample.length === 0, 'ast_usage_pending_sample 应为空数组')
+    // 2.7.0 工作区摘要只读观测字段与提交行（git fixture 的干净工作区：建索引与当前摘要一致、脏文件数为 0）。
+    // 注意：indexed_worktree_dirty_files 在干净工作区时核心不返回（Gson 省略 null），只断言其缺省或为数字。
+    assert.equal(typeof status.index_worktree_digest, 'string', '2.7.0 index_status 应含 index_worktree_digest')
+    assert.equal(typeof status.current_worktree_digest, 'string', '2.7.0 index_status 应含 current_worktree_digest')
+    assert.equal(status.index_worktree_digest, status.current_worktree_digest, '干净工作区的建索引摘要应与当前一致')
+    assert.equal(status.current_worktree_dirty_files, 0, `干净工作区 current_worktree_dirty_files=${status.current_worktree_dirty_files}`)
+    assert.ok(status.indexed_worktree_dirty_files == null || typeof status.indexed_worktree_dirty_files === 'number', 'indexed_worktree_dirty_files 应为数字或被核心省略')
+    assert.equal(typeof status.index_commit_line, 'string', '2.7.0 index_status 应含 index_commit_line')
+    assert.ok(status.index_commit_line.includes('索引对应提交'), `index_commit_line 文案不符：${status.index_commit_line}`)
+    assert.ok(status.index_commit_line.includes(headShort), `index_commit_line 应包含当前 HEAD 短 SHA ${headShort}：${status.index_commit_line}`)
+    assert.ok(!status.index_commit_line.includes('索引状态 stale'), `干净工作区不应提示 stale：${status.index_commit_line}`)
+    // 2.7.0 health.project_stats[] 在已建索引后带同一组工作区观测字段。
+    const healthAfter = await callTool(client, 'health')
+    const healthAfterStats = Array.isArray(healthAfter.project_stats) ? healthAfter.project_stats[0] : null
+    assert.ok(healthAfterStats, 'health.project_stats 应含项目条目')
+    for (const key of ['index_worktree_digest', 'current_worktree_digest', 'current_worktree_dirty_files']) {
+      assert.ok(key in healthAfterStats, `2.7.0 health.project_stats[] 应含 ${key}`)
+    }
+    assert.equal(healthAfterStats.index_worktree_digest, healthAfterStats.current_worktree_digest, 'health 干净工作区摘要应一致')
+    assert.equal(healthAfterStats.current_worktree_dirty_files, 0, `health 干净工作区 current_worktree_dirty_files=${healthAfterStats.current_worktree_dirty_files}`)
+    assert.equal(typeof healthAfterStats.index_commit_line, 'string', '2.7.0 health.project_stats[] 应含 index_commit_line')
 
     const search = await callTool(client, 'search_symbols', { query: 'Greeter' })
     assert.ok(Array.isArray(search.symbols) && search.symbols.length > 0, 'search_symbols 应命中 Greeter 相关符号')
@@ -365,6 +408,14 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.equal(deadDefault.summary.usage_status, 'complete', `usage_status=${deadDefault.summary.usage_status}`)
     assert.equal(deadDefault.summary.usage_evidence_complete, true, '证据完整时 usage_evidence_complete 应为 true')
     assert.equal('warning' in deadDefault, false, '证据完整时不应有 usage 不完整 warning')
+    // 2.7.0：framework_usage/read_write_asymmetry 始终返回数组（不是死代码候选），并带各自的 summary 与分页。
+    assert.ok(Array.isArray(deadDefault.framework_usage), 'framework_usage 应始终返回数组')
+    assert.ok(Array.isArray(deadDefault.read_write_asymmetry), 'read_write_asymmetry 应始终返回数组')
+    assert.equal(typeof deadDefault.summary.framework_usage_total, 'number', 'summary.framework_usage_total 应为数字')
+    assert.ok(deadDefault.summary.framework_usage_by_reason && typeof deadDefault.summary.framework_usage_by_reason === 'object', 'summary.framework_usage_by_reason 应为对象')
+    assert.equal(typeof deadDefault.summary.read_write_asymmetry_total, 'number', 'summary.read_write_asymmetry_total 应为数字')
+    assert.ok(deadDefault.pagination?.framework_usage && deadDefault.pagination?.read_write_asymmetry, '两个新列表应有各自分页信息')
+    assert.equal(typeof deadDefault.index_commit_line, 'string', '普通查询结果应带 2.7.0 的 index_commit_line')
     const dead = await callTool(client, 'detect_dead_code', { include_uncertain: true, detail: 'full' }, REQUEST_TIMEOUT_MS, true)
     assert.ok(dead.summary.usages_indexed >= 1, `usages_indexed=${dead.summary.usages_indexed}`)
     assert.equal(typeof dead.summary.unresolved_usages, 'number')
@@ -379,9 +430,78 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.ok(Array.isArray(dead.dead_code) && dead.dead_code.length > 0)
     assert.ok(dead.dead_code.some((item) => item.name === 'Calculator'), '公开 API 无内部引用应作为待复核候选')
     assert.equal(typeof dead.dead_code[0].evidence?.exact_usages, 'number')
+    const deadItem = dead.dead_code.find((item) => item.name === 'Calculator')
+    assert.equal(typeof deadItem.confidence_reason, 'string', '候选应带 2.7.0 的 confidence_reason 说明文字')
+    assert.ok(Array.isArray(deadItem.verify_commands) && deadItem.verify_commands.length === 2, '候选应带两条 verify_commands')
+    assert.ok(deadItem.verify_commands.every((cmd) => /^git grep -n -F /.test(cmd)), `verify_commands 应是 git grep 命令：${clip(JSON.stringify(deadItem.verify_commands))}`)
+    assert.equal(typeof deadItem.evidence?.prod_refs, 'number', 'evidence 应含 2.7.0 的 prod_refs')
+    assert.equal(typeof deadItem.evidence?.test_refs, 'number', 'evidence 应含 2.7.0 的 test_refs')
+    // last_test 无测试证据时为 null，核心（Gson）会省略该字段：undefined 同样表示“无最近测试”。
+    assert.ok(deadItem.evidence?.last_test == null || typeof deadItem.evidence?.last_test === 'string', 'evidence.last_test 应为字符串、null 或省略')
+    for (const item of [...dead.uncertain, ...dead.framework_usage]) {
+      assert.equal(typeof item.confidence_reason, 'string', `条目 ${item.qualified_name ?? item.name} 应带 confidence_reason`)
+      assert.ok(Array.isArray(item.verify_commands), `条目 ${item.qualified_name ?? item.name} 应带 verify_commands`)
+    }
     assert.ok(typeof dead.pagination?.dead_code?.next_offset !== 'undefined' || 'has_more' in dead.pagination?.dead_code)
     assert.ok('uncertain' in dead.pagination, '多列表工具应给出各自的分页信息')
-  console.log(`✓ 2.6.x 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计`)
+    assert.ok('framework_usage' in dead.pagination && 'read_write_asymmetry' in dead.pagination, '四列表工具应给出各自的分页信息')
+    // export:true 写完整报告文件并返回 export 回执（不改变原列表语义）。
+    const exported = await callTool(client, 'detect_dead_code', { limit: 1, export: true }, REQUEST_TIMEOUT_MS, true)
+    assert.ok(exported.export && typeof exported.export.file === 'string' && exported.export.file.length > 0, `export 应返回 file：${clip(JSON.stringify(exported.export))}`)
+    assert.ok(existsSync(exported.export.file), `export.file 应真实存在：${exported.export.file}`)
+    assert.equal(exported.export.bytes, statSync(exported.export.file).size, 'export.bytes 应与文件大小一致')
+    assert.ok(exported.export.lists && ['dead_code', 'uncertain', 'framework_usage', 'read_write_asymmetry'].every((key) => typeof exported.export.lists[key] === 'number'), 'export.lists 应给出四个列表的条数')
+    assert.equal(typeof exported.export.relative_path, 'string', 'export.relative_path 应为字符串')
+    assert.equal(typeof exported.export.hint, 'string', 'export.hint 应为字符串')
+    // 2.7.0：audit_config_tree 全量配置树静态审计（application.yml 的 server.port/app.greeting 无绑定）。
+    const audit = await callTool(client, 'audit_config_tree', { detail: 'full' }, REQUEST_TIMEOUT_MS, true)
+    assert.ok(Array.isArray(audit.unbound_config_keys) && audit.unbound_config_keys.length >= 1, `audit_config_tree 应列出未绑定配置键：${clip(JSON.stringify(audit.summary))}`)
+    assert.ok(Array.isArray(audit.bound_but_unread_fields), 'bound_but_unread_fields 应为数组')
+    assert.equal(typeof audit.summary?.unbound_config_keys_total, 'number', 'audit summary 应含 unbound_config_keys_total')
+    assert.equal(typeof audit.summary?.bound_but_unread_fields_total, 'number', 'audit summary 应含 bound_but_unread_fields_total')
+    assert.ok(audit.summary.unbound_config_keys_total >= audit.summary.unbound_config_keys_returned, 'unbound total 应不小于 returned')
+    assert.equal(typeof audit.coverage, 'string', 'audit 应返回 coverage 限制说明')
+    assert.equal(typeof audit.notice, 'string', 'audit 应返回静态候选 notice')
+    assert.ok(audit.pagination?.unbound_config_keys && audit.pagination?.bound_but_unread_fields, 'audit 两个列表应有各自分页')
+    const unbound = audit.unbound_config_keys[0]
+    assert.equal(unbound.confidence, 'medium', '未绑定键应是 medium 置信候选')
+    assert.equal(unbound.reason, 'no_static_binding_consumer', '未绑定键原因应为 no_static_binding_consumer')
+    assert.equal(typeof unbound.confidence_reason, 'string', '未绑定键应带 confidence_reason')
+    assert.ok(Array.isArray(unbound.verify_commands) && unbound.verify_commands.length > 0, '未绑定键应带 verify_commands')
+    assert.ok(audit.unbound_config_keys.some((item) => item.normalized_key === 'server.port' || item.key === 'server.port' || String(item.key).endsWith('server.port')), `应发现 fixture 的 server.port：${clip(JSON.stringify(audit.unbound_config_keys.map((item) => item.key)))}`)
+
+    // 2.7.0 工作区变更端到端：修改已跟踪文件 → index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）。
+    writeFileSync(join(demoDir, calculatorRel), calculatorSource.replace('return a + b;', 'return a + b + 1;'), 'utf8')
+    let dirtyStatus = null
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      dirtyStatus = await callTool(client, 'index_status', {}, REQUEST_TIMEOUT_MS, true)
+      if (dirtyStatus.state === 'stale' && dirtyStatus.detection === 'worktree_changed') break
+    }
+    assert.equal(dirtyStatus?.state, 'stale', `修改文件后 index_status.state 应为 stale：${clip(JSON.stringify(dirtyStatus))}`)
+    assert.equal(dirtyStatus?.detection, 'worktree_changed', `未提交的工作区修改应被识别为 worktree_changed：detection=${dirtyStatus?.detection}`)
+    assert.equal(typeof dirtyStatus.index_worktree_digest, 'string', 'stale 时应返回建索引时的脏文件摘要')
+    assert.equal(typeof dirtyStatus.current_worktree_digest, 'string', 'stale 时应返回当前脏文件摘要')
+    assert.notEqual(dirtyStatus.index_worktree_digest, dirtyStatus.current_worktree_digest, '工作区变更后建索引摘要与当前摘要应不同')
+    assert.ok(Number(dirtyStatus.current_worktree_dirty_files) >= 1, `current_worktree_dirty_files=${dirtyStatus.current_worktree_dirty_files}`)
+    assert.ok(dirtyStatus.index_commit_line.includes('索引状态 stale'), `stale 时 index_commit_line 应带过期提示：${dirtyStatus.index_commit_line}`)
+    const dirtyHealth = await callTool(client, 'health')
+    const dirtyHealthStats = Array.isArray(dirtyHealth.project_stats) ? dirtyHealth.project_stats[0] : null
+    assert.equal(dirtyHealthStats?.state, 'stale', `工作区变更后 health.project_stats[].state 应为 stale：${dirtyHealthStats?.state}`)
+    assert.equal(dirtyHealthStats?.detection, 'worktree_changed', `工作区变更后 health.project_stats[].detection 应为 worktree_changed：${dirtyHealthStats?.detection}`)
+    assert.ok(Number(dirtyHealth.stale_projects) >= 1, `工作区变更后 health.stale_projects 应 >= 1：${dirtyHealth.stale_projects}`)
+    assert.equal(Number(dirtyHealth.ready_projects), 0, `工作区变更后 health.ready_projects 应为 0：${dirtyHealth.ready_projects}`)
+    assert.equal(typeof dirtyHealthStats?.index_commit_line, 'string', 'health.project_stats[] 应带 index_commit_line')
+    assert.ok(dirtyHealthStats.index_commit_line.includes('索引状态 stale'), `health index_commit_line 应带过期提示：${dirtyHealthStats.index_commit_line}`)
+    // 恢复 fixture 并重建 → 工作区摘要重新一致，恢复 fresh。
+    writeFileSync(join(demoDir, calculatorRel), calculatorSource, 'utf8')
+    const reindexedAfterDirty = await reindexWithRetry(client, {})
+    assert.equal(reindexedAfterDirty.status, 'succeeded', `恢复后重建应成功：${clip(JSON.stringify(reindexedAfterDirty))}`)
+    const recovered = await callTool(client, 'index_status', {}, REQUEST_TIMEOUT_MS, true)
+    assert.equal(recovered.state, 'fresh', `恢复并重建后 index_status.state 应为 fresh：${clip(JSON.stringify(recovered))}`)
+    assert.equal(recovered.index_worktree_digest, recovered.current_worktree_digest, '重建后建索引摘要与当前摘要应重新一致')
+  console.log(`✓ 2.6.x/2.7.0 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计；framework_usage=${dead.summary.framework_usage_total}，read_write_asymmetry=${dead.summary.read_write_asymmetry_total}，export=${exported.export.bytes}B；audit_config_tree 未绑定键=${audit.summary.unbound_config_keys_total}（返回 ${audit.summary.unbound_config_keys_returned}），audit.pagination.has_more=${audit.pagination.unbound_config_keys.has_more}`)
+  console.log(`✓ 2.7.0 工作区观测通过：clean snapshot=${status.index_worktree_digest}；修改后 stale/worktree_changed，indexed=${dirtyStatus.index_worktree_digest} vs current=${dirtyStatus.current_worktree_digest}（脏文件 ${dirtyStatus.current_worktree_dirty_files} 个），health stale_projects=${dirtyHealth.stale_projects}/ready_projects=${dirtyHealth.ready_projects}；重建后恢复 fresh`)
 
     const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
     if (client.stray.length > 0) console.warn(`  ! 忽略了 ${client.stray.length} 行非 JSON 输出：${clip(client.stray[0], 120)}`)
@@ -446,6 +566,8 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
     for (const expected of EXPECTED_TOOLS) assert.ok(names.includes(expected), `多项目 tools/list 缺少工具 ${expected}`)
     const symbolTool = list.tools.find((tool) => tool.name === 'search_symbols')
     assert.ok(symbolTool?.inputSchema?.properties?.project, '多项目模式下 search_symbols 应带 project 参数')
+    const auditTool = list.tools.find((tool) => tool.name === 'audit_config_tree')
+    assert.ok(auditTool?.inputSchema?.properties?.project, '多项目模式下 audit_config_tree 应带 project 参数')
     console.log(`✓ 多项目 tools/list 返回 ${names.length} 个工具（含 list_projects、search_all_projects，且工具 schema 带 project 参数）`)
 
     const projects = await callTool(client, 'list_projects')
@@ -470,6 +592,12 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
       assert.equal(entry.ast_usage_complete, true, `${entry.name}.ast_usage_complete=${entry.ast_usage_complete}`)
       assert.equal(entry.ast_usage_pending_files, 0, `${entry.name}.ast_usage_pending_files=${entry.ast_usage_pending_files}`)
     }
+    // 2.7.0：多项目状态条目同样带 index_commit_line（这两个 fixture 不是 git 仓库，工作区摘要为空会被核心省略，不断言键存在）。
+    const alphaStatus = await callTool(client, 'index_status', { project: 'alpha' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(alphaStatus.state, 'fresh', `alpha.index_status.state=${alphaStatus.state}`)
+    assert.equal(typeof alphaStatus.index_commit_line, 'string', '多项目 index_status 应含 index_commit_line')
+    assert.ok(alphaStatus.index_commit_line.includes('索引对应提交'), `多项目 index_commit_line 文案不符：${alphaStatus.index_commit_line}`)
+    assert.ok(!alphaStatus.index_commit_line.includes('索引状态 stale'), `fresh 项目不应提示 stale：${alphaStatus.index_commit_line}`)
 
     const inAlpha = await callTool(client, 'search_symbols', { project: 'alpha', query: 'OrderService' })
     assert.ok(JSON.stringify(inAlpha).includes('OrderService'), 'alpha 项目应命中 OrderService')
@@ -505,7 +633,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.6.4 进程）')
+  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.7.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.7.5",
-  "description": "JCodeIndex 2.6.4 for DeepSeek Harness: a local MCP server, evidence-driven usage skill and audit playbook, settings card and standalone Code Index panel for Java/Spring projects. Bundled core adds compact/full shaping, unified pagination, AST-backed reference evidence and calibrated dead-code candidates, plus freshness, storage, WAL maintenance and progress reporting on Java 21+. The 2.6.4 core is a performance release with identical contracts and index format 4.",
+  "version": "0.7.6",
+  "description": "JCodeIndex 2.7.0 for DeepSeek Harness: a local MCP server, evidence-driven usage skill and audit playbook, settings card and standalone Code Index panel for Java/Spring projects. The bundled core keeps index format 4 and adds 34 tools (audit_config_tree), framework-usage and read/write-asymmetry dead-code lists with export and evidence shortcuts, index_commit_line plus worktree freshness digests, and safer defaults that skip non-Java sources (Kotlin/Scala/Shell) and temp/innerdoc folders unless opted in.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -19,7 +19,7 @@
     "client.js",
     "cordis.patch.yml",
     "skills/jcodeindex/SKILL.md",
-    "vendor/java-code-indexer-2.6.4.jar",
+    "vendor/java-code-indexer-2.7.0.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",
