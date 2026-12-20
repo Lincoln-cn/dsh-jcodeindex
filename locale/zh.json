@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、API 路由、Spring Bean、配置绑定与新鲜度、测试和度量，并通过 jcodeindex 技能自动指导使用。点击左侧「代码索引」可查看真实索引状态、阶段、体积、WAL 与日志，添加工作区、后台重建或合并 WAL；设置页检查 Java 21+ 与 GraalVM，支持 projectRoot、projects、热切换和按需工具。内置 JCodeIndex 2.8.0（格式 4、34 工具契约不变）：依赖查询只列 Maven 自身直接依赖，修正 Gradle 命名参数、作用域与点号属性变量；search_config/find_dependencies 支持真实分页与字面量匹配，非法参数返回顶层 JSON-RPC error，YAML 布尔位严格拒绝未加引号 0/1。默认仍不索引 Kotlin/Scala/Shell 并排除 innerdoc/tmp/temp/.tmp；证据不完整时项目不计入就绪、死代码候选降级为 uncertain。本版未启用官方原生版托管下载，请用 Java 21+ 或兼容 nativePath。"
+    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、API 路由、Spring Bean、配置绑定与新鲜度、测试和度量，并通过 jcodeindex 技能指导使用。点击左侧「代码索引」查看真实索引状态、阶段、体积、WAL 与日志，添加工作区、后台重建或合并 WAL；设置页检查 Java 21+ 与 GraalVM，支持 projectRoot、projects、热切换和按需工具。内置 JCodeIndex 2.9.0（格式 4、34 工具契约不变）：find_dependencies 新增 dep_type:\"IVY\" 与可选 notice，静态解析 ivy.xml、build.xml（不执行 Ant，conf 启发式映射作用域），默认扫描 **/build.xml、**/ivy.xml；修复 YAML 同名叶子行号与 .properties/.env 解析（续行、转义、BOM、空白分隔、export 前缀、行内注释），并严格校验 YAML 布尔位（1/0 非法）。AST 证据须完整；默认不索引 Kotlin/Scala/Shell 并排除 innerdoc/tmp/temp/.tmp；未启用官方原生版托管下载，请用 Java 21+。"
   }
 }

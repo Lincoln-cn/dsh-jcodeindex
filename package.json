@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.7.7",
-  "description": "JCodeIndex 2.8.0 for DeepSeek Harness: a local MCP server, evidence-driven usage skill and audit playbook, settings card and standalone Code Index panel for Java/Spring projects. The bundled core keeps index format 4 and the 34-tool / 26-shaped contract of 2.7.0; this fix release makes find_dependencies report only the Maven project's own direct dependencies, repairs Gradle named arguments, scope mapping and dotted gradle.properties variables, and gives search_config / find_dependencies real SQL pagination with literal %/_/\\ matching, top-level JSON-RPC parameter errors and strict YAML booleans.",
+  "version": "0.8.0",
+  "description": "JCodeIndex 2.9.0 for DeepSeek Harness: a local MCP server, evidence-driven usage skill and audit playbook, settings card and standalone Code Index panel for Java/Spring projects. The bundled core keeps index format 4 and the 34-tool / 26-shaped contract of 2.7.0; this fix release adds static Ant/Ivy dependency parsing (find_dependencies dep_type IVY, optional notice, default build.xml/ivy.xml scanning) and repairs YAML line numbers plus .properties/.env parsing (whitespace separators, comments, line continuations, escapes, BOM, export prefix, inline comments).",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -19,7 +19,7 @@
     "client.js",
     "cordis.patch.yml",
     "skills/jcodeindex/SKILL.md",
-    "vendor/java-code-indexer-2.8.0.jar",
+    "vendor/java-code-indexer-2.9.0.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",

@@ -155,12 +155,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.7' },
+    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.8.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-  assert.equal(result.serverInfo.version, '2.8.0', 'serverInfo.version 应为随包核心 2.8.0')
+  assert.equal(result.serverInfo.version, '2.9.0', 'serverInfo.version 应为随包核心 2.9.0')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -366,6 +366,48 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     '}',
     '',
   ].join('\n'))
+  // 2.9.0：Ant/Ivy 依赖静态解析（不执行 Ant；conf→scope 为启发式；缺 org 回退 info.organisation；revConstraint 为 rev 的别名）。
+  writeFixture(demoDir, 'ivy.xml', [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<ivy-module version="2.0">',
+    '  <info organisation="com.example.ivy" module="demo"/>',
+    '  <dependencies>',
+    '    <dependency org="org.example.ivy" name="ivy-compile" rev="1.0.0" conf="compile->default(compile)"/>',
+    '    <dependency org="org.example.ivy" name="ivy-test" rev="2.0.0" conf="test->default(*)"/>',
+    '    <dependency org="org.example.ivy" name="ivy-runtime" rev="3.0.0" conf="runtime->default(runtime)"/>',
+    '    <dependency org="org.example.ivy" name="ivy-provided" rev="4.0.0" conf="provided->default"/>',
+    '    <dependency name="ivy-default-org" revConstraint="5.0.0" classifier="tests"/>',
+    '  </dependencies>',
+    '</ivy-module>',
+    '',
+  ].join('\n'))
+  // 2.9.0：YAML 同名叶子键各自精确行号（此前可能串行/取错行）。
+  writeFixture(demoDir, 'src/main/resources/extra.yml', [
+    'first:',
+    '  name: alpha',
+    'second:',
+    '  name: beta',
+    'third: 3',
+    '',
+  ].join('\n'))
+  // 2.9.0：.properties UTF-8 BOM、奇数反斜杠续行（行号取逻辑行起始）、=/: /空白分隔、\\uXXXX 转义。
+  writeFixture(demoDir, 'src/main/resources/application-demo.properties', [
+    '\ufeff# demo properties',
+    'first = hello \\',
+    '    world',
+    'second: 42',
+    'third    spaced',
+    'unicode = \\u4f60\\u597d',
+    '',
+  ].join('\n'))
+  // 2.9.0：.env 小写 export 前缀、未加引号值保留 #frag/#fff、引号内 # 保留、空值得到 ""。
+  writeFixture(demoDir, 'config/demo.env', [
+    'export DEMOURI=https://example.test/#frag',
+    'DEMOCOLOR=#fff',
+    'QUOTEDHASH="#fff" # comment',
+    'DEMOEMPTY=',
+    '',
+  ].join('\n'))
   // 2.7.0 的 git 工作区摘要只在真实 git 仓库里有值；索引目录必须被忽略，否则索引自身的写入会被计入脏文件。
   writeFixture(demoDir, '.gitignore', ['.jindexer/', ''].join('\n'))
   execFileSync('git', ['init', '-q'], { cwd: demoDir, stdio: 'ignore' })
@@ -404,7 +446,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '2.8.0', 'health.version 应为随包核心 2.8.0')
+  assert.equal(health.version, '2.9.0', 'health.version 应为随包核心 2.9.0')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -558,13 +600,14 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.ok(Array.isArray(unbound.verify_commands) && unbound.verify_commands.length > 0, '未绑定键应带 verify_commands')
     assert.ok(audit.unbound_config_keys.some((item) => item.normalized_key === 'server.port' || item.key === 'server.port' || String(item.key).endsWith('server.port')), `应发现 fixture 的 server.port：${clip(JSON.stringify(audit.unbound_config_keys.map((item) => item.key)))}`)
 
-    // 2.8.0：依赖/配置查询与列表分页修复（工具数/字段/索引格式不变；契约仍为 2.7.0 的 34 工具 / 26 整形 / 格式 4）。
+    // 2.8.0/2.9.0：依赖/配置查询与列表分页修复（工具数/字段/索引格式不变；契约仍为 2.7.0 的 34 工具 / 26 整形 / 格式 4）。
     // fixture 的 pom.xml 有 2 个直接依赖（其余为 dependencyManagement/exclusions/profiles/插件依赖）；
     // build.gradle 有 5 个依赖（命名参数 1、runtimeOnly 1、compileOnly 1、testImplementation 1、点号属性版本 1）。
+    // ivy.xml 有 5 个 Ant/Ivy 静态依赖（type=IVY；conf→scope 启发式；1 个缺 org 回退 info.organisation、revConstraint 版本别名、classifier）。
     const depsAll = await callTool(client, 'find_dependencies', { query: '*' }, REQUEST_TIMEOUT_MS, true)
     const depNames = depsAll.dependencies.map((dep) => dep.artifact_id)
-    assert.equal(depsAll.total, 7, `2.8.0 find_dependencies total 应为真实 COUNT(*)=7：${clip(JSON.stringify(depsAll))}`)
-    assert.equal(depsAll.returned, 7, `2.8.0 find_dependencies returned=${depsAll.returned}`)
+    assert.equal(depsAll.total, 12, `2.8.0/2.9.0 find_dependencies total 应为真实 COUNT(*)=12：${clip(JSON.stringify(depsAll))}`)
+    assert.equal(depsAll.returned, 12, `2.8.0/2.9.0 find_dependencies returned=${depsAll.returned}`)
     assert.equal(depsAll.has_more, false, 'find_dependencies 一次取完时 has_more 应为 false')
     assert.ok(depNames.includes('direct-runtime') && depNames.includes('junit-jupiter'), `Maven 直接依赖应返回：${clip(JSON.stringify(depNames))}`)
     for (const excluded of ['excluded-transitive', 'managed-bom-dep', 'profile-only-dep', 'plugin-inner-dep', 'demo-maven-plugin']) {
@@ -581,12 +624,42 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.equal(depByArtifact.get('test-only')?.scope, 'test', '2.8.0 testImplementation 应映射为 test')
     assert.equal(depByArtifact.get('property-version')?.version, '2.10.1', '2.8.0 应解析 gradle.properties 点号变量 ${gson.version}')
     assert.equal(depByArtifact.get('property-version')?.scope, 'compile', 'implementation 带属性版本应映射为 compile')
+    // 2.9.0：ivy.xml 静态解析出的 5 个 IVY 依赖。
+    assert.equal(depsAll.dependencies.filter((dep) => dep.type === 'IVY').length, 5, `2.9.0 应有 5 个 type=IVY 依赖：${clip(JSON.stringify(depsAll.dependencies.map((dep) => [dep.artifact_id, dep.type])))}`)
+    for (const [artifact, scope, version, line] of [
+      ['ivy-compile', 'compile', '1.0.0', 5],
+      ['ivy-test', 'test', '2.0.0', 6],
+      ['ivy-runtime', 'runtime', '3.0.0', 7],
+      ['ivy-provided', 'provided', '4.0.0', 8],
+    ]) {
+      const ivyDep = depByArtifact.get(artifact)
+      assert.equal(ivyDep?.type, 'IVY', `2.9.0 ${artifact} 的 type 应为 IVY：${clip(JSON.stringify(ivyDep))}`)
+      assert.equal(ivyDep?.group_id, 'org.example.ivy', `2.9.0 ${artifact} 的 org 应映射为 group_id`)
+      assert.equal(ivyDep?.scope, scope, `2.9.0 ${artifact} conf 应启发式映射为 ${scope}`)
+      assert.equal(ivyDep?.version, version, `2.9.0 ${artifact} 的 rev 应映射为 version`)
+      assert.equal(ivyDep?.file, 'ivy.xml', `2.9.0 ${artifact} 应来自 ivy.xml`)
+      assert.equal(ivyDep?.line, line, `2.9.0 ${artifact} 的行号应为 ${line}`)
+    }
+    const ivyDefaultOrg = depByArtifact.get('ivy-default-org')
+    assert.equal(ivyDefaultOrg?.group_id, 'com.example.ivy', '2.9.0 缺 org 的 Ivy 依赖应回退到 info.organisation')
+    assert.equal(ivyDefaultOrg?.version, '5.0.0', '2.9.0 revConstraint 应作为 rev 的别名')
+    assert.equal(ivyDefaultOrg?.scope, 'compile', '2.9.0 无 conf 的 Ivy 依赖应默认 compile')
+    assert.equal(ivyDefaultOrg?.classifier, 'tests', '2.9.0 Ivy classifier 应保留')
+    assert.equal(typeof depsAll.notice, 'string', `2.9.0 根存在 ivy.xml 时 find_dependencies 应附 notice：${clip(JSON.stringify(depsAll.notice))}`)
+    assert.ok(depsAll.notice.includes('ivy.xml') && depsAll.notice.includes('静态启发式') && depsAll.notice.includes('不执行 Ant'), `2.9.0 notice 应说明 Ant 静态解析限制：${clip(depsAll.notice)}`)
     const pomDeps = await callTool(client, 'find_dependencies', { dep_type: 'POM' }, REQUEST_TIMEOUT_MS, true)
     assert.equal(pomDeps.total, 2, `2.8.0 dep_type:POM total=${pomDeps.total}`)
     const gradleDeps = await callTool(client, 'find_dependencies', { dep_type: 'GRADLE' }, REQUEST_TIMEOUT_MS, true)
     assert.equal(gradleDeps.total, 5, `2.8.0 dep_type:GRADLE total=${gradleDeps.total}`)
+    const ivyDeps = await callTool(client, 'find_dependencies', { dep_type: 'IVY' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(ivyDeps.total, 5, `2.9.0 dep_type:IVY total=${ivyDeps.total}`)
+    assert.equal(ivyDeps.returned, 5, `2.9.0 dep_type:IVY returned=${ivyDeps.returned}`)
+    assert.ok(ivyDeps.dependencies.every((dep) => dep.type === 'IVY'), '2.9.0 dep_type:IVY 应只返回 IVY 依赖')
+    const depsZero = await callTool(client, 'find_dependencies', { query: 'no-such-dependency', dep_type: 'GRADLE' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(depsZero.total, 0, `2.9.0 无匹配依赖时 total 应为 0：${clip(JSON.stringify(depsZero))}`)
+    assert.ok(String(depsZero.notice ?? '').includes('当前未解析到匹配依赖'), `2.9.0 total=0 且有 Ant 清单时 notice 应提示未解析到匹配依赖：${clip(JSON.stringify(depsZero.notice))}`)
     const depsPage = await callTool(client, 'find_dependencies', { query: '*', limit: 2 }, REQUEST_TIMEOUT_MS, true)
-    assert.equal(depsPage.total, 7, '2.8.0 find_dependencies 分页时 total 仍应为真实总数 7')
+    assert.equal(depsPage.total, 12, '2.8.0/2.9.0 find_dependencies 分页时 total 仍应为真实总数 12')
     assert.equal(depsPage.returned, 2)
     assert.equal(depsPage.offset, 0)
     assert.equal(depsPage.limit, 2)
@@ -618,13 +691,46 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.equal(configSecond.has_more, false, 'search_config 第二页应已到末页')
     assert.ok(configSecond.next_offset == null, 'search_config 末页 next_offset 应为 null 或被省略')
     assert.notEqual(configSecond.config_entries[0].key, configEntry.key, 'search_config 第二页应返回同一文件里的另一个配置键')
-    for (const literal of ['%', '_', '\\']) {
+    // 2.9.0：YAML 精确叶子行号（同名 name 不再串行）。
+    const yamlExtra = await callTool(client, 'search_config', { query: 'alpha' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(yamlExtra.total, 3, `2.9.0 search_config query=alpha 应命中 extra.yml 全部 3 个条目：${clip(JSON.stringify({ total: yamlExtra.total, keys: yamlExtra.config_entries?.map((entry) => [entry.key, entry.line]) }))}`)
+    const yamlEntries = new Map(yamlExtra.config_entries.map((entry) => [entry.key, entry]))
+    assert.equal(yamlEntries.get('first.name')?.value, 'alpha', '2.9.0 first.name 值应为 alpha')
+    assert.equal(yamlEntries.get('second.name')?.value, 'beta', '2.9.0 second.name 值应为 beta')
+    assert.equal(yamlEntries.get('first.name')?.line, 2, `2.9.0 first.name 行号应为 2：${yamlEntries.get('first.name')?.line}`)
+    assert.equal(yamlEntries.get('second.name')?.line, 4, `2.9.0 second.name 行号应为 4：${yamlEntries.get('second.name')?.line}`)
+    assert.equal(yamlEntries.get('third')?.line, 5, `2.9.0 third 行号应为 5：${yamlEntries.get('third')?.line}`)
+    // 2.9.0：.properties BOM/续行/转义/分隔符修复（query=world 命中整个文件原文，因此返回该文件全部 4 个条目）。
+    const props = await callTool(client, 'search_config', { query: 'world' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(props.total, 4, `2.9.0 search_config query=world 应命中 application-demo.properties 全部 4 个条目：${clip(JSON.stringify({ total: props.total, entries: props.config_entries?.map((entry) => [entry.key, entry.value, entry.line]) }))}`)
+    const propEntries = new Map(props.config_entries.map((entry) => [entry.key, entry]))
+    assert.equal(propEntries.get('first')?.value, 'hello world', `2.9.0 .properties 反斜杠续行应拼接为 "hello world"：${JSON.stringify(propEntries.get('first')?.value)}`)
+    assert.equal(propEntries.get('first')?.line, 2, '2.9.0 续行条目行号应取逻辑行起始行 2')
+    assert.equal(propEntries.get('second')?.value, '42', '2.9.0 .properties ":" 分隔应生效')
+    assert.equal(propEntries.get('second')?.line, 4, '2.9.0 second 行号应为 4')
+    assert.equal(propEntries.get('third')?.value, 'spaced', '2.9.0 .properties 空白分隔应生效')
+    assert.equal(propEntries.get('third')?.line, 5, '2.9.0 third 行号应为 5')
+    assert.equal(propEntries.get('unicode')?.value, '\u4f60\u597d', `2.9.0 .properties \\uXXXX 转义应解为 你好：${JSON.stringify(propEntries.get('unicode')?.value)}`)
+    assert.equal(propEntries.get('unicode')?.line, 6, '2.9.0 unicode 行号应为 6')
+    // 2.9.0：.env 小写 export 前缀、未加引号值中保留 URL fragment/#RRGGBB、引号内 # 保留、空值为 ""。
+    const env = await callTool(client, 'search_config', { query: 'example.test' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(env.total, 4, `2.9.0 search_config query=example.test 应命中 demo.env 全部 4 个条目：${clip(JSON.stringify({ total: env.total, entries: env.config_entries?.map((entry) => [entry.key, entry.value]) }))}`)
+    const envEntries = new Map(env.config_entries.map((entry) => [entry.key, entry]))
+    assert.equal(envEntries.get('DEMOURI')?.value, 'https://example.test/#frag', `2.9.0 .env 应剥离 export 前缀并保留未加引号值内的 #frag：${JSON.stringify(envEntries.get('DEMOURI')?.value)}`)
+    assert.equal(envEntries.get('DEMOCOLOR')?.value, '#fff', '2.9.0 .env 未加引号值 #fff 应保留')
+    assert.equal(envEntries.get('QUOTEDHASH')?.value, '#fff', '2.9.0 .env 引号内 # 应保留、引号后空白起始的 # 注释应剥离')
+    assert.equal(envEntries.get('DEMOEMPTY')?.value, '', '2.9.0 .env 空值应得到 ""')
+    for (const literal of ['%', '_']) {
       const hit = await callTool(client, 'search_config', { query: literal }, REQUEST_TIMEOUT_MS, true)
       assert.equal(hit.total, 0, `2.8.0 search_config query=${JSON.stringify(literal)} 应按字面量匹配（fixture 不含该字符，应为 0 命中）：${clip(JSON.stringify(hit.config_entries?.map((entry) => entry.key)))}`)
     }
+    // query="\\" 只匹配含字面反斜杠的 application-demo.properties 原文（续行/转义文本），不再把反斜杠当 LIKE 转义前缀。
+    const backslashHit = await callTool(client, 'search_config', { query: '\\' }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(backslashHit.total, 4, `2.9.0 search_config query=反斜杠 应字面命中 properties 原文的 4 个条目：${clip(JSON.stringify({ total: backslashHit.total, keys: backslashHit.config_entries?.map((entry) => entry.key) }))}`)
+    assert.deepEqual(backslashHit.config_entries.map((entry) => entry.key).sort(), ['first', 'second', 'third', 'unicode'], '2.9.0 反斜杠字面量只应命中 application-demo.properties 的条目')
     // 2.8.0：非法参数返回 JSON-RPC 顶层 error（-32603，message 以 "Tool execution failed: " 开头并含可读的参数错误），不再是 result.isError。
     const rpcErrorCases = [
-      ['find_dependencies', { query: '*', dep_type: 'NPM' }, /dep_type 必须是 POM 或 GRADLE/],
+      ['find_dependencies', { query: '*', dep_type: 'NPM' }, /dep_type 必须是 POM、GRADLE 或 IVY/],
       ['find_dependencies', { query: '*', limit: 0 }, /参数无效: limit/],
       ['search_config', { query: 'server', limit: 0 }, /参数无效: limit/],
     ]
@@ -638,7 +744,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
         `2.8.0 非法参数应返回 JSON-RPC 顶层 error（可读 error.message）：${name} ${JSON.stringify(args)}`,
       )
     }
-    console.log(`✓ 2.8.0 依赖/配置/错误语义通过：find_dependencies total=${depsAll.total}（POM ${pomDeps.total} + GRADLE ${gradleDeps.total}，命名参数 named-args@${depByArtifact.get('named-args').version}，属性版本 property-version@${depByArtifact.get('property-version').version}，runtimeOnly→${depByArtifact.get('runtime-only').scope} / compileOnly→${depByArtifact.get('compile-only').scope} / testImplementation→${depByArtifact.get('test-only').scope}），分页 limit=2 → next_offset=${depsPage.next_offset}；search_config query=server total=${configFirst.total}，两页 returned=${configFirst.returned}+${configSecond.returned}，next_offset=${configFirst.next_offset}，content=整份原文；%/_/反斜杠字面量无命中；非法 dep_type 与 limit 均返回顶层 JSON-RPC error 且 message 可读`)
+    console.log(`✓ 2.8.0/2.9.0 依赖/配置/错误语义通过：find_dependencies total=${depsAll.total}（POM ${pomDeps.total} + GRADLE ${gradleDeps.total} + IVY ${ivyDeps.total}，命名参数 named-args@${depByArtifact.get('named-args').version}，属性版本 property-version@${depByArtifact.get('property-version').version}，runtimeOnly→${depByArtifact.get('runtime-only').scope} / compileOnly→${depByArtifact.get('compile-only').scope} / testImplementation→${depByArtifact.get('test-only').scope}，IVY conf→scope：compile→${depByArtifact.get('ivy-compile').scope} / test→${depByArtifact.get('ivy-test').scope} / runtime→${depByArtifact.get('ivy-runtime').scope} / provided→${depByArtifact.get('ivy-provided').scope}，缺 org 回退 ${depByArtifact.get('ivy-default-org').group_id}@${depByArtifact.get('ivy-default-org').version}，notice 说明 Ant 静态解析限制），分页 limit=2 → total=${depsPage.total}、next_offset=${depsPage.next_offset}；search_config query=server total=${configFirst.total}，两页 returned=${configFirst.returned}+${configSecond.returned}，next_offset=${configFirst.next_offset}，content=整份原文；2.9.0 YAML 同名叶子行号 first.name=${yamlEntries.get('first.name').line}/second.name=${yamlEntries.get('second.name').line}，.properties 续行="${propEntries.get('first').value}"(line ${propEntries.get('first').line})、\\uXXXX→${propEntries.get('unicode').value}，.env export/#片段/引号内 #/空值解析正确；非法 dep_type 与 limit 均返回顶层 JSON-RPC error 且 message 可读`)
 
     // 2.7.0 工作区变更端到端：修改已跟踪文件 → index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）。
     writeFileSync(join(demoDir, calculatorRel), calculatorSource.replace('return a + b;', 'return a + b + 1;'), 'utf8')
@@ -803,7 +909,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.8.0 进程）')
+  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.9.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

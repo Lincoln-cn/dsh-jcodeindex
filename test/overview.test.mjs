@@ -87,7 +87,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '2.8.0')
+  assert.equal(result.version, '2.9.0')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
@@ -346,7 +346,7 @@ test('2.6.3 的 AST 用法证据元数据进入 overview freshness，证据不�
     errors: ['src/Broken.java: 解析失败'], warnings: ['解析器提示'], ast_usage_pending_files: ['src/Broken.java'],
   }
   const coreOverview = {
-    version: '2.8.0', mode: 'multi', default_project: 'ok',
+    version: '2.9.0', mode: 'multi', default_project: 'ok',
     projects: [
       base('ok', {}),
       base('missing', { state: 'stale', detection: 'ast_usage_missing', ast_usage_version: null, ast_usage_complete: false, ast_usage_pending_files: null, notice: '缺少 AST 用法证据，请重建索引' }),
@@ -369,7 +369,7 @@ test('2.6.3 的 AST 用法证据元数据进入 overview freshness，证据不�
   t.after(() => center.dispose())
   const view = await center.dispatch({ action: 'overview' })
   assert.equal(view.ok, true)
-  assert.equal(view.version, '2.8.0')
+  assert.equal(view.version, '2.9.0')
   assert.deepEqual(view.projects.map((project) => project.state), ['ready', 'stale', 'stale', 'indexing'])
 
   const [okProject, missingProject, pendingProject, indexingProject] = view.projects
@@ -420,7 +420,7 @@ test('2.7.0 的工作区摘要、脏文件计数与核心提交行进入 overvie
     ast_usage_pending_files: 0, ast_usage_pending_sample: [], ...extra,
   })
   const coreOverview = {
-    version: '2.8.0', mode: 'multi', default_project: 'top',
+    version: '2.9.0', mode: 'multi', default_project: 'top',
     projects: [
       // index_status 顶层直接带工作区字段（git 工作区）。
       base('top', {
@@ -456,7 +456,7 @@ test('2.7.0 的工作区摘要、脏文件计数与核心提交行进入 overvie
   t.after(() => center.dispose())
   const view = await center.dispatch({ action: 'overview' })
   assert.equal(view.ok, true)
-  assert.equal(view.version, '2.8.0')
+  assert.equal(view.version, '2.9.0')
   assert.deepEqual(view.projects.map((project) => project.state), ['ready', 'stale'])
 
   const [topProject, healthProject] = view.projects
