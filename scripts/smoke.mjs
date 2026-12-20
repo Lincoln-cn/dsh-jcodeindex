@@ -155,7 +155,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.2' },
+  clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.7.4' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
@@ -299,7 +299,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '2.6.3')
+  assert.equal(health.version, '2.6.4')
     assert.equal(health.projects, 1)
 
     await callTool(client, 'index_status')
@@ -381,7 +381,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.equal(typeof dead.dead_code[0].evidence?.exact_usages, 'number')
     assert.ok(typeof dead.pagination?.dead_code?.next_offset !== 'undefined' || 'has_more' in dead.pagination?.dead_code)
     assert.ok('uncertain' in dead.pagination, '多列表工具应给出各自的分页信息')
-    console.log(`✓ 2.6.3 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计`)
+  console.log(`✓ 2.6.x 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计`)
 
     const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
     if (client.stray.length > 0) console.warn(`  ! 忽略了 ${client.stray.length} 行非 JSON 输出：${clip(client.stray[0], 120)}`)
@@ -505,7 +505,7 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.6.3 进程）')
+  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.6.4 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

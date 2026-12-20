@@ -6,9 +6,9 @@
 
 索引与查询都在本机完成，不调用大模型，也不需要账号。**正常使用不联网**。
 
-## 0.7.2 提供什么
+## 0.7.4 提供什么
 
-- **JCodeIndex 2.6.3 核心（随包）**：`vendor/java-code-indexer-2.6.3.jar`，Java 21+ 直接运行。MCP 服务器同时托管**唯一**的索引调度器；启动参数 `--no-auto-index-on-start` 避免插件另起进程，MCP `reindex` 与面板共享同一个后台任务表。单项目仍为 31 个工具，多项目为 33 个（2.6.3 未增删工具名）。2.6.3 提供默认紧凑输出与完整输出、统一分页/字段裁剪/体积预算、AST 用法证据（索引格式 4）和校准后的死代码候选；相对 2.6.2，还让 AST 用法证据可观测、可重试：`reindex` 任务报告 `warnings`、`errors`（现含 Java 解析错误）与 `ast_usage_pending_files`；项目状态新增 `ast_usage_complete`；证据不完整时 `detect_dead_code` 把所有候选降级为 `uncertain`。
+- **JCodeIndex 2.6.4 核心（随包）**：`vendor/java-code-indexer-2.6.4.jar`，Java 21+ 直接运行。MCP 服务器同时托管**唯一**的索引调度器；启动参数 `--no-auto-index-on-start` 避免插件另起进程，MCP `reindex` 与面板共享同一个后台任务表。单项目仍为 31 个工具，多项目为 33 个。2.6.4 是纯性能版本：新增精确符号名索引、逐文件引用缓存与批量引用写入，大型项目全量索引实测约 21 倍提速；不改变工具、字段、配置、HTTP 端点或索引格式（仍为 4）。既有 2.6.3 输出与证据语义完整保留：默认紧凑输出与完整输出、统一分页/字段裁剪/体积预算、AST 用法证据和校准后的死代码候选；`reindex` 报告 `warnings`、`errors`（含 Java 解析错误）与 `ast_usage_pending_files`，项目状态含 `ast_usage_complete`，证据不完整时候选降级为 `uncertain`。从 2.6.3 升级到 2.6.4 **无需重建索引**，旧格式 4 库在首次启动时自动补建辅助索引。
 - **更适合模型的输出与证据**：内核提供 `detail:"compact"` 默认截断、`hint_codes`、`context_truncated` 与 `detail:"full"` 完整值；列表型工具支持 `offset/limit/fields/max_result_bytes`，多列表工具按 `pagination.<list>.next_offset` 分开续页。`find_references` 新增 `evidence_mode:symbol_usages`、`resolution:exact|ambiguous` 与 `basis`（`+subtype_dispatch` 为启发式）；`detect_dead_code` 区分确定证据缺失的 `dead_code[]` 与默认折叠的 `uncertain[]`（`include_uncertain:true`），并报告 `unresolved_usages/external_usages`。随包技能已按这些语义重写。
 - **新鲜度与范围指纹**：核心以 `state` / `detection` 报告 `fresh`（已确认新鲜）、`stale`（`mtime`/`git_head` 等检测到源码变动、`scope_changed` 范围变化、`legacy` 旧格式、`corrupt` 等）与 `unknown`（如 `config_error`）。面板只把**新鲜且可读**的索引计入「已就绪」及符号/文件总数；卡片展示 `scope_fingerprint` / `current_scope_fingerprint` 对应的范围变化与核心给出的具体原因。旧格式需完整重建；`config_error` 先修正包含/排除配置，恢复后范围未变无需重建。2.6.3 新增 `stale` 原因 `ast_usage_missing` 与 `ast_usage_incomplete`：AST 用法证据缺失、版本不匹配或不完整时，卡片显示「AST 证据不完整」，项目不计入就绪，且此时的空引用结果与死代码结论不可信。
 - **存储明细与 WAL 维护**：卡片展示核心实测的主库、`-wal`、`-shm` 与物理总占用，以及主库空闲页估算。WAL 待合并量非零是增量写入的正常现象；重建/全量索引完成后核心自动做一次 `TRUNCATE` checkpoint，并回传实际回收字节、状态、耗时与日志帧数。也可在空闲项目上点「合并 WAL」手动触发同一核心维护（不删除文件、不缩小主库；主库空间需核心执行深度压缩才释放）。
@@ -21,8 +21,8 @@
 | 项 | 要求 |
 | --- | --- |
 | DSH | Desktop 0.3.0-rc.4 及以上（本插件在该版本实测） |
-| Java | 内置 2.6.3 jar 需要 Java 21+。`JAVA_HOME` 指向旧版本时，可在设置卡片填写 `javaPath` |
-| GraalVM 原生版（可选） | 需要 **2.2.0+** 的原生 `jindexer`（完整新证据契约需要 2.6.3），可在高级设置 `nativePath` 手工指定。上游 v2.6.3 Release 已上传原生归档，但**本插件版本尚未接入并验证这些可执行文件**，因此设置里的托管在线下载仍呈禁用说明，插件不会下载冒充；已有 Java 21+ 即完整可用 |
+| Java | 内置 2.6.4 jar 需要 Java 21+。`JAVA_HOME` 指向旧版本时，可在设置卡片填写 `javaPath` |
+| GraalVM 原生版（可选） | 需要 **2.2.0+** 的原生 `jindexer`（完整新证据契约需要 2.6.3+），可在高级设置 `nativePath` 手工指定。上游 v2.6.4 Release 已上传原生归档，但**本插件版本尚未接入并验证这些可执行文件**，因此设置里的托管在线下载仍呈禁用说明，插件不会下载冒充；已有 Java 21+ 即完整可用 |
 | OS | Windows 实测；其他平台的单元测试覆盖路径/运行时逻辑，但未在真实 DSH Desktop 验证 |
 
 ## 安装与更新
@@ -49,7 +49,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 | `runtimeMode` | `"auto" \| "java" \| "native"` | `"auto"` | 自动先试 Java 21+，否则兼容的原生版；`java`/`native` 只试对应项 |
 | `javaPath` | string | `""` | 首选 Java 可执行文件；填写后是严格候选，不合格不回退；留空才依次看 `JCODEINDEX_JAVA`、`JAVA_HOME`、`PATH` |
 | `nativePath` | string | `""` | 已有的 JCodeIndex 2.2.0+ GraalVM 原生可执行文件；旧版无控制面会被拒绝 |
-| `jarPath` | string | `""` | 覆盖内置核心 jar；留空使用随包 2.6.3。自定义核心最低兼容 2.2.0 控制面；存储详情、范围指纹和 WAL 维护需要 2.5.0+，新证据契约与索引格式 4 需要 2.6.3 |
+| `jarPath` | string | `""` | 覆盖内置核心 jar；留空使用随包 2.6.4。自定义核心最低兼容 2.2.0 控制面；存储详情、范围指纹和 WAL 维护需要 2.5.0+，新证据契约与索引格式 4 需要 2.6.3+ |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | 按需经 `mcp__jcodeindex__load_tools` 加载，或启动即全部可见 |
 | `startupTimeoutMs` | number | `60000` | MCP 启动超时（1000–300000） |
 | `toolCallTimeoutMs` | number | `600000` | 单次 MCP 工具调用超时（1000–3600000） |
@@ -61,7 +61,7 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 
 对助手说「用 JCodeIndex 查 `OrderService` 的调用链」「哪些配置键绑定到 `PaymentProperties`」「改这个 Bean 前哪些调用方受影响」即可。工具前缀为 `mcp__jcodeindex__`；按需模式下先调用 `mcp__jcodeindex__load_tools({tools:[原始名...]})`。完整速查见 [SKILL.md](skills/jcodeindex/SKILL.md)。
 
-### 2.6.3 的调用约定
+### 2.6.x 的调用约定
 
 - `reindex` 是**异步**的：返回 `status:"accepted"` 与 `job.job_id`；随后用 `index_status({job_id})` 轮询，看嵌套 `job.status` 从 `queued → running → succeeded | failed`。不要仅凭顶层 accepted 判断完成，也无需重复调用 `reindex`（同项目已有任务会复用）。结束的任务还报告 `warnings`（如非 Java 解析器告警）、`errors`（2.6.3 起包含 Java 解析错误 `<相对路径>: <错误>`）与 `ast_usage_pending_files`（AST 用法提取失败、下次增量索引会重试的 Java 文件）。**`status:"succeeded"` 但带 `warnings`、解析错误或待重试文件时任务并未失败**，面板保留成功态并展示明细；不过 `ast_usage_pending_files` 非空仍表示 AST 证据不完整。
 - 查询前看 `index_status.state/detection/indexing`。普通查询结果若带 `index_notice`（见下方状态说明），要先提示结果可能不完整，不能把空结果当“没有引用/没有调用”。`fresh` 也不代表运行期事实，最终仍需读源码与运行时验证。
@@ -101,16 +101,16 @@ DSH → 插件 → **JCodeIndex**。「项目与索引设置」卡片支持：
 DSH Host
  ├─ lib/index.js       Host：MCP/skills、同源 /api/jcodeindex/rpc、配置热应用
  ├─ lib/core-client.js 读取 <dataDir>/control.json，经回环 HTTP+Bearer 访问核心
- ├─ lib/runtime.js     Java 21+ 探测；2.2.0+ 原生兼容检查（本版未接入已校验的 2.6.3 托管下载，禁用下载）
+ ├─ lib/runtime.js     Java 21+ 探测；2.2.0+ 原生兼容检查（本版未接入已校验的 2.6.4 托管下载，禁用下载）
  ├─ client.js          设置卡片 + 左侧「代码索引」整页面板 + 右键菜单
- └─ vendor/java-code-indexer-2.6.3.jar
+ └─ vendor/java-code-indexer-2.6.4.jar
         └─ MCP stdio + 127.0.0.1 随机端口控制面 + 单一索引任务表
 ```
 
-- 内置核心由 JCodeIndex v2.6.3 源码（提交 `5a8f4fd`，tag `v2.6.3`）构建：**25,605,358** 字节，SHA-256：`6d588e4132ced6b888c1ce7480dc9de8af0b6d5a76d33a8394d1f572132f090a`，`--version` 输出 `java-code-indexer v2.6.3`。它按 JCodeIndex 2.6.3 插件集成报告提供 MCP、AST 用法证据状态、范围指纹、存储/WAL 观测、`/v1/maintenance` 及新的输出整形与证据语义。[v2.6.3 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.6.3) 的 jar 由另一平台构建（25,605,318 字节，SHA-256 `8485bf5d66d07ec52ba361ec6c3da31a6ba486c5a869375631c9e644a9736b0d`）；逐条目比对为同样的 7,571 个条目、全部 class 一致，仅 9 个文本资源因 CRLF 与 LF 换行相差 40 字节，功能等价但并非字节一致。
+- 内置核心是 [JCodeIndex v2.6.4 官方 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.6.4) 的 `java-code-indexer-2.6.4.jar`：**25,605,929** 字节，SHA-256：`b8f0982ce6ad72fc621987e79469d29d06042ffc7ae314f57e4f8e5a7f21f602`，`--version` 输出 `java-code-indexer v2.6.4`。官方校验文件 `checksums-2.6.4.sha256` 与资产哈希一致。它保留 2.6.3 的 MCP 工具、AST 用法证据状态、范围指纹、存储/WAL 观测、`/v1/maintenance` 及输出整形与证据语义，只加入内部检索/写入性能优化；索引格式仍为 4，已有 2.6.3 索引原地可用。
 - 核心启动时在其顶层数据目录写 `control.json`（回环端口、随机令牌、pid、版本）。插件每次请求都重读，不缓存凭据，不在错误/日志中输出令牌；只接受 `127.0.0.1` 与协议版本 1。旧 2.1.1 核心没有该文件，因此不会新建并行索引进程，只告警并显示不可用/受限的旧版回退。
 - 多项目控制文件位于生成的 workspace 目录下的 `.jindexer/`；各项目自己的数据库仍在 `<root>/.jindexer/`。插件读取 SQLite 只用只读连接，不修改数据库。
-- DSH 页面经同源 `/api/jcodeindex/rpc` 访问 Host，Host 经本机回环访问核心。需要联网的只有你显式触发的原生包下载；**本版尚未接入并验证上游 2.6.3 原生可执行文件，托管下载保持禁用，当前不会下载**。插件最低兼容已有的 2.2.0+ 原生程序，但完整的新鲜度/存储/WAL 能力建议使用 2.5.0+，格式 4 的 AST 引用证据与死代码新语义需要 2.6.3；2.1.1 原生程序没有控制面会被拒绝。
+- DSH 页面经同源 `/api/jcodeindex/rpc` 访问 Host，Host 经本机回环访问核心。需要联网的只有你显式触发的原生包下载；**本版尚未接入并验证上游 2.6.4 原生可执行文件，托管下载保持禁用，当前不会下载**。插件最低兼容已有的 2.2.0+ 原生程序，但完整的新鲜度/存储/WAL 能力建议使用 2.5.0+，格式 4 的 AST 引用证据与死代码新语义需要 2.6.3+；2.1.1 原生程序没有控制面会被拒绝。
 - 禁用/卸载插件不会自动删除源码索引、workspace 配置或下载的原生版。不要把密钥写进 `env`。
 
 ## 排错
@@ -125,7 +125,7 @@ DSH Host
 | `detect_dead_code` 出现「证据不完整」告警或 `usage_status` 不是 `complete` | `dead_code` 为空、原候选在 `uncertain`（`reason:"usage_index_incomplete"`），不得把它们当死代码候选或宣称“确定未使用”。先按 `index_status` 的 `ast_usage_complete`/`detection`/`errors` 修复并重建，再重新评估 |
 | 面板显示「不可用/未知」 | 核心新鲜度无法确认，不要当作已就绪；查运行中任务/控制面状态，必要时重建 |
 | WAL 待合并量非零 | 这是增量索引后的正常状态，不表示索引损坏；点「合并 WAL」或等下一次全量重建由核心自动收尾。`partial`/忙时稍后重试；主库空闲页需深度压缩才会缩小 |
-| 原生下载按钮禁用 | 本版尚未接入并验证上游 2.6.3 原生归档，因此托管下载保持禁用。使用 Java 21+，或自行准备可见的 2.2.0+ `jindexer` 填 `nativePath`（新证据需要 2.6.3）；2.1.1 原生程序不兼容 |
+| 原生下载按钮禁用 | 本版尚未接入并验证上游 2.6.4 原生归档，因此托管下载保持禁用。使用 Java 21+，或自行准备可见的 2.2.0+ `jindexer` 填 `nativePath`（新证据需要 2.6.3+）；2.1.1 原生程序不兼容 |
 | 报 Java 版本不足 | 安装 JDK 21+，把 `javaPath` 指向它或修正 `JAVA_HOME` |
 | 工具没有出现 | 确认已跟踪工作区且运行时可用；保存或勾选后会自动热应用 MCP |
 | `reindex` 返回 accepted 但尚未完成 | 正常：用 `index_status` 的 `job.status` 或面板查看进度；无需重复 reindex |

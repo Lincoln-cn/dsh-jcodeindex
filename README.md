@@ -6,9 +6,9 @@ Bring [JCodeIndex](https://github.com/Lincoln-cn/JCodeIndexer) local Java indexi
 
 Parsing, indexing and queries stay on your machine. No model is called and no account is needed. **Normal use is offline.**
 
-## What 0.7.2 provides
+## What 0.7.4 provides
 
-- **Bundled JCodeIndex 2.6.3 core**: `vendor/java-code-indexer-2.6.3.jar`, running on Java 21+. The MCP process owns the **single** index scheduler. It starts with `--no-auto-index-on-start` so the plugin never races it with another process; MCP `reindex` and the panel share one background job table. Tool names and counts are unchanged: 31 tools in single-project mode and 33 with multi-project routing. The 2.6.3 core adds compact/full result shaping, unified pagination, AST-backed usage evidence (index format 4) and calibrated dead-code candidates. Over 2.6.2 it makes AST usage evidence auditable and retryable: `reindex` jobs report `warnings`, `errors` (now including Java parse errors) and `ast_usage_pending_files`; project status exposes `ast_usage_complete`; and `detect_dead_code` downgrades every candidate to `uncertain` while evidence is incomplete.
+- **Bundled JCodeIndex 2.6.4 core**: `vendor/java-code-indexer-2.6.4.jar`, running on Java 21+. The MCP process owns the **single** index scheduler. It starts with `--no-auto-index-on-start` so the plugin never races it with another process; MCP `reindex` and the panel share one background job table. Tool names and counts are unchanged: 31 tools in single-project mode and 33 with multi-project routing. 2.6.4 is a pure performance release: an exact symbol-name index, per-file reference caches and batched reference writes make a full index about 21x faster on a large project, without changing tools, fields, configuration, HTTP endpoints or index format (still 4). The full 2.6.3 contract remains: compact/full shaping, unified pagination, AST-backed usage evidence and calibrated dead-code candidates; `reindex` jobs report `warnings`, `errors` (including Java parse errors) and `ast_usage_pending_files`; project status exposes `ast_usage_complete`; and `detect_dead_code` downgrades every candidate to `uncertain` while evidence is incomplete. Upgrading from 2.6.3 to 2.6.4 needs **no reindex**; existing format-4 databases get the new lookup index built on first startup.
 - **Model-ready output and evidence**: the core provides `detail:"compact"` truncation by default, `hint_codes`, `context_truncated` and `detail:"full"` complete values. List tools support `offset/limit/fields/max_result_bytes`; multi-list tools expose per-list `pagination.<list>.next_offset`. `find_references` adds `evidence_mode:symbol_usages`, `resolution:exact|ambiguous` and `basis` (`+subtype_dispatch` is heuristic). `detect_dead_code` separates calibrated `dead_code[]` candidates from default-collapsed `uncertain[]` (`include_uncertain:true`) and reports unresolved/external usage counts. The bundled skill is rewritten for these semantics.
 - **Freshness and scope fingerprints**: the core reports `state` / `detection` for `fresh`, `stale` (`mtime`, `git_head`, `scope_changed` when include/exclude scope differs, `legacy` old format, `corrupt`, etc.) and `unknown` (for example `config_error`). Only fresh, readable indexes count toward ready projects and symbol/file totals. Cards explain the core's reason and compare build-time/current scope fingerprints. Rebuild legacy indexes once; for `config_error`, fix the scope configuration first — if the restored scope equals the indexed scope, no rebuild is needed. 2.6.3 adds `stale` detections `ast_usage_missing` and `ast_usage_incomplete`: when AST usage evidence is absent, version-mismatched or incomplete, cards show **AST evidence incomplete**, such projects are not counted as ready, and empty references or dead-code conclusions from them must not be trusted.
 - **Storage details and WAL maintenance**: cards show the core's measured main DB, `-wal`, `-shm`, physical total and free-page estimate. A non-zero pending WAL is normal after incremental writes. Every full rebuild automatically runs a `TRUNCATE` checkpoint at the end and returns actually reclaimed bytes, status, duration and log frame counts. For an idle project you can also click **Merge WAL** to run the same core maintenance. It never deletes files or shrinks the main database; releasing free pages requires the core's deeper compaction (VACUUM).
@@ -21,8 +21,8 @@ Parsing, indexing and queries stay on your machine. No model is called and no ac
 | Item | Requirement |
 | --- | --- |
 | DSH | Desktop 0.3.0-rc.4 or newer (tested there) |
-| Java | Java 21+ for the bundled 2.6.3 jar. Set `javaPath` if `JAVA_HOME` points to an older JDK |
-| GraalVM native (optional) | A **2.2.0+** native `jindexer` can be supplied through `nativePath` (the complete new evidence contract requires 2.6.3). Upstream has published native archives in the v2.6.3 Release, but **this plugin release has not integrated or verified them**, so managed online download is shown as unavailable and no older binary is relabelled. Java 21+ is fully supported |
+| Java | Java 21+ for the bundled 2.6.4 jar. Set `javaPath` if `JAVA_HOME` points to an older JDK |
+| GraalVM native (optional) | A **2.2.0+** native `jindexer` can be supplied through `nativePath` (the complete new evidence contract requires 2.6.3+). Upstream has published native archives in the v2.6.4 Release, but **this plugin release has not integrated or verified them**, so managed online download is shown as unavailable and no older binary is relabelled. Java 21+ is fully supported |
 | OS | Verified on Windows; path/runtime logic is unit-tested elsewhere but other DSH desktops are unverified |
 
 ## Install / update
@@ -38,7 +38,7 @@ DSH → Plugins → **JCodeIndex**. The "Projects, runtime and indexing" card of
 
 - **Projects/workspaces**: tick registered DSH workspaces to write this plugin's `projects`; newly seen or changed roots are scheduled through the core. Existing non-empty indexes are not fully rebuilt merely on reload. Unticking only stops tracking.
 - **Runtime**: `runtimeMode = auto | java | native`; Java 21+ probing and compatible native status. `nativePath` must execute successfully and report version ≥ 2.2.0.
-- **Tool loading**: on-demand (recommended) or eager. 2.6.3 exposes 31 tools in single-project mode and 33 with multi-project routing (tool names unchanged).
+- **Tool loading**: on-demand (recommended) or eager. The bundled core exposes 31 tools in single-project mode and 33 with multi-project routing (tool names unchanged).
 - **Advanced**: `javaPath`, `nativePath`, `jarPath`, timeouts and `env`, with draft validation and revision-conflict protection.
 
 | Field | Type | Default | Meaning |
@@ -48,7 +48,7 @@ DSH → Plugins → **JCodeIndex**. The "Projects, runtime and indexing" card of
 | `runtimeMode` | `"auto" \| "java" \| "native"` | `"auto"` | Auto tries Java 21+, then a compatible native; `java`/`native` restrict the choice |
 | `javaPath` | string | `""` | Preferred Java executable, strict when set. If empty: `JCODEINDEX_JAVA`, then `JAVA_HOME`, then `PATH` |
 | `nativePath` | string | `""` | Existing JCodeIndex 2.2.0+ native executable. Older builds without a control plane are rejected |
-| `jarPath` | string | `""` | Override the bundled jar. The default is the shipped 2.6.3 core; custom cores must implement the compatible control plane (minimum 2.2.0; storage details, scope fingerprints and WAL maintenance require 2.5.0+, while new evidence and index format 4 require 2.6.3) |
+| `jarPath` | string | `""` | Override the bundled jar. The default is the shipped 2.6.4 core; custom cores must implement the compatible control plane (minimum 2.2.0; storage details, scope fingerprints and WAL maintenance require 2.5.0+, while new evidence and index format 4 require 2.6.3+) |
 | `toolLoading` | `"on-demand" \| "eager"` | `"on-demand"` | Load through `mcp__jcodeindex__load_tools` or expose everything at startup |
 | `startupTimeoutMs` | number | `60000` | MCP startup timeout (1000–300000) |
 | `toolCallTimeoutMs` | number | `600000` | Per-call MCP timeout (1000–3600000) |
@@ -60,7 +60,7 @@ Project resolution: `projects` → `projectRoot` → `JCODEINDEX_PROJECT_ROOT` �
 
 Ask the assistant to trace an `OrderService` call chain, find which config keys bind to `PaymentProperties`, or assess callers before editing a bean. Tools use the `mcp__jcodeindex__` prefix; with on-demand loading first call `mcp__jcodeindex__load_tools({tools:[raw names...]})`. The full guide is in [`skills/jcodeindex/SKILL.md`](skills/jcodeindex/SKILL.md).
 
-### 2.6.3 contract highlights
+### 2.6.x contract highlights
 
 - **`reindex` is asynchronous**: it returns `status:"accepted"` and `job.job_id`. Poll `index_status({job_id})` and inspect nested `job.status`: `queued → running → succeeded | failed`. Do not treat accepted as finished or submit duplicates; the existing project job is reused. A finished job also reports `warnings` (for example non-Java parser notices), `errors` (2.6.3 includes Java parse errors as `<path>: <error>`) and `ast_usage_pending_files` (Java files whose AST usage extraction must be retried). A `succeeded` job with warnings, parse errors or pending files is **not a failed job**; the panel keeps the success state and shows the details. Non-empty `ast_usage_pending_files` still means AST evidence is incomplete.
 - Inspect `index_status.state/detection/indexing` first. Ordinary query results may carry `index_notice`; treat them as potentially incomplete and never treat an empty result as proof of no references/calls. Even `fresh` is structural evidence, not runtime truth: confirm in source and at runtime.
@@ -100,16 +100,16 @@ Ask the assistant to trace an `OrderService` call chain, find which config keys 
 DSH Host
  ├─ lib/index.js       Host: MCP/skills, same-origin /api/jcodeindex/rpc, hot settings
  ├─ lib/core-client.js reads <dataDir>/control.json and uses loopback HTTP + Bearer auth
- ├─ lib/runtime.js     Java 21+ probing; 2.2.0+ native compatibility (official 2.6.3 download disabled until assets exist)
+ ├─ lib/runtime.js     Java 21+ probing; 2.2.0+ native compatibility (managed 2.6.4 download disabled in this release)
  ├─ client.js          settings card + full-page left-sidebar Code Index panel + context menu
- └─ vendor/java-code-indexer-2.6.3.jar
+ └─ vendor/java-code-indexer-2.6.4.jar
         └─ MCP stdio + 127.0.0.1 ephemeral control port + one index job table
 ```
 
-- The bundled jar is built from the JCodeIndex v2.6.3 source (commit `5a8f4fd`, tag `v2.6.3`): 25,605,358 bytes; SHA-256 `6d588e4132ced6b888c1ce7480dc9de8af0b6d5a76d33a8394d1f572132f090a`; `--version` prints `java-code-indexer v2.6.3`. It follows the JCodeIndex 2.6.3 plugin integration report for MCP, AST usage evidence status, scope fingerprints, storage/WAL telemetry, `/v1/maintenance` and the output-shaping/evidence semantics. The [v2.6.3 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.6.3) jar was built on a different platform (25,605,318 bytes; SHA-256 `8485bf5d66d07ec52ba361ec6c3da31a6ba486c5a869375631c9e644a9736b0d`); entry-by-entry comparison shows the same 7,571 entries and identical classes, differing only in CRLF-vs-LF line endings of nine text resources (40 bytes total), so it is functionally equivalent but not byte-identical.
+- The bundled jar is the [official JCodeIndex v2.6.4 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.6.4) asset `java-code-indexer-2.6.4.jar`: 25,605,929 bytes; SHA-256 `b8f0982ce6ad72fc621987e79469d29d06042ffc7ae314f57e4f8e5a7f21f602`; `--version` prints `java-code-indexer v2.6.4`. Its hash matches the release's `checksums-2.6.4.sha256`. It keeps the 2.6.3 MCP tools, AST usage evidence status, scope fingerprints, storage/WAL telemetry, `/v1/maintenance` and output-shaping/evidence semantics; only internal lookup/write performance changed. The index format remains 4, so 2.6.3 indexes work in place without rebuilding.
 - On startup the core writes `control.json` in its top-level data directory (loopback port, random token, pid, version). The plugin re-reads it on every request, never caches credentials and never includes the token in errors/logs. Only `127.0.0.1` and protocol version 1 are accepted. A 2.1.1 core has no such file, so it is reported as unavailable/degraded and never triggers a parallel scheduler.
 - For multi-project mode the control file lives under the generated workspace `.jindexer/`; each project still stores its database in `<root>/.jindexer/`. SQLite reads are read-only.
-- The DSH page calls same-origin `/api/jcodeindex/rpc`; the host calls the core over loopback. Only an explicit native download would use the network; **this release keeps managed download disabled because the upstream 2.6.3 native executables have not been integrated and verified by the plugin, so no download is offered**. The plugin accepts existing 2.2.0+ native programs; full freshness/storage/WAL support recommends 2.5.0+, while format-4 AST evidence and the new dead-code semantics require 2.6.3; 2.1.1 natives lack the control plane and are rejected. Disabling/uninstalling does not delete indexes or workspaces. Never put secrets in `env`.
+- The DSH page calls same-origin `/api/jcodeindex/rpc`; the host calls the core over loopback. Only an explicit native download would use the network; **this release keeps managed download disabled because the upstream 2.6.4 native executables have not been integrated and verified by the plugin, so no download is offered**. The plugin accepts existing 2.2.0+ native programs; full freshness/storage/WAL support recommends 2.5.0+, while format-4 AST evidence and the new dead-code semantics require 2.6.3+; 2.1.1 natives lack the control plane and are rejected. Disabling/uninstalling does not delete indexes or workspaces. Never put secrets in `env`.
 
 ## Troubleshooting
 
@@ -124,7 +124,7 @@ DSH Host
 | `detect_dead_code` shows “usage evidence incomplete” / a `warning`, or `usage_status` is not `complete` | Do not report those `uncertain` items (`reason:"usage_index_incomplete"`) as unused or deletable candidates. Check `index_status` (`ast_usage_complete`, `detection`, `errors`), repair and reindex, then re-run |
 | `unavailable` / `unknown` | Freshness cannot be confirmed; do not count it as ready. Inspect the service/running job and rebuild if necessary |
 | Non-zero pending WAL | Normal after incremental indexing, not corruption. Click Merge WAL or let the next full rebuild finish it automatically. A `partial`/busy result can be retried later; shrinking the main DB requires deeper core compaction |
-| Native download disabled | This plugin release has not integrated/verified the upstream 2.6.3 native archives, so managed download is disabled. Use Java 21+, or provide your own working 2.2.0+ `jindexer` in `nativePath` (new evidence requires 2.6.3). 2.1.1 native binaries are incompatible |
+| Native download disabled | This plugin release has not integrated/verified the upstream 2.6.4 native archives, so managed download is disabled. Use Java 21+, or provide your own working 2.2.0+ `jindexer` in `nativePath` (new evidence requires 2.6.3+). 2.1.1 native binaries are incompatible |
 | Java rejected | Install JDK 21+, point `javaPath` at it or fix `JAVA_HOME` |
 | No MCP tools | Verify a tracked workspace and available runtime; saving or ticking hot-applies MCP |
 | `reindex` accepted but not done yet | Normal: poll `index_status.job.status` or watch the panel; do not resubmit |

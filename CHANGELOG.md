@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.4 — 2026-12-20
+
+- **升级内置核心到 JCodeIndex 2.6.4**（`vendor/java-code-indexer-2.6.4.jar`）。随包 JAR 是 [v2.6.4 官方 GitHub Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v2.6.4) 的原始资产：**25,605,929** 字节，SHA-256 `b8f0982ce6ad72fc621987e79469d29d06042ffc7ae314f57e4f8e5a7f21f602`，与官方 `checksums-2.6.4.sha256` 一致；`--version` 输出 `java-code-indexer v2.6.4`。
+- **纯性能升级，契约不变**：2.6.4 为符号名精确查找增加 `idx_symbols_name` 辅助索引，逐文件缓存引用映射并批量写入引用/调用。大型项目全量索引实测约 21 倍提速（上游报告：1967 文件从 >40 分钟降至 113.4 秒）。不新增、删除或重命名任何 MCP 工具、字段、设置项或 HTTP 端点，不修改响应语义；单项目仍为 31 个工具、多项目仍为 33 个。索引格式仍为 4、AST 证据版本仍为 `"1"`；**已有 2.6.3 的格式 4 索引无需重建**，首次用 2.6.4 打开时核心自动补建辅助索引，已有查询和死代码证据语义保持可用。原生托管下载保持禁用，继续使用内置 Java 21+ 核心或已有的兼容 `nativePath`。
+- **版本与文档同步**：包版本、内置 JAR 路径/校验、运行时默认下载地址、语言元数据、设置占位、技能指南、中英文 README、LICENSE、包自检与测试中的预期核心版本均更新到 0.7.4 / 2.6.4；2.6.3 的输出整形、AST 证据、告警/重试语义作为兼容契约保留并继续验证。未改动宿主控制协议、面板交互或数据目录布局。
+- **验证**：插件 `npm test` **91** 项通过、`node scripts/check-package.mjs` **97** 项全部通过；`npm run smoke` 在真实 Java 21.0.7 + 随包 2.6.4 JAR 上单/多项目全部通过（握手版本 2.6.4、31/33 工具、格式 4 fresh、compact/full、分页、引用 exact 证据与死代码证据门槛）。核心侧报告 `mvn -o -q test` 84 个测试类、633 项通过；本插件发布流程未重跑核心测试。
+
 ## 0.7.2 — 2026-12-20
 
 - **升级内置核心到 JCodeIndex 2.6.3**（`vendor/java-code-indexer-2.6.3.jar`，25,605,358 字节；SHA-256 `6D588E4132CED6B888C1CE7480DC9DE8AF0B6D5A76D33A8394D1F572132F090A`，`--version` 输出 `java-code-indexer v2.6.3`）。该 jar 由核心 v2.6.3 源码（提交 `5a8f4fd`，tag `v2.6.3`）在本地构建；与上游 v2.6.3 GitHub Release 的同名资产（25,605,318 字节；SHA-256 `8485BF5D66D07EC52BA361EC6C3DA31A6BA486C5A869375631C9E644A9736B0D`）逐条目比对：同为 7,571 个条目，全部 `.class` 的 CRC 一致（差异数为 0）；仅 9 个文本资源（`logback.xml`、`pom.xml`、`pom.properties`、5 份 native-image JSON 与 `version.properties`）因本地为 CRLF 而 release 为 LF 相差 40 字节，换行规范化后逐字节相同，功能等价但并非字节一致。0.7.1 是未发布的 2.6.2 适配草稿（修复部分 Spring 项目重建时的外键哨兵与 YAML 空配置值比较问题），已并入本版本、不再单独发布；0.7.0 随包 2.6.1 在部分项目完整重建失败的问题由 2.6.3 一并包含修复。MCP 启动参数 `--no-auto-index-on-start`、单/多项目 31/33 个工具名、索引格式 4、compact/full 与统一分页/字段裁剪/体积预算语义保持不变。上游 v2.6.3 Release 已上传原生归档，但本版仍未接入并验证其可执行文件与校验值，托管原生下载继续禁用；设置/文档/测试文案据实更新（仍可手工使用 Java 21+ 或已有的 2.2.0+ `nativePath`，完整新证据需 2.6.3）。
