@@ -205,13 +205,21 @@ check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && l
 check('LICENSE 注明内置 2.9.0 jar 的第三方许可来源', license.includes('java-code-indexer-2.9.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
 const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
 check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
+const DOC_SCREENSHOTS = ['overview.png', 'settings.png', 'workspace-menu.png']
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+for (const name of DOC_SCREENSHOTS) {
+  const relative = `docs/screenshots/${name}`
+  const absolute = join(ROOT, relative)
+  const bytes = existsSync(absolute) && statSync(absolute).isFile() ? readFileSync(absolute) : Buffer.alloc(0)
+  check(`${relative} 已随包提供且是有效 PNG（10–300 KB）`, bytes.length >= 10 * 1024 && bytes.length <= 300 * 1024 && bytes.subarray(0, 8).equals(PNG_MAGIC) && packed.has(relative))
+}
 for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
-    check(`${readme} 非空并包含安装与配置说明、0.8.0、2.9.0 与 2.8.0/2.7.0 契约`, text.length > 2000 && text.includes('projectRoot') && text.includes('projects') && text.includes('Java 21') && text.includes('GraalVM') && text.includes('runtimeMode') && text.includes('0.8.0') && text.includes('2.9.0') && text.includes('2.8.0') && text.includes('2.7.0') && text.includes('index_format_version') && text.includes('pagination.') && text.includes('include_uncertain') && text.includes('stale') && text.includes('scope_changed') && text.includes('config_error') && text.includes('walBytes') && text.includes('audit') && text.includes(pkg.version) && ['audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'index_non_java_sources', 'index_commit_line', 'worktree_changed', 'confidence_reason', 'verify_commands'].every((token) => text.includes(token)))
-    const literalWord = readme === 'README.md' ? 'literal' : '字面量'
-    check(`${readme} 说明 2.8.0 依赖/配置查询修复的行为边界（直接依赖、Gradle 作用域、字面量分页、顶层 JSON-RPC 错误、严格布尔、整文件 content）`, ['find_dependencies', 'search_config', 'dependencyManagement', 'exclusions', 'runtimeOnly', 'gradle.properties', literalWord, 'COUNT(*)', 'next_offset', 'JSON-RPC', 'error.message', 'config_error', 'content', 'unquoted', '1/0'].every((token) => text.includes(token)))
-    check(`${readme} 说明 2.9.0 的 Ant/Ivy 静态依赖与配置解析修复`, ['dep_type', 'IVY', 'ivy.xml', 'build.xml', 'notice', 'conf=', '.properties', '.env', 'BOM', 'export ', 'include_patterns', '不执行 Ant'].every((token) => text.includes(token)))
+    check(`${readme} 保持精简（3–12 KB），避免把逐版契约堆回首页`, text.length >= 3000 && text.length <= 12000, `实际 ${text.length} 字符`)
+    check(`${readme} 覆盖安装、快速开始、配置、隐私与当前版本`, ['dsh-jcodeindex', pkg.version, '2.9.0', 'Java 21', 'projectRoot', 'projects', 'runtimeMode', 'toolLoading', 'mcp__jcodeindex__load_tools', 'detect_dead_code', 'CHANGELOG.md', 'skills/jcodeindex/SKILL.md'].every((token) => text.includes(token)))
+    const localImages = [...text.matchAll(/!\[[^\]]*\]\((docs\/screenshots\/[^)]+)\)/g)].map((match) => match[1])
+    check(`${readme} 引用全部三张脱敏截图且所有相对图片均存在`, DOC_SCREENSHOTS.every((name) => localImages.includes(`docs/screenshots/${name}`)) && localImages.every((relative) => existsSync(join(ROOT, relative))))
   }
 }
 

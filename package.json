@@ -24,6 +24,7 @@
     "icon.svg",
     "README.md",
     "README.zh.md",
+    "docs/screenshots/*.png",
     "CHANGELOG.md",
     "LICENSE"
   ],
