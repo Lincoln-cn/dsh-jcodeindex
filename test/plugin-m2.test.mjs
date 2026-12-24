@@ -1,0 +1,495 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { apply, probeJava } from '../lib/index.js'
+import {
+  HINT_SOURCE_KIND,
+  ROUTING_ORDER,
+  ROUTING_SECTION_NAME,
+  STATUS_SOURCE_KIND,
+  buildRoutingGuidance,
+  createHintTracker,
+  estimateTokens,
+} from '../lib/proactive.js'
+
+function findRealJava() {
+  const exe = process.platform === 'win32' ? 'java.exe' : 'java'
+  const candidates = [
+    process.env.JCODEINDEX_JAVA,
+    'D:\\Java\\eclipse-jdk-21.0.7.6\\bin\\java.exe',
+    process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', exe) : '',
+    'java',
+  ].filter(Boolean)
+  for (const candidate of candidates) {
+    const result = probeJava(candidate)
+    if (result.ok && result.major >= 21) return candidate
+  }
+  return ''
+}
+
+const realJava = findRealJava()
+const skipNoJava = realJava ? false : '本机未找到 Java 21+ 可执行文件'
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function waitUntil(predicate, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return true
+    await sleep(10)
+  }
+  return predicate()
+}
+
+function makeCtx() {
+  const state = {
+    listeners: new Map(),
+    disposers: [],
+    skills: 0,
+    warn: [],
+    info: [],
+    mcpDisposed: 0,
+    effectLabels: [],
+  }
+  const logger = {
+    info: (message) => state.info.push(String(message)),
+    warn: (message) => state.warn.push(String(message)),
+    error: (message) => state.warn.push(String(message)),
+    debug: () => {},
+  }
+  const scopeEffect = (fn, label) => {
+    state.effectLabels.push(label)
+    const dispose = fn()
+    if (typeof dispose === 'function') state.disposers.push({ label, dispose })
+    return typeof dispose === 'function' ? dispose : () => {}
+  }
+  const ctx = {
+    logger: () => logger,
+    effect: scopeEffect,
+    on(event, callback) {
+      if (!state.listeners.has(event)) state.listeners.set(event, new Set())
+      state.listeners.get(event).add(callback)
+      return () => {
+        state.listeners.get(event)?.delete(callback)
+      }
+    },
+    inject(deps, callback) {
+      if (deps.includes('skills')) {
+        callback({
+          skills: {
+            register() {
+              state.skills += 1
+              return () => {}
+            },
+          },
+        })
+      }
+      if (deps.includes('settings')) {
+        callback({
+          effect: scopeEffect,
+          settings: { configure: () => () => {} },
+        })
+      }
+    },
+    mcpManager: {
+      register() {
+        return () => {
+          state.mcpDisposed += 1
+        }
+      },
+    },
+  }
+  return { ctx, state }
+}
+
+function emit(state, event, payload) {
+  for (const callback of [...(state.listeners.get(event) || [])]) callback(payload)
+}
+
+function listenersOf(state, event) {
+  return [...(state.listeners.get(event) || [])]
+}
+
+function disposeAll(state) {
+  for (const item of state.disposers.splice(0).reverse()) {
+    try {
+      item.dispose()
+    } catch {
+      // teardown errors are not part of these assertions
+    }
+  }
+}
+
+function makeAgent(root) {
+  const sections = []
+  const injected = []
+  const agent = {
+    id: `agent-${Math.random().toString(36).slice(2)}`,
+    session: { header: { cwd: root } },
+    ctx: {
+      systemPrompt: {
+        section(section) {
+          const record = { section, disposed: 0 }
+          sections.push(record)
+          return () => {
+            record.disposed += 1
+          }
+        },
+      },
+    },
+    inject(message) {
+      injected.push(message)
+    },
+  }
+  return { agent, sections, injected }
+}
+
+function fixture({ java = true, extraConfig = {}, overviewHandler } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-m2-'))
+  const root = join(dir, 'demo')
+  mkdirSync(join(root, 'src', 'main', 'java', 'demo'), { recursive: true })
+  if (java) {
+    writeFileSync(join(root, 'pom.xml'), '<project></project>\n')
+    writeFileSync(
+      join(root, 'src', 'main', 'java', 'demo', 'OrderService.java'),
+      'package demo;\nclass OrderService {}\n',
+    )
+  } else {
+    writeFileSync(join(root, 'README.md'), '# notes\n')
+  }
+  const jar = join(dir, 'fake.jar')
+  writeFileSync(jar, 'x')
+  const dshHome = join(dir, 'dsh-home')
+  const rawConfig = {
+    projectRoot: root,
+    javaPath: realJava,
+    jarPath: jar,
+    runtimeMode: 'java',
+    hintCooldownTurns: extraConfig.hintCooldownTurns ?? 3,
+    ...extraConfig,
+  }
+  const calls = { overview: 0, reindex: 0 }
+  let overview = overviewHandler || (async () => ({
+    version: '3.1.0',
+    default_project: 'demo',
+    projects: [{ name: 'demo', root, state: 'fresh', head_commit: 'abcdef1234567890' }],
+  }))
+  const coreClient = {
+    overview: async (...args) => {
+      calls.overview += 1
+      return overview(...args)
+    },
+    reindex: async () => {
+      calls.reindex += 1
+      return { job: { id: 'job-warmup-1', state: 'running' } }
+    },
+    status: async () => ({}),
+    maintenance: async () => ({}),
+  }
+  const { ctx, state } = makeCtx()
+  const options = {
+    env: { ...process.env, DSH_HOME: dshHome },
+    cwd: dir,
+    coreClient,
+    controlReadyTimeoutMs: 80,
+    indexPollMs: 10,
+    indexWaitTimeoutMs: 600,
+    ...(overviewHandler ? {} : {}),
+  }
+  return {
+    dir, root, rawConfig, ctx, state, options, calls,
+    setOverview(handler) {
+      overview = handler
+    },
+    cleanup() {
+      disposeAll(state)
+      rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
+test('M2 路由规则：仅 Java 工作区 + core 档注入 ≤250 token，可关闭、运行中可撤下，dispose 注销', { skip: skipNoJava }, async () => {
+  const f = fixture({ extraConfig: { autoIndex: false } })
+  try {
+    apply(f.ctx, f.rawConfig, f.options)
+    assert.equal(f.state.skills, 1)
+    assert.equal(listenersOf(f.state, 'agent/created').length, 1)
+    assert.equal(listenersOf(f.state, 'tools/post-execute').length, 1)
+    const { agent, sections, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    assert.equal(sections.length, 1)
+    const section = sections[0].section
+    assert.equal(section.name, ROUTING_SECTION_NAME)
+    assert.equal(section.order, ROUTING_ORDER)
+    assert.equal(section.interpolate, false)
+    assert.equal(section.text, buildRoutingGuidance())
+    assert.ok(estimateTokens(section.text) <= 250, `路由规则估算 ${estimateTokens(section.text)} tokens 应 ≤250`)
+    for (const token of ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index', 'grep/read', 'Java']) {
+      assert.ok(section.text.includes(token), `路由规则应提到 ${token}`)
+    }
+    assert.equal(sections[0].disposed, 0)
+    assert.equal(injected.length, 0, 'autoIndex:false 时不注入预热状态')
+
+    // 配置热更新关闭 promptGuidance：同一 agent 的 section 应注销；重新打开时再次注入。
+    f.rawConfig.promptGuidance = false
+    emit(f.state, 'loader/volatile-update')
+    assert.equal(sections[0].disposed, 1)
+    f.rawConfig.promptGuidance = true
+    emit(f.state, 'loader/volatile-update')
+    assert.equal(sections.length, 2)
+    assert.equal(sections[1].disposed, 0)
+
+    // agent/disposed 注销路由；同一事件之后再次 disposed 不应重复调用。
+    emit(f.state, 'agent/disposed', { agent })
+    assert.equal(sections[1].disposed, 1)
+    assert.equal(sections[0].disposed, 1)
+
+    // 插件卸载：hooks 解绑并注销仍活跃 agent 的 section。
+    const second = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent: second.agent })
+    assert.equal(second.sections.length, 1)
+    const postHandler = listenersOf(f.state, 'tools/post-execute')[0]
+    disposeAll(f.state)
+    assert.equal(second.sections[0].disposed, 1)
+    assert.equal(listenersOf(f.state, 'agent/created').length, 0)
+    assert.equal(listenersOf(f.state, 'agent/disposed').length, 0)
+    assert.equal(listenersOf(f.state, 'tools/post-execute').length, 0)
+    const downstream = { value: { ok: true } }
+    const afterUnload = await postHandler(
+      { agent: second.agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'u1', toolStep: {} },
+      { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' }] } },
+      async () => downstream,
+    )
+    assert.equal(afterUnload, downstream, '卸载后旧 handler 不应再追加提示')
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 路由规则：promptGuidance:false、full 档、非 Java 工作区都不注入', { skip: skipNoJava }, async () => {
+  for (const [label, cfg, java] of [
+    ['promptGuidance:false', { promptGuidance: false, autoIndex: false }, true],
+    ['full 档', { toolProfile: 'full', autoIndex: false }, true],
+    ['非 Java 工作区', {}, false],
+  ]) {
+    const f = fixture({ java, extraConfig: cfg })
+    try {
+      apply(f.ctx, f.rawConfig, f.options)
+      const before = f.calls.overview
+      const { agent, sections, injected } = makeAgent(f.root)
+      emit(f.state, 'agent/created', { agent })
+      await sleep(60)
+      assert.equal(sections.length, 0, `${label} 不应注入路由规则`)
+      assert.equal(injected.length, 0, `${label} 不应注入状态消息`)
+      if (!java) {
+        assert.equal(f.calls.reindex, 0, '非 Java 工作区不应启动索引')
+        assert.equal(f.calls.overview, before, '非 Java 工作区不应请求控制面')
+      }
+    } finally {
+      f.cleanup()
+    }
+  }
+})
+
+test('M2 自动预热：就绪时注入一行状态 notice；关闭 autoIndex 后不请求控制面', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, f.options)
+    const { agent, sections, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    assert.equal(sections.length, 1)
+    const ok = await waitUntil(() => injected.length >= 1)
+    assert.equal(ok, true, '应在预热完成后注入状态')
+    assert.equal(injected.length, 1)
+    const message = injected[0]
+    assert.equal(message.role, 'user')
+    assert.equal(message.source.kind, STATUS_SOURCE_KIND)
+    assert.equal(message.source.form, 'notice')
+    assert.ok(message.source.summary.length <= 120)
+    assert.equal(Array.isArray(message.content), true)
+    assert.equal(message.content[0].type, 'text')
+    assert.match(message.content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    assert.equal(f.calls.reindex, 0)
+  } finally {
+    f.cleanup()
+  }
+  const off = fixture({ extraConfig: { autoIndex: false } })
+  try {
+    apply(off.ctx, off.rawConfig, off.options)
+    await sleep(30)
+    const before = off.calls.overview
+    const { agent, injected } = makeAgent(off.root)
+    emit(off.state, 'agent/created', { agent })
+    await sleep(80)
+    assert.equal(injected.length, 0)
+    assert.equal(off.calls.overview, before)
+    assert.equal(off.calls.reindex, 0)
+  } finally {
+    off.cleanup()
+  }
+})
+
+test('M2 自动预热：重建中先注入提示，就绪后再次注入；控制面失败注入失败原因', { skip: skipNoJava }, async () => {
+  const f = fixture({ extraConfig: { hintCooldownTurns: 3 } })
+  try {
+    apply(f.ctx, f.rawConfig, f.options)
+    await sleep(30) // 让启动初始化完成，再切换控制面响应
+    let warmupCalls = 0
+    f.setOverview(async () => {
+      warmupCalls += 1
+      const state = warmupCalls === 1 ? 'empty' : 'fresh'
+      return {
+        version: '3.1.0',
+        projects: [{ name: 'demo', root: f.root, state, head_commit: 'abcdef1234567890' }],
+      }
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 2)
+    assert.equal(ok, true, `应注入重建中与就绪两条状态，实际 ${injected.length} 条`)
+    assert.equal(f.calls.reindex, 1)
+    assert.match(injected[0].content[0].text, /索引重建中/)
+    assert.match(injected[0].content[0].text, /完成后会再次提示/)
+    assert.match(injected[1].content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+
+  const bad = fixture({})
+  try {
+    apply(bad.ctx, bad.rawConfig, bad.options)
+    await sleep(30)
+    bad.setOverview(async () => {
+      throw new Error('control plane down')
+    })
+    const { agent, injected } = makeAgent(bad.root)
+    emit(bad.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 1)
+    assert.equal(ok, true, '失败时应注入原因')
+    assert.match(injected[0].content[0].text, /JCodeIndex 自动索引失败/)
+    assert.match(injected[0].content[0].text, /control plane down/)
+    assert.equal(injected[0].source.kind, STATUS_SOURCE_KIND)
+    assert.equal(bad.calls.reindex, 0)
+    emit(bad.state, 'agent/disposed', { agent })
+  } finally {
+    bad.cleanup()
+  }
+})
+
+test('M2 后置提示：原生 grep/read 命中 Java/配置时追加一行 hint，节流、记录转化、不改原结果', { skip: skipNoJava }, async () => {
+  const tracker = createHintTracker({ cooldownTurns: 2 })
+  const f = fixture({ extraConfig: { autoIndex: false, hintCooldownTurns: 2 } })
+  try {
+    apply(f.ctx, f.rawConfig, { ...f.options, hintTracker: tracker })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    assert.equal(injected.length, 0)
+    const post = listenersOf(f.state, 'tools/post-execute')[0]
+    assert.equal(typeof post, 'function')
+    const step = (n) => ({ id: `step-${n}` })
+    const grepJava = (n) => ({
+      agent, name: 'grep', arguments: { pattern: 'OrderService', path: 'src' },
+      callId: `call-${n}`, toolStep: step(n),
+    })
+    const javaResult = () => ({
+      isError: false,
+      value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' }] },
+    })
+
+    // 第 1 轮：grep Java → 追加 jcode_impact 提示；下游给出的已有 additionalContexts 保留。
+    const priorMessage = { id: 'prior', role: 'user', content: [{ type: 'text', text: 'earlier context' }] }
+    const downstream = { value: javaResult().value, isError: false, additionalContexts: [priorMessage] }
+    let nextCalled = 0
+    const first = await post(grepJava(1), javaResult(), async () => {
+      nextCalled += 1
+      return downstream
+    })
+    assert.deepEqual(f.state.warn, [], '后置提示处理不应产生警告')
+    assert.equal(nextCalled, 1)
+    assert.notEqual(first, downstream)
+    assert.equal(first.value, downstream.value, '原值对象不应被替换或改写')
+    assert.equal(first.isError, false)
+    assert.equal(downstream.additionalContexts.length, 1, '下游结果对象不应被原地修改')
+    assert.equal(first.additionalContexts.length, 2)
+    assert.equal(first.additionalContexts[0], priorMessage)
+    const hint1 = first.additionalContexts[1]
+    assert.equal(hint1.role, 'user')
+    assert.equal(hint1.source.kind, HINT_SOURCE_KIND)
+    assert.equal(hint1.source.form, 'notice')
+    assert.ok(hint1.source.summary.length <= 120)
+    assert.match(hint1.content[0].text, /^\[JCodeIndex\] /)
+    assert.ok(hint1.content[0].text.includes('mcp__jcodeindex__jcode_impact'))
+    assert.equal(/\r?\n/.test(hint1.content[0].text), false, 'hint 应为单行')
+
+    // 第 2 轮：冷却期内 read application.yml 不追加 hint。
+    const ymlRead = {
+      agent, name: 'read', arguments: { file_path: 'src/main/resources/application.yml' },
+      callId: 'call-2', toolStep: step(2),
+    }
+    const ymlResult = {
+      isError: false,
+      value: { path: 'src/main/resources/application.yml', lines: [{ number: 1, text: 'server:' }, { number: 2, text: '  port: 8080' }] },
+    }
+    const downstream2 = { value: ymlResult.value, isError: false }
+    const second = await post(ymlRead, ymlResult, async () => downstream2)
+    assert.equal(second, downstream2, '冷却期不改写也不追加')
+
+    // 第 3 轮：冷却期已过，read application.yml → jcode_config 提示。
+    const downstream3 = { value: ymlResult.value, isError: false }
+    const third = await post({ ...ymlRead, callId: 'call-3', toolStep: step(3) }, ymlResult, async () => downstream3)
+    assert.equal(third.additionalContexts.length, 1)
+    assert.ok(third.additionalContexts[0].content[0].text.includes('mcp__jcodeindex__jcode_config'))
+    assert.equal(downstream3.additionalContexts, undefined)
+
+    // 第 4 轮：模型改调 jcode_config（窗口内）→ 计一次转化，本身不再追加 hint。
+    const facadeDownstream = { value: { answer: 'ok', evidence: [], next: null, index: {}, truncated: false, report: {} }, isError: false }
+    const fourth = await post({
+      agent, name: 'mcp__jcodeindex__jcode_config', arguments: { mode: 'trace', config_key: 'server.port' },
+      callId: 'call-4', toolStep: step(4),
+    }, { value: facadeDownstream.value }, async () => facadeDownstream)
+    assert.equal(fourth, facadeDownstream)
+    assert.deepEqual(tracker.snapshot(), {
+      hintsShown: 2,
+      hintsConverted: 1,
+      facadeCalls: 1,
+      byFacade: {
+        jcode_impact: { shown: 1, converted: 0 },
+        jcode_config: { shown: 1, converted: 1 },
+      },
+    })
+
+    // 嵌套调用与 isError 结果都不提示、不计转化；next() 的拒绝/错误结果不被吞掉。
+    const nested = await post({ ...grepJava(5), parent: { callId: 'outer' } }, javaResult(), async () => ({ value: 1 }))
+    assert.deepEqual(nested, { value: 1 })
+    const errored = await post(grepJava(6), { value: { error: 'x' }, isError: true }, async () => ({ isError: true, value: { error: 'x' } }))
+    assert.deepEqual(errored, { isError: true, value: { error: 'x' } })
+    assert.equal(tracker.snapshot().hintsShown, 2)
+    assert.equal(tracker.snapshot().facadeCalls, 1)
+
+    const failure = new Error('downstream failed')
+    await assert.rejects(() => post(grepJava(7), javaResult(), async () => { throw failure }), (error) => error === failure)
+  } finally {
+    f.cleanup()
+  }
+
+  const off = fixture({ extraConfig: { autoIndex: false, proactiveHints: false, hintCooldownTurns: 1 } })
+  try {
+    apply(off.ctx, off.rawConfig, off.options)
+    const { agent, injected } = makeAgent(off.root)
+    emit(off.state, 'agent/created', { agent })
+    assert.equal(injected.length, 0)
+    const post = listenersOf(off.state, 'tools/post-execute')[0]
+    const downstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 1, line: 'class OrderService {}' }] }, isError: false }
+    const result = await post(
+      { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'off-1', toolStep: {} },
+      { value: downstream.value },
+      async () => downstream,
+    )
+    assert.equal(result, downstream, 'proactiveHints:false 时不追加任何提示')
+  } finally {
+    off.cleanup()
+  }
+})

@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.0.1',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.1.0',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.0.1',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.1.0',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -469,12 +469,12 @@ window.__ModuleLoader__.load({
     Object.assign(zh, panelZh)
     Object.assign(en, panelEn)
 
-    // —— 0.9.0 core 档 6 个任务型 facade 的工具结果视图（tool.call.toolview）——
+    // —— 1.0.0 core 档 6 个任务型 facade 的工具结果视图（tool.call.toolview）——
     // 渲染只消费 brief 信封（answer/evidence/next/index/report/truncated）；
     // verbose:true 时信封与底层平铺字段同时存在，原始 JSON 收进可展开的 details。
     const FACADE_TOOL_NAMES = Object.freeze(['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index'])
     const FACADE_WIRE_NAMES = Object.freeze(FACADE_TOOL_NAMES.map((name) => `mcp__jcodeindex__${name}`))
-    const FACADE_ENVELOPE_KEYS = Object.freeze(['answer', 'evidence', 'next', 'index', 'truncated', 'report'])
+    const FACADE_ENVELOPE_KEYS = Object.freeze(['answer', 'evidence', 'next', 'index', 'index_notice', 'truncated', 'report'])
     const viewZh = {
       'view.title': 'JCodeIndex',
       'view.preparing': '正在准备 JCodeIndex 查询…',
@@ -486,6 +486,9 @@ window.__ModuleLoader__.load({
       'view.truncated': '还有更多结果',
       'view.index': '索引',
       'view.indexRefreshing': '刷新中',
+      'view.indexNoticeStale': '索引已过期：结果基于旧索引；后台自动刷新中，可能不含刚发生的变更。',
+      'view.indexNoticeEmpty': '索引为空或尚未构建：后台正在准备索引，当前结果可能不完整。',
+      'view.indexNoticeGeneric': '索引未就绪：结果可能不完整或已过期，请稍后用 jcode_index status 查看。',
       'view.report': '统计',
       'view.raw': '查看原始 JSON',
       'view.errorTitle': 'JCodeIndex 调用失败',
@@ -508,6 +511,9 @@ window.__ModuleLoader__.load({
       'view.truncated': 'More results available',
       'view.index': 'Index',
       'view.indexRefreshing': 'refreshing',
+      'view.indexNoticeStale': 'Index is stale: this result uses the old index while a background refresh is running and may miss recent changes.',
+      'view.indexNoticeEmpty': 'The index is empty or not built yet: a background index is being prepared and these results may be incomplete.',
+      'view.indexNoticeGeneric': 'The index is not ready: results may be incomplete or out of date. Check jcode_index status shortly.',
       'view.report': 'Report',
       'view.raw': 'Show raw JSON',
       'view.errorTitle': 'JCodeIndex call failed',
@@ -521,6 +527,81 @@ window.__ModuleLoader__.load({
     }
     Object.assign(zh, viewZh)
     Object.assign(en, viewEn)
+    // —— 1.0.0 M2：主动辅助配置、一键审计与报告查看 ——
+    const m2Zh = {
+      'm2.routing.legend': '主动辅助',
+      'm2.autoIndex.title': '打开项目时自动建立索引',
+      'm2.autoIndex.desc': '检测到 Java/Spring 工作区后，在后台预热索引，并通过会话提示告知就绪、重建中或失败原因。',
+      'm2.proactiveHints.title': '原生搜索后的工具提示',
+      'm2.proactiveHints.desc': '在 grep / read 查看 Java、配置文件或 pom.xml 后，于结果末尾追加一行 JCodeIndex 工具提示（有冷却轮数限制，不改写原始结果）。',
+      'm2.promptGuidance.title': '注入 JCodeIndex 路由规则',
+      'm2.promptGuidance.desc': '在 core 档且为 Java 工作区时，向系统提示词注入一段简短规则（≤250 tokens），提示何时使用 facade、单点查找仍用 grep/read。',
+      'm2.reportsDir.title': '审计报告目录',
+      'm2.reportsDir.desc': '相对项目根的目录，默认 .jindexer/reports；存在的 .git 仓库会把它加入 .gitignore。',
+      'm2.reportsDir.placeholder': '.jindexer/reports',
+      'm2.reportsDir.error': '报告目录必须是项目内的相对路径，且不能包含 .. 或使用绝对路径。',
+      'audit.title': '一键审计',
+      'audit.desc': '在后台运行核心 audit CLI，生成 Markdown 与 JSON 报告到项目的 .jindexer/reports/ 目录；无需模型会话。',
+      'audit.kind.dead-code': '死代码审计',
+      'audit.kind.half-wired': '半接线组件',
+      'audit.kind.config': '配置审计',
+      'audit.kind.all': '全部审计',
+      'audit.running': '正在运行 {kind}…（{time}）',
+      'audit.success': '{kind}完成：{count} 项发现，生成 {n} 份报告。',
+      'audit.successStale': '{kind}完成（索引非最新，结果可能已过期）：{count} 项发现，生成 {n} 份报告。',
+      'audit.failed': '审计失败：{message}',
+      'audit.needsIndex': '请先构建索引：点击“重建索引”或调用 jcode_index（mode:"reindex"），待索引就绪后再运行审计。',
+      'audit.reports': '审计报告',
+      'audit.noReports': '还没有审计报告。选择一个审计类型即可在后台生成。',
+      'audit.open': '打开',
+      'audit.close': '关闭',
+      'audit.loadingReport': '正在打开报告…',
+      'audit.reportTitle': '审计报告 · {name}',
+      'audit.openFailed': '无法打开报告：{message}',
+      'audit.busy': '已有审计任务正在运行，请等待完成。',
+      'audit.unavailable': '当前运行时不可用，或项目路径缺失。',
+      'audit.runningHint': '审计在后台运行，可继续使用其他功能；完成后报告会自动出现在列表里。',
+      'audit.staleHint': '索引非最新：本次结果可能未包含最近变更，建议重建索引后重新审计。',
+      'audit.exitHint': '退出码 3 表示索引不可用/未就绪；退出码 2 表示参数或配置错误。',
+    }
+    const m2En = {
+      'm2.routing.legend': 'Proactive assistance',
+      'm2.autoIndex.title': 'Index Java projects when a session opens',
+      'm2.autoIndex.desc': 'Detects Java/Spring workspaces and warms up the index in the background, then notifies the session when it is ready, refreshing or failed.',
+      'm2.proactiveHints.title': 'Tool hints after native searches',
+      'm2.proactiveHints.desc': 'After grep/read on Java, config files or pom.xml, appends one line suggesting a JCodeIndex tool (rate-limited by cooldown; the original result is never rewritten).',
+      'm2.promptGuidance.title': 'Inject JCodeIndex routing guidance',
+      'm2.promptGuidance.desc': 'In the core profile on Java workspaces, adds a short rule (≤250 tokens) to the system prompt: when to use facades and that single-point lookups still use grep/read.',
+      'm2.reportsDir.title': 'Audit report directory',
+      'm2.reportsDir.desc': 'Directory relative to the project root; defaults to .jindexer/reports and is added to .gitignore when the project is a Git repository.',
+      'm2.reportsDir.placeholder': '.jindexer/reports',
+      'm2.reportsDir.error': 'The report directory must be a relative path inside the project and must not contain .. segments.',
+      'audit.title': 'One-click audit',
+      'audit.desc': 'Runs the core audit CLI in the background and writes Markdown and JSON reports to the project’s .jindexer/reports/ directory, without a model session.',
+      'audit.kind.dead-code': 'Dead-code audit',
+      'audit.kind.half-wired': 'Half-wired components',
+      'audit.kind.config': 'Configuration audit',
+      'audit.kind.all': 'All audits',
+      'audit.running': 'Running {kind}… ({time})',
+      'audit.success': '{kind} finished: {count} findings, {n} reports generated.',
+      'audit.successStale': '{kind} finished (index may be stale): {count} findings, {n} reports generated.',
+      'audit.failed': 'Audit failed: {message}',
+      'audit.needsIndex': 'Build the index first: click Reindex or call jcode_index (mode:"reindex"), then run the audit again.',
+      'audit.reports': 'Audit reports',
+      'audit.noReports': 'No audit reports yet. Pick an audit kind to generate them in the background.',
+      'audit.open': 'Open',
+      'audit.close': 'Close',
+      'audit.loadingReport': 'Opening report…',
+      'audit.reportTitle': 'Audit report · {name}',
+      'audit.openFailed': 'Could not open report: {message}',
+      'audit.busy': 'An audit is already running for this project.',
+      'audit.unavailable': 'The runtime is not ready or the project path is missing.',
+      'audit.runningHint': 'The audit runs in the background; you can keep working here. Reports appear in the list when finished.',
+      'audit.staleHint': 'The index is stale: this audit may miss recent changes. Reindex and run it again for fresh results.',
+      'audit.exitHint': 'Exit code 3 means the index is unavailable or not ready; exit code 2 means invalid arguments or configuration.',
+    }
+    Object.assign(zh, m2Zh)
+    Object.assign(en, m2En)
 
     // —— 纯逻辑：配置值 <-> 可编辑草稿 / 客户端校验 / 最小写入 ops ——
     function str(value) {
@@ -564,6 +645,10 @@ window.__ModuleLoader__.load({
         jarPath: str(v.jarPath),
         toolProfile,
         toolLoading: normalizeToolLoading(v.toolLoading, toolProfile),
+        autoIndex: v.autoIndex !== false,
+        proactiveHints: v.proactiveHints !== false,
+        promptGuidance: v.promptGuidance !== false,
+        reportsDir: str(v.reportsDir),
         startup: formatSeconds(v.startupTimeoutMs === undefined ? 60_000 : v.startupTimeoutMs),
         toolCall: formatSeconds(v.toolCallTimeoutMs === undefined ? 600_000 : v.toolCallTimeoutMs),
         envText: envToText(v.env),
@@ -576,6 +661,8 @@ window.__ModuleLoader__.load({
         a.mode !== b.mode || a.projectRoot !== b.projectRoot || a.javaPath !== b.javaPath || a.nativePath !== b.nativePath
         || a.runtimeMode !== b.runtimeMode
         || a.jarPath !== b.jarPath || a.toolProfile !== b.toolProfile || a.toolLoading !== b.toolLoading || a.startup !== b.startup
+        || a.autoIndex !== b.autoIndex || a.proactiveHints !== b.proactiveHints || a.promptGuidance !== b.promptGuidance
+        || a.reportsDir !== b.reportsDir
         || a.toolCall !== b.toolCall || a.envText !== b.envText || a.projects.length !== b.projects.length
       ) return false
       for (let i = 0; i < a.projects.length; i += 1) {
@@ -663,6 +750,10 @@ window.__ModuleLoader__.load({
       if (draft.runtimeMode !== 'auto' && draft.runtimeMode !== 'java' && draft.runtimeMode !== 'native') {
         errors.runtimeMode = { key: 'runtime.errorMode' }
       }
+      const relativeReports = str(draft.reportsDir).trim()
+      if (relativeReports && (/^[\\/]/.test(relativeReports) || /^[A-Za-z]:/.test(relativeReports) || relativeReports.split(/[\\/]+/).includes('..'))) {
+        errors.reportsDir = { key: 'm2.reportsDir.error' }
+      }
 
       const env = parseEnv(draft.envText)
       if (env.errors.length > 0) errors.env = env.errors[0]
@@ -689,6 +780,10 @@ window.__ModuleLoader__.load({
         jarPath: str(v.jarPath).trim(),
         toolProfile,
         toolLoading: normalizeToolLoading(v.toolLoading, toolProfile),
+        autoIndex: v.autoIndex !== false,
+        proactiveHints: v.proactiveHints !== false,
+        promptGuidance: v.promptGuidance !== false,
+        reportsDir: str(v.reportsDir).trim() || '.jindexer/reports',
         startupTimeoutMs: typeof v.startupTimeoutMs === 'number' ? v.startupTimeoutMs : 60_000,
         toolCallTimeoutMs: typeof v.toolCallTimeoutMs === 'number' ? v.toolCallTimeoutMs : 600_000,
         env,
@@ -699,6 +794,8 @@ window.__ModuleLoader__.load({
       return a.projectRoot === b.projectRoot && a.javaPath === b.javaPath && a.nativePath === b.nativePath
         && a.runtimeMode === b.runtimeMode && a.jarPath === b.jarPath
         && a.toolProfile === b.toolProfile && a.toolLoading === b.toolLoading && a.startupTimeoutMs === b.startupTimeoutMs
+        && a.autoIndex === b.autoIndex && a.proactiveHints === b.proactiveHints && a.promptGuidance === b.promptGuidance
+        && a.reportsDir === b.reportsDir
         && a.toolCallTimeoutMs === b.toolCallTimeoutMs && JSON.stringify(a.projects) === JSON.stringify(b.projects)
         && JSON.stringify(a.env) === JSON.stringify(b.env)
     }
@@ -715,6 +812,10 @@ window.__ModuleLoader__.load({
         jarPath: draft.jarPath.trim(),
         toolProfile: draft.toolProfile,
         toolLoading: draft.toolLoading,
+        autoIndex: draft.autoIndex !== false,
+        proactiveHints: draft.proactiveHints !== false,
+        promptGuidance: draft.promptGuidance !== false,
+        reportsDir: str(draft.reportsDir).trim() || '.jindexer/reports',
         startupTimeoutMs: parsed.startupMs,
         toolCallTimeoutMs: parsed.toolCallMs,
         env,
@@ -735,13 +836,17 @@ window.__ModuleLoader__.load({
       if (base.runtimeMode !== desired.runtimeMode) ops.push({ op: 'set', path: ['runtimeMode'], value: desired.runtimeMode })
       if (base.toolProfile !== desired.toolProfile) ops.push({ op: 'set', path: ['toolProfile'], value: desired.toolProfile })
       if (base.toolLoading !== desired.toolLoading) ops.push({ op: 'set', path: ['toolLoading'], value: desired.toolLoading })
+      if (base.autoIndex !== desired.autoIndex) ops.push({ op: 'set', path: ['autoIndex'], value: desired.autoIndex })
+      if (base.proactiveHints !== desired.proactiveHints) ops.push({ op: 'set', path: ['proactiveHints'], value: desired.proactiveHints })
+      if (base.promptGuidance !== desired.promptGuidance) ops.push({ op: 'set', path: ['promptGuidance'], value: desired.promptGuidance })
+      if (base.reportsDir !== desired.reportsDir) ops.push({ op: 'set', path: ['reportsDir'], value: desired.reportsDir })
       if (base.startupTimeoutMs !== desired.startupTimeoutMs) ops.push({ op: 'set', path: ['startupTimeoutMs'], value: desired.startupTimeoutMs })
       if (base.toolCallTimeoutMs !== desired.toolCallTimeoutMs) ops.push({ op: 'set', path: ['toolCallTimeoutMs'], value: desired.toolCallTimeoutMs })
       if (JSON.stringify(base.env) !== JSON.stringify(desired.env)) ops.push({ op: 'set', path: ['env'], value: desired.env })
       return { ok: true, errors: {}, ops, desired }
     }
 
-    // —— 0.9.0 facade 结果解析（纯函数，可用 __test 单测）——
+    // —— 1.0.0 facade 结果解析（纯函数，可用 __test 单测）——
     function facadeTextFromContent(content) {
       if (typeof content === 'string') return content
       if (!Array.isArray(content)) return ''
@@ -810,6 +915,7 @@ window.__ModuleLoader__.load({
             ? data.next.cursor
             : null
           const idx = data.index && typeof data.index === 'object' ? data.index : {}
+          const notice = data.index_notice && typeof data.index_notice === 'object' ? data.index_notice : null
           const flatExtraKeys = Object.keys(data).filter((key) => FACADE_ENVELOPE_KEYS.indexOf(key) === -1)
           return {
             kind: 'envelope',
@@ -825,6 +931,13 @@ window.__ModuleLoader__.load({
               committedLine: str(idx.committed_line),
               refreshing: idx.refreshing === true,
             },
+            indexNotice: notice ? {
+              state: str(notice.state),
+              indexing: notice.indexing === true,
+              detection: str(notice.detection),
+              message: str(notice.message),
+              commitLine: str(notice.index_commit_line),
+            } : null,
             report: data.report,
             // verbose:true / detail:"full" 会在信封之外附上底层完整平铺字段。
             verbose: flatExtraKeys.length > 0,
@@ -1046,6 +1159,13 @@ window.__ModuleLoader__.load({
 .jci-index-choice-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .jci-index-choice-title { font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-primary); }
 .jci-index-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.jci-index-audit-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.jci-index-audit-reports { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.jci-index-audit-report-list { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.jci-index-audit-report { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px; font-size: 12px; }
+.jci-index-audit-report .jci-mono { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.jci-audit-report-dialog { width: min(900px, 100%); max-height: min(82vh, 760px); }
+.jci-audit-report-content { margin: 0; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
 .jci-index-notice { margin: 0; padding: 9px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .jci-index-notice-success { color: var(--dsw-alias-state-success-primary); border-color: var(--dsw-alias-state-success-primary); }
 .jci-index-notice-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
@@ -1719,6 +1839,54 @@ window.__ModuleLoader__.load({
         ),
 
         h(
+          'fieldset',
+          { className: 'jci-fieldset' },
+          h('legend', { className: 'jci-legend' }, t('m2.routing.legend')),
+          h(
+            'div',
+            { className: 'jci-options', role: 'none' },
+            ...[
+              ['autoIndex', 'm2.autoIndex'],
+              ['proactiveHints', 'm2.proactiveHints'],
+              ['promptGuidance', 'm2.promptGuidance'],
+            ].map(([field, prefix]) => h(
+              'label',
+              { key: field, className: `jci-option${draft[field] === false ? '' : ' jci-option-on'}${locked ? ' jci-option-disabled' : ''}` },
+              h('input', {
+                type: 'checkbox',
+                className: 'jci-check',
+                name: `jci-${field}`,
+                checked: draft[field] !== false,
+                disabled: locked,
+                onChange: (event) => commitDraft({ ...draft, [field]: Boolean(event.target.checked) }),
+              }),
+              h('span', null, h('strong', null, t(`${prefix}.title`)), h('p', { className: 'jci-hint' }, t(`${prefix}.desc`))),
+            )),
+          ),
+          h(
+            'div',
+            { className: 'jci-field' },
+            h('label', { className: 'jci-label', htmlFor: 'jci-reports-dir' }, t('m2.reportsDir.title')),
+            h('input', {
+              id: 'jci-reports-dir',
+              type: 'text',
+              className: 'jci-input jci-mono',
+              name: 'jci-reportsDir',
+              value: draft.reportsDir,
+              disabled: locked,
+              placeholder: t('m2.reportsDir.placeholder'),
+              'aria-describedby': 'jci-reports-dir-hint',
+              spellCheck: false,
+              autoComplete: 'off',
+              onChange: (event) => commitDraft({ ...draft, reportsDir: event.target.value }),
+            }),
+            errors.reportsDir
+              ? h('p', { className: 'jci-error', role: 'alert' }, errorText(errors.reportsDir))
+              : h('p', { className: 'jci-hint', id: 'jci-reports-dir-hint' }, t('m2.reportsDir.desc')),
+          ),
+        ),
+
+        h(
           'section',
           { className: 'jci-section', 'aria-labelledby': 'jci-runtime-heading' },
           h(
@@ -2354,6 +2522,7 @@ window.__ModuleLoader__.load({
       if (!overview || error) return 2000
       const projects = Array.isArray(overview.projects) ? overview.projects : []
       if (projects.some((p) => p && (p.state === 'indexing' || (p.maintenance && p.maintenance.state === 'checkpointing')))) return 1500
+      if (Array.isArray(overview.audits) && overview.audits.some((job) => job && job.state === 'running')) return 1500
       const service = overview.service
       if (!service || service.available !== true || service.legacyFallback === true) return 2500
       return 0
@@ -2383,6 +2552,8 @@ window.__ModuleLoader__.load({
       const [filter, setFilter] = React.useState('all')
       const [addOpen, setAddOpen] = React.useState(false)
       const [confirmRemove, setConfirmRemove] = React.useState(null)
+      const [report, setReport] = React.useState(null)
+      const [reportBusy, setReportBusy] = React.useState('')
       const aliveRef = React.useRef(true)
       const announcedMaintenanceRef = React.useRef('')
       const projects = overview && Array.isArray(overview.projects) ? overview.projects : []
@@ -2392,6 +2563,8 @@ window.__ModuleLoader__.load({
       const filterNames = ['all', 'ready', 'indexing', 'stale', 'unavailable', 'unindexed', 'error']
       const shown = filterOverviewProjects(projects, filter)
       const busyKey = busy ? busy.split(':').slice(1).join(':') : ''
+      const audits = overview && Array.isArray(overview.audits) ? overview.audits : []
+      const auditKinds = ['dead-code', 'half-wired', 'config', 'all']
 
       const load = (silent) => {
         if (!silent) setRefreshing(true)
@@ -2494,6 +2667,27 @@ window.__ModuleLoader__.load({
         }, (failure) => {
           if (aliveRef.current) setNotice({ kind: 'error', text: t('panel.error', { message: errorMessage(failure) }) })
         }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
+      }
+      const runAudit = (project, kind) => {
+        if (busy) return
+        const key = pathKey(project.root)
+        setBusy(`audit:${key}`); setNotice(null)
+        callControl({ action: 'audit', path: project.root, kind }).then((result) => {
+          if (!aliveRef.current) return
+          setNotice({ kind: 'success', text: t('audit.runningHint') })
+        }, (failure) => {
+          if (aliveRef.current) setNotice({ kind: 'error', text: t('audit.failed', { message: errorMessage(failure) }) })
+        }).finally(() => { if (aliveRef.current) { setBusy(''); load(true) } })
+      }
+      const openReport = (project, name) => {
+        if (reportBusy) return
+        setReportBusy(name); setNotice(null)
+        callControl({ action: 'readReport', path: project.root, name }).then((data) => {
+          if (!aliveRef.current) return
+          setReport({ name: data.name || name, format: data.format || '', content: typeof data.content === 'string' ? data.content : '', projectName: project.name })
+        }, (failure) => {
+          if (aliveRef.current) setNotice({ kind: 'error', text: t('audit.openFailed', { message: errorMessage(failure) }) })
+        }).finally(() => { if (aliveRef.current) setReportBusy('') })
       }
       const openSettings = () => { if (typeof props.openPlugins === 'function') props.openPlugins() }
       const button = (label, onClick, extra) => h('button', { type: 'button', className: `jci-button jci-button-small${extra ? ` ${extra}` : ''}`, onClick, disabled: Boolean(busy) || refreshing }, label)
@@ -2624,6 +2818,54 @@ window.__ModuleLoader__.load({
             job.output ? h('details', { className: 'jci-index-log' }, h('summary', { className: 'jci-details-summary', style: { fontSize: '12px' } }, t('panel.log')), h('pre', { className: 'jci-output' }, job.output)) : null,
           )
         }
+        const projectAudits = audits.filter((item) => item && pathKey(item.root || '') === key)
+        const reportList = Array.isArray(project.reports) ? project.reports : []
+        const auditDisabled = Boolean(busy) || Boolean(confirmRemove) || running || !canSchedule || !overview.runtimeReady
+        const auditNode = h('div', { className: 'jci-index-maint jci-index-audit' },
+          h('div', { className: 'jci-index-maint-head' },
+            h('h3', { className: 'jci-index-maint-title' }, t('audit.title')),
+            h('div', { className: 'jci-index-audit-actions' }, ...auditKinds.map((kind) => {
+              const label = t(`audit.kind.${kind}`)
+              return h('button', {
+                key: kind, type: 'button', className: 'jci-button jci-button-small', disabled: auditDisabled,
+                title: auditDisabled && !busy ? t('audit.unavailable') : label,
+                onClick: () => runAudit(project, kind),
+              }, label)
+            })),
+          ),
+          h('p', { className: 'jci-index-note' }, t('audit.desc')),
+          ...projectAudits.map((item) => {
+            const kindLabel = t(`audit.kind.${item.kind}`)
+            if (item.state === 'running') {
+              const elapsed = formatElapsed(Math.max(0, now - (item.startedAt || now)))
+              return h('div', { key: item.id, className: 'jci-index-job jci-index-job-running', role: 'status' },
+                h('span', null, t('audit.running', { kind: kindLabel, time: elapsed })),
+                item.stage ? h('span', { className: 'jci-index-job-detail' }, item.stage) : null,
+              )
+            }
+            if (item.state === 'error') {
+              return h('div', { key: item.id, className: 'jci-index-job jci-index-job-error', role: 'alert' },
+                h('span', null, t('audit.failed', { message: item.error || '—' })),
+                item.needsIndex || item.hint ? h('span', { className: 'jci-index-job-detail' }, item.needsIndex ? t('audit.needsIndex') : item.hint) : null,
+              )
+            }
+            return h('div', { key: item.id, className: `jci-index-job${item.stale ? ' jci-index-job-warn' : ''}`, role: 'status' },
+              h('span', null, t(item.stale ? 'audit.successStale' : 'audit.success', { kind: kindLabel, count: item.findingsTotal ?? 0, n: Array.isArray(item.reports) ? item.reports.length : 0 })),
+              item.stale ? h('span', { className: 'jci-index-job-detail' }, t('audit.staleHint')) : null,
+            )
+          }),
+          h('div', { className: 'jci-index-audit-reports' },
+            h('span', { className: 'jci-index-maint-title' }, `${t('audit.reports')}（${reportList.length}）`),
+            reportList.length === 0
+              ? h('p', { className: 'jci-index-note' }, t('audit.noReports'))
+              : h('ul', { className: 'jci-index-audit-report-list' }, ...reportList.map((entry) => h('li', { key: entry.name, className: 'jci-index-audit-report' },
+                  h('span', { className: 'jci-mono' }, entry.name),
+                  h('span', { className: 'jci-index-maint-tag' }, String(entry.format || '').toUpperCase()),
+                  h('span', { className: 'jci-hint' }, formatBytes(entry.size)),
+                  h('button', { type: 'button', className: 'jci-button jci-button-small', disabled: Boolean(reportBusy) || Boolean(busy), onClick: () => openReport(project, entry.name) }, reportBusy === entry.name ? t('audit.loadingReport') : t('audit.open')),
+                ))),
+          ),
+        )
         const storageNode = h('div', { className: 'jci-index-storage' },
           h('h3', { className: 'jci-index-storage-title' }, t('panel.storage.title')),
           h('dl', { className: 'jci-index-storage-grid' },
@@ -2685,6 +2927,7 @@ window.__ModuleLoader__.load({
           ),
           storageNode,
           maintenanceNode,
+          auditNode,
           jobNode,
         )
       })
@@ -2722,6 +2965,16 @@ window.__ModuleLoader__.load({
           ),
         ),
       ) : null
+      const reportDialog = report ? h('div', { className: 'jci-index-veil' },
+        h('div', { className: 'jci-index-dialog jci-audit-report-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('audit.reportTitle', { name: report.name }) },
+          h('div', { className: 'jci-index-dialog-head' },
+            h('h2', { className: 'jci-index-dialog-title' }, t('audit.reportTitle', { name: report.name })),
+            h('button', { type: 'button', className: 'jci-button jci-button-small', onClick: () => setReport(null) }, t('audit.close')),
+          ),
+          report.format ? h('span', { className: 'jci-index-maint-tag' }, String(report.format).toUpperCase()) : null,
+          h('pre', { className: 'jci-audit-report-content' }, report.content),
+        ),
+      ) : null
 
       return h('div', { className: 'jci-index-page' },
         styleSheet, header, runtimeNode,
@@ -2730,11 +2983,11 @@ window.__ModuleLoader__.load({
         notice ? h('p', { className: `jci-index-notice jci-index-notice-${notice.kind}`, role: notice.kind === 'error' ? 'alert' : 'status' }, notice.text) : null,
         statsRow, body,
         h('p', { className: 'jci-index-note' }, t('panel.footnote')),
-        addDialog, removeDialog,
+        addDialog, removeDialog, reportDialog,
       )
     }
 
-    // —— 0.9.0 facade 工具结果卡片：answer-first 呈现，未知形态降级为原文 ——
+    // —— 1.0.0 facade 工具结果卡片：answer-first 呈现，未知形态降级为原文 ——
     const FACADE_CSS = `
 .jci-fv { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .jci-fv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -2758,6 +3011,7 @@ window.__ModuleLoader__.load({
 .jci-fv-raw { margin: 0; padding: 8px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .jci-fv-error { border-color: var(--dsw-alias-state-error-primary); }
 .jci-fv-pending .jci-fv-status { color: var(--dsw-alias-label-tertiary); }
+.jci-fv-notice { padding: 6px 8px; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: 6px; }
 `
 
     function JCodeIndexFacadeView(props) {
@@ -2813,6 +3067,15 @@ window.__ModuleLoader__.load({
         if (idx.state) idxParts.push(idx.state)
         if (idx.refreshing) idxParts.push(t('view.indexRefreshing'))
         const indexLine = `${idxParts.join(' · ')}${idxParts.length > 0 && idx.committedLine ? ' — ' : ''}${idx.committedLine}`
+        const notice = parsed.indexNotice
+        const noticeState = idx.state || (notice ? notice.state : '')
+        const needsNotice = Boolean(notice) || idx.refreshing || (noticeState !== '' && noticeState !== 'fresh')
+        const noticeKey = noticeState === 'stale' ? 'view.indexNoticeStale' : noticeState === 'empty' ? 'view.indexNoticeEmpty' : 'view.indexNoticeGeneric'
+        const noticeNode = needsNotice
+          ? h('div', { className: 'jci-fv-notice', role: 'status' },
+              h('p', { className: 'jci-fv-hint' }, t(noticeKey)),
+            )
+          : null
         const reportBits = summarizeFacadeReport(parsed.report)
         const evidenceNode = parsed.evidence.length > 0
           ? h(
@@ -2843,6 +3106,7 @@ window.__ModuleLoader__.load({
           styleSheet,
           header(parsed.truncated ? t('view.truncated') : null),
           h('p', { className: 'jci-fv-answer' }, parsed.answer),
+          noticeNode,
           evidenceNode,
           nextNode,
           h(
@@ -2916,7 +3180,7 @@ window.__ModuleLoader__.load({
           ),
           'dsh-jcodeindex: Code Index page',
         )
-        // 0.9.0：core 档的六个任务型 facade 用专用卡片呈现 brief 信封。
+        // 1.0.0：core 档的六个任务型 facade 用专用卡片呈现 brief 信封。
         // 仅按 wire 名认领这几个工具；其它工具与 full 档底层工具继续走 DSH 通用视图。
         for (const wireName of FACADE_WIRE_NAMES) {
           ctx.effect(

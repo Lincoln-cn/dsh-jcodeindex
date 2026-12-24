@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、路由、Bean、配置绑定与新鲜度。左侧「代码索引」面板展示真实阶段、体积、WAL 与日志，并管理重建与合并 WAL；设置页支持 Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）与 toolLoading。内置 JCodeIndex 3.0.1：默认 eager 加载 core 档 6 个 answer-first facade（jcode_impact/jcode_routes/jcode_beans/jcode_config/jcode_audit/jcode_index），返回带证据、next.cursor 与新鲜度的 brief 信封；full 档可选，含单项目 32 / 多项目 34 个底层工具。AST 证据须完整；原生托管下载未启用，请用 Java 21+。"
+    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、路由、Bean、配置绑定与新鲜度。左侧「代码索引」面板展示真实阶段、WAL 与日志，并管理重建、合并 WAL 与一键审计（死代码、半接线组件、配置审计，生成可打开的 MD/JSON 报告）。设置页支持 Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）、toolLoading、自动索引预热、路由规则、原生工具后置提示与报告目录 reportsDir。内置 JCodeIndex 3.1.0：默认 eager 加载 core 档 6 个 answer-first facade（jcode_impact/jcode_routes/jcode_beans/jcode_config/jcode_audit/jcode_index），返回带证据、next.cursor、index_notice 与新鲜度的 brief 信封，auto_refresh 自动刷新过期索引；full 档可选，含单项目 32 / 多项目 34 个底层工具。AST 证据须完整；原生托管下载未启用，请用 Java 21+。"
   }
 }

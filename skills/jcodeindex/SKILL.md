@@ -2,9 +2,9 @@
 name: jcodeindex
 description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：通过 6 个任务型 facade 查影响面、路由、Bean、配置、误删审计与索引状态；优先读 answer、evidence 与 next.cursor。
 ---
-# JCodeIndex（核心 3.0.1 · 6 个 facade）
+# JCodeIndex（核心 3.1.0 · 6 个 facade）
 
-默认 `tool_profile=core`：只暴露 6 个 `mcp__jcodeindex__jcode_*` 工具，直接可用，无需 `load_tools`。返回 answer-first 的 brief 信封：`answer`（结论句）、`evidence[]`（最多 5 条 `{file,line,symbol,kind,note?}`）、`next.cursor`（还有下一页）或 `null`、`index`（`state/commit/head/committed_line/refreshing`）、`truncated`、`report`（完整计数与分页）。先读 answer 与 evidence；不够时翻页或设 `verbose:true`（等同 `detail:"full"`）取底层完整平铺字段。`fields` 可精简字段，`max_result_bytes` 控制体积。
+默认 `tool_profile=core`：只暴露 6 个 `mcp__jcodeindex__jcode_*` 工具，直接可用，无需 `load_tools`。返回 answer-first 的 brief 信封：`answer`（结论句）、`evidence[]`（最多 5 条 `{file,line,symbol,kind,note?}`）、`next.cursor`（还有下一页）或 `null`、`index`（`state/commit/head/committed_line/refreshing`）、可选 `index_notice`（`state/indexing/message`）、`truncated`、`report`（完整计数与分页）。先读 answer 与 evidence；不够时翻页或设 `verbose:true`（等同 `detail:"full"`）取底层完整平铺字段。`fields` 可精简字段，`max_result_bytes` 控制体积。
 
 ## 何时用哪个
 | 任务 | 工具与 mode |
@@ -17,10 +17,10 @@ description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：通过 6 个
 | 索引状态、后台重建 | `jcode_index`：status / reindex（返回 job_id）；通常先查 status |
 
 ## 工作流程
-1. 先确认索引：`jcode_index {}`。`state` 不是 `fresh`、`ast_usage_complete:false` 或有待重试 AST 文件时，先修复解析错误并按需重建；此时空引用与死代码结论不可信。过期或缺证据不等于没有引用。
+1. 先确认索引：`jcode_index {}`。3.1.0 起 `auto_refresh` 默认开启：`index.refreshing:true` 或 `index_notice` 表示后台刷新中，结果可能基于旧索引，稍后复查即可，不要立刻重复调用或 `reindex`。`refreshing:false` 也不等于新鲜；`index.state` 不是 `fresh`、`ast_usage_complete:false` 或有待重试 AST 文件时，空引用与死代码结论不可信，先修复解析错误并按需重建。过期或缺证据不等于没有引用。
 2. 用对应 facade 取证据；`jcode_audit` 的 `dead_code[]` 只是待核查候选，`uncertain[]` 是证据不足项，绝不是死代码候选，不要写成“确定未使用”。下结论前用 `read`/`grep` 核对源码、框架反射入口与真实消费方。
 3. 后台重建用 `jcode_index {"mode":"reindex"}`，拿 `job_id` 轮询 status；`succeeded` 但带 warnings/待重试 AST 文件不算失败，但要转述并修复。
-4. 多项目时 facades 接受 `project` 指定项目。
+4. 多项目时 facades 接受 `project` 指定项目。需要可分享的审计报告时，让用户在「代码索引」面板用一键审计（或核心 `audit` CLI）生成 MD/JSON 到 `.jindexer/reports`；报告只读现有索引，索引不可用（exit 3）时先重建，报告内容仍须人工核实。
 
 ## 三个最小示例
 1. 查引用：`jcode_impact` `{"name":"OrderService.createOrder"}`（默认 references）。

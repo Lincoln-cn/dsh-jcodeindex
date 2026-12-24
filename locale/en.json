@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Query a local Java/Spring index in DSH: symbols, references, call graphs, routes, beans, config bindings and freshness. The Code Index panel shows phases, DB/WAL sizes and logs and manages rebuilds and WAL merges. Settings cover Java 21+, GraalVM, projectRoot, projects, toolProfile (core/full) and toolLoading. Bundled JCodeIndex 3.0.1 defaults to eager core: 6 answer-first facades return brief envelopes with citations and next.cursor; full offers 32 single / 34 multi-project tools on demand. AST evidence must be complete; native download disabled."
+    "description": "Local Java/Spring index for DSH: symbols, references, routes, beans, config and freshness. Code Index panel: phases, WAL, logs, rebuilds, WAL merges and one-click dead-code/half-wired/config audits (MD/JSON). Settings: Java 21+, GraalVM, projectRoot, projects, toolProfile (core/full), toolLoading, auto-index, routing guidance, proactive hints, reportsDir. JCodeIndex 3.1.0: eager core default; 6 answer-first facades return brief envelopes with citations, next.cursor, index_notice; auto_refresh refreshes stale indexes. Full: 32/34 tools. AST evidence must be complete; native download disabled."
   }
 }

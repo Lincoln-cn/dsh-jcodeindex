@@ -4,13 +4,14 @@
 //   single-project mode and multi-project mode (generated workspace config).
 // Run: npm run smoke
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { BUNDLED_JAR, resolveJava, resolveLaunchPlan } from '../lib/index.js'
 import { createCoreControlClient, waitForCoreOverview } from '../lib/core-client.js'
+import { auditCliArgs, listReports, readReportText, resolveReportsDir } from '../lib/proactive.js'
 
 const REQUEST_TIMEOUT_MS = 30_000
 const REINDEX_TIMEOUT_MS = 300_000
@@ -156,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.9.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.0.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-  assert.equal(result.serverInfo.version, '3.0.1', 'serverInfo.version 应为随包核心 3.0.1')
+  assert.equal(result.serverInfo.version, '3.1.0', 'serverInfo.version 应为随包核心 3.1.0')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -419,7 +420,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
   const headShort = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: demoDir, encoding: 'utf8' }).trim()
 
   const plan = resolveLaunchPlan(
-    // 本节验证 full 档的底层 32/34 工具契约；显式选择 full 覆盖 0.9.0 的 core 默认值。
+  // 本节验证 full 档的底层 32/34 工具契约；显式选择 full 覆盖插件的 core 默认值。
     { projectRoot: demoDir, jarPath: BUNDLED_JAR, javaPath, toolProfile: 'full' },
     { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
   )
@@ -451,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-  assert.equal(health.version, '3.0.1', 'health.version 应为随包核心 3.0.1')
+    assert.equal(health.version, '3.1.0', 'health.version 应为随包核心 3.1.0')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -829,7 +830,7 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
       projects: [{ name: 'alpha', root: alphaDir }, { name: 'beta', root: betaDir }],
       jarPath: BUNDLED_JAR,
       javaPath,
-      // 本节沿用 full 档的 34 工具契约；显式选择 full 覆盖 0.9.0 的 core 默认值。
+  // 本节沿用 full 档的 34 工具契约；显式选择 full 覆盖插件的 core 默认值。
       toolProfile: 'full',
     },
     { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
@@ -901,7 +902,7 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
 }
 
 async function runCoreProfile(tempRoot, homeDir, javaPath) {
-  // 3.0.0/3.0.1 的默认路径：插件不传 toolProfile/toolLoading → core + eager，并向核心注入 JINDEX_TOOL_PROFILE=core。
+  // 插件默认路径：不传 toolProfile/toolLoading → core + eager，并向核心注入 JINDEX_TOOL_PROFILE=core。
   // 使用独立夹具，验证从空索引经 jcode_index facade 重建后的 brief 信封、游标翻页、verbose 与错误形态。
   const dir = join(tempRoot, 'core-demo')
   writeFixture(dir, 'src/main/java/com/example/core/UserService.java', [
@@ -1009,7 +1010,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.notEqual(page2.evidence[0].line, page1.evidence[0].line, '第二页应返回与第一页不同的证据位置')
     assert.equal(page2.next, null, '末页 next 应为 null')
     assert.equal(page2.truncated, false, '末页 truncated 应为 false')
-    assert.equal(page2.answer, '找到 2 条引用。', `3.0.1 末页 answer 不应再提示“用 next.cursor 继续”：${clip(page2.answer)}`)
+    assert.equal(page2.answer, '找到 2 条引用。', `末页 answer 不应再提示“用 next.cursor 继续”：${clip(page2.answer)}`)
     assert.equal(page2.answer.includes('继续'), false, `末页 answer 不应包含继续翻页提示：${clip(page2.answer)}`)
     assert.equal(page2.report?.pagination?.has_more, false, '末页 report.pagination.has_more 应为 false')
     console.log(`✓ core 档 jcode_impact 游标翻页通过：next.cursor ${clip(page1.next.cursor, 18)}… 取回第二页（line ${page1.evidence[0].line}→${page2.evidence[0].line}）；末页 next=null，answer="${page2.answer}"`)
@@ -1027,7 +1028,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.equal(verbose.evidence_mode, 'symbol_usages', `verbose 应保留底层 evidence_mode：${verbose.evidence_mode}`)
     console.log(`✓ core 档 verbose 兼容通过：信封字段与底层平铺字段并存（references=${verbose.references.length}，total=${verbose.total}，evidence_mode=${verbose.evidence_mode}）`)
 
-    // 3.0.1：jcode_config 接受 key 别名（trace→config_key、bindings→config_prefix）。
+    // jcode_config 接受 key 别名（trace→config_key、bindings→config_prefix）。
     const traced = await callTool(client, 'jcode_config', { mode: 'trace', key: 'server.port' })
     assert.equal(traced.report?.total, 1, `jcode_config trace(key=server.port) report.total 应为 1：${clip(JSON.stringify(traced.report))}`)
     assert.equal(traced.report?.summary?.config_entries, 1, `trace 应命中 1 条配置项：${clip(JSON.stringify(traced.report?.summary))}`)
@@ -1043,7 +1044,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.equal(bound.next, null, 'bindings 无结果时 next 应为 null')
     console.log(`✓ core 档 jcode_config key 别名通过：trace(key=server.port)→${traced.report.total} 条（${traced.evidence[0].file}:${traced.evidence[0].line}），bindings(key=server.port)→${bound.report.total} 条，answer 均正常`)
 
-    // 3.0.0/3.0.1：非法参数/档位限制由 MCP 顶层 JSON-RPC error 返回，插件/客户端读取可读 error.message。
+    // 非法参数/档位限制由 MCP 顶层 JSON-RPC error 返回，插件/客户端读取可读 error.message。
     let fieldsError = null
     try {
       await callTool(client, 'jcode_impact', { name: 'find', fields: ['nope_xyz'] })
@@ -1061,6 +1062,89 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.ok(rawToolError, 'core 档直接调用底层工具应抛错')
     assert.ok(rawToolError.message.includes('-32602') && rawToolError.message.includes('tool_not_available_in_core_profile'), `core 档底层工具错误应为 -32602 tool_not_available_in_core_profile：${clip(rawToolError.message)}`)
     console.log(`✓ core 档错误形态通过：fields=invalid_fields → ${clip(fieldsError.message.replace(/^.*返回 /, ''), 72)}；find_symbol → ${clip(rawToolError.message.replace(/^.*返回 /, ''), 60)}`)
+
+    // ── 3.1.0 核心能力：audit CLI 生成 MD+JSON 报告（report_schema_version=1）与退出码 2/3 ──
+    const reportsDir = resolveReportsDir(dir)
+    const auditRun = spawnSync(javaPath, auditCliArgs({
+      jarPath: BUNDLED_JAR,
+      kind: 'all',
+      format: 'both',
+      projectRoot: dir,
+      dataDir: join(dir, '.jindexer'),
+      outDir: reportsDir,
+    }), { cwd: dir, env: { ...process.env }, encoding: 'utf8', timeout: 180_000 })
+    assert.equal(auditRun.status, 0, `audit all --format both 应退出 0：status=${auditRun.status} signal=${auditRun.signal} stderr=${clip(auditRun.stderr ?? '', 500)}`)
+    const receiptLines = String(auditRun.stdout ?? '').trim().split(/\r?\n/).filter((line) => line.trim() !== '')
+    let receipt = null
+    try {
+      receipt = JSON.parse(receiptLines[receiptLines.length - 1])
+    } catch (error) {
+      assert.fail(`audit CLI stdout 末行应为 JSON 回执：${clip(auditRun.stdout ?? '', 400)}（${error.message}）`)
+    }
+    assert.equal(receipt?.ok, true, `audit 回执 ok 应为 true：${clip(JSON.stringify(receipt))}`)
+    assert.equal(receipt?.exit_code, 0, `audit 回执 exit_code 应为 0：${clip(JSON.stringify(receipt))}`)
+    assert.equal(receipt?.kind, 'all', `audit 回执 kind 应为 all：${clip(JSON.stringify(receipt))}`)
+    assert.equal(receipt?.format, 'both', `audit 回执 format 应为 both：${clip(JSON.stringify(receipt))}`)
+    assert.equal(receipt?.report_schema_version, 1, `audit 回执 report_schema_version 应为 1：${clip(JSON.stringify(receipt))}`)
+    assert.equal(typeof receipt?.findings_total, 'number', `audit 回执 findings_total 应为数字：${clip(JSON.stringify(receipt))}`)
+    assert.ok(Array.isArray(receipt?.files) && receipt.files.length === 2, `audit all --format both 应回执 2 个报告文件：${clip(JSON.stringify(receipt))}`)
+    const listedReports = listReports(reportsDir)
+    assert.equal(listedReports.length, 2, `报告目录应列出 2 个 MD/JSON 文件（实际 ${clip(JSON.stringify(listedReports))}）`)
+    assert.ok(listedReports.some((item) => item.format === 'md') && listedReports.some((item) => item.format === 'json'), `报告目录应同时含 MD 与 JSON：${clip(JSON.stringify(listedReports))}`)
+    let jsonReport = null
+    for (const file of receipt.files) {
+      assert.ok(existsSync(file), `审计回执中的报告文件应存在：${file}`)
+      assert.ok(statSync(file).size > 0, `审计报告文件不应为空：${file}`)
+      const name = basename(file)
+      const text = readReportText(reportsDir, name)
+      assert.ok(text.length > 0, `读取报告应返回非空文本：${name}`)
+      if (name.endsWith('.json')) {
+        jsonReport = JSON.parse(text)
+        assert.equal(jsonReport.report_schema_version, 1, `JSON 报告 report_schema_version 应为 1：${jsonReport.report_schema_version}`)
+        assert.equal(jsonReport.kind, 'all', `JSON 报告 kind 应为 all：${jsonReport.kind}`)
+      } else {
+        assert.ok(text.includes('JCodeIndex') || text.includes('#') || text.includes('审计'), `Markdown 报告应为可读文本：${clip(text, 120)}`)
+      }
+    }
+    assert.ok(jsonReport, 'audit all --format both 应生成可解析的 JSON 报告')
+    console.log(`✓ audit CLI（all/both）通过：退出 0，回执 ok/exit_code=${receipt.exit_code}/report_schema_version=${receipt.report_schema_version}/findings_total=${receipt.findings_total}，MD+JSON 报告各 1 份已写出并可读（json kind=${jsonReport.kind}）`)
+
+    // 非法审计类型 → 退出码 2、stdout 为空、stderr 有参数错误。
+    const badAudit = spawnSync(javaPath, ['-jar', BUNDLED_JAR, 'audit', 'not-a-kind', '--project-root', dir], { cwd: dir, env: { ...process.env }, encoding: 'utf8', timeout: 60_000 })
+    assert.equal(badAudit.status, 2, `未知审计类型应退出 2：status=${badAudit.status} stderr=${clip(badAudit.stderr ?? '', 400)}`)
+    assert.equal(String(badAudit.stdout ?? '').trim(), '', `审计参数错误时 stdout 应为空：${clip(badAudit.stdout ?? '', 160)}`)
+    assert.ok(String(badAudit.stderr ?? '').includes('[audit] 参数错误'), `审计参数错误 stderr 应含 [audit] 参数错误：${clip(badAudit.stderr ?? '', 300)}`)
+    console.log('✓ audit CLI 参数错误通过：未知审计类型退出 2，stdout 为空，stderr 含 [audit] 参数错误')
+
+    // 未建索引的项目 → 退出码 3、不生成报告、不创建数据库，失败回执 error=index_unavailable。
+    const noIndexDir = join(tempRoot, 'audit-no-index')
+    mkdirSync(noIndexDir, { recursive: true })
+    writeFixture(noIndexDir, 'src/main/java/com/example/empty/Demo.java', ['package com.example.empty;', 'public class Demo {}', ''].join('\n'))
+    const noIndexReports = resolveReportsDir(noIndexDir)
+    const unavailableAudit = spawnSync(javaPath, auditCliArgs({
+      jarPath: BUNDLED_JAR,
+      kind: 'dead-code',
+      format: 'json',
+      projectRoot: noIndexDir,
+      dataDir: join(noIndexDir, '.jindexer'),
+      outDir: noIndexReports,
+    }), { cwd: noIndexDir, env: { ...process.env }, encoding: 'utf8', timeout: 60_000 })
+    assert.equal(unavailableAudit.status, 3, `未建索引项目审计应退出 3：status=${unavailableAudit.status} stderr=${clip(unavailableAudit.stderr ?? '', 400)}`)
+    const failLines = String(unavailableAudit.stdout ?? '').trim().split(/\r?\n/).filter((line) => line.trim() !== '')
+    let failReceipt = null
+    try {
+      failReceipt = JSON.parse(failLines[failLines.length - 1])
+    } catch (error) {
+      assert.fail(`未建索引时 stdout 应打印失败 JSON 回执：${clip(unavailableAudit.stdout ?? '', 300)}（${error.message}）`)
+    }
+    assert.equal(failReceipt?.ok, false, `失败回执 ok 应为 false：${clip(JSON.stringify(failReceipt))}`)
+    assert.equal(failReceipt?.exit_code, 3, `失败回执 exit_code 应为 3：${clip(JSON.stringify(failReceipt))}`)
+    assert.equal(failReceipt?.error, 'index_unavailable', `失败回执 error 应为 index_unavailable：${clip(JSON.stringify(failReceipt))}`)
+    assert.ok(Array.isArray(failReceipt?.files) && failReceipt.files.length === 0, `失败回执 files 应为空数组：${clip(JSON.stringify(failReceipt))}`)
+    assert.equal(listReports(noIndexReports).length, 0, '退出码 3 时不应生成任何审计报告')
+    assert.equal(existsSync(join(noIndexDir, '.jindexer', 'index.db')), false, '退出码 3 时不应创建索引数据库')
+    assert.ok(String(unavailableAudit.stderr ?? '').includes('[audit]'), `退出码 3 时 stderr 应含 [audit] 前缀：${clip(unavailableAudit.stderr ?? '', 300)}`)
+    console.log(`✓ audit CLI 无索引通过：退出 3，失败回执 error=${failReceipt.error}、files=[]，未生成报告/数据库，stderr 带 [audit]`)
   } catch (error) {
     const log = client.stderr().trim()
     if (log) console.error(`--- JCodeIndex stderr（末尾）---\n${clip(log, 3000)}`)
@@ -1069,7 +1153,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     await client.close()
   }
 
-  // 3.0.1：非法 tool_profile 环境变量不再被忽略回落 full，而是核心启动失败并输出可读错误。
+  // 非法 tool_profile 环境变量不会被忽略回落 full，而是核心启动失败并输出可读错误。
   const badPlan = { ...plan, env: { ...plan.env, JINDEX_TOOL_PROFILE: 'not-a-profile' } }
   const badClient = startClient(badPlan, 'bad-profile')
   try {
@@ -1078,7 +1162,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-        clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.9.0' },
+        clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.0.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1091,6 +1175,126 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     console.log(`✓ 非法 JINDEX_TOOL_PROFILE 被核心拒绝：exit code=${exitState.code}，stderr 含“配置文件无效 (JINDEX_TOOL_PROFILE): tool_profile 只能是 full 或 core，实际为: not-a-profile”`)
   } finally {
     await badClient.close()
+  }
+}
+
+/**
+ * 3.1.0 核心能力：auto_refresh（默认 true）与 index.refreshing / index_notice。
+ * 使用独立的夹具并在启动前写入 `watch.enabled: false` 关闭核心的文件监视器，否则文件事件会自动增量索引，
+ * 无法确定性地观察到“stale 入口触发 auto_refresh”的路径。再用 jcode_index status 轮询后台刷新完成。
+ */
+async function runAutoRefresh(tempRoot, homeDir, javaPath) {
+  const dir = join(tempRoot, 'auto-demo')
+  writeFixture(dir, '.jindexer/config.yaml', ['# smoke: 关闭文件监视，只保留 auto_refresh 入口触发路径', 'watch:', '  enabled: false', 'auto_refresh: true', ''].join('\n'))
+  writeFixture(dir, 'src/main/java/com/example/auto/UserService.java', [
+    'package com.example.auto;',
+    '',
+    'public class UserService {',
+    '    private final UserRepo repo;',
+    '    public UserService(UserRepo repo) { this.repo = repo; }',
+    '    public String load(long id) { return repo.find(id); }',
+    '    public String other(long id) { return repo.find(id + 1); }',
+    '    public String unused() { return "x"; }',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(dir, 'src/main/java/com/example/auto/UserRepo.java', [
+    'package com.example.auto;',
+    '',
+    'public class UserRepo {',
+    '    public String find(long id) { return "u" + id; }',
+    '}',
+    '',
+  ].join('\n'))
+  const plan = resolveLaunchPlan(
+    { projectRoot: dir, jarPath: BUNDLED_JAR, javaPath },
+    { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
+  )
+  assert.equal(plan.env.JINDEX_TOOL_PROFILE, 'core')
+  const client = startClient(plan, 'auto-refresh')
+  try {
+    await initialize(client, 'auto-refresh')
+
+    const started = await callTool(client, 'jcode_index', { mode: 'reindex' }, REQUEST_TIMEOUT_MS, true)
+    const jobId = started.report?.job_id ?? started.report?.job?.job_id
+    assert.ok(typeof jobId === 'string' && jobId.length > 0, `auto_refresh 夹具 reindex 应返回 job_id：${clip(JSON.stringify(started.report))}`)
+    let job = null
+    const deadline = Date.now() + 120_000
+    while (Date.now() < deadline) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+      const status = await callTool(client, 'jcode_index', { mode: 'status', job_id: jobId }, REQUEST_TIMEOUT_MS, true)
+      job = status.report?.job ?? null
+      if (job && (job.status === 'succeeded' || job.status === 'failed')) break
+    }
+    assert.ok(job, 'auto_refresh 夹具的 reindex 任务应可查询到')
+    assert.equal(job.status, 'succeeded', `auto_refresh 夹具 reindex 应成功：${clip(JSON.stringify(job))}`)
+    const ready = await callTool(client, 'jcode_index', {}, REQUEST_TIMEOUT_MS, true)
+    assert.equal(ready.report?.state, 'fresh', `auto_refresh 夹具初始索引应 fresh：${ready.report?.state}`)
+    assert.equal(ready.report?.ast_usage_complete, true, 'auto_refresh 夹具初始 AST 证据应完整')
+    const before = await callTool(client, 'jcode_impact', { name: 'find', limit: 5 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(before.index?.state, 'fresh', `修改前 jcode_impact 的 index.state 应 fresh：${clip(JSON.stringify(before.index))}`)
+    assert.equal(before.index?.refreshing, false, `修改前 jcode_impact 的 index.refreshing 应 false：${clip(JSON.stringify(before.index))}`)
+    assert.equal(before.report?.total, 2, `修改前 find 引用总数应为 2：${clip(JSON.stringify(before.report))}`)
+
+    // 等 mtime 明显晚于 lastIndexedAt 后修改已索引源文件；watcher 关闭，索引保持 stale。
+    // 首次 fresh 查询会让核心 IndexHealthAssessor 缓存评估结果 3 秒（DEFAULT_TTL_MS=3000），
+    // 必须等缓存过期再改写，否则入口 auto_refresh 看到的仍是缓存的 fresh 而不会调度刷新。
+    await new Promise((resolveWait) => setTimeout(resolveWait, 3300))
+    writeFixture(dir, 'src/main/java/com/example/auto/UserService.java', [
+      'package com.example.auto;',
+      '',
+      'public class UserService {',
+      '    private final UserRepo repo;',
+      '    public UserService(UserRepo repo) { this.repo = repo; }',
+      '    public String load(long id) { return repo.find(id); }',
+      '    public String other(long id) { return repo.find(id + 1); }',
+      '    public String createdLater(long id) { return repo.find(id + 2); }',
+      '    public String unused() { return "x"; }',
+      '}',
+      '',
+    ].join('\n'))
+    const refreshing = await callTool(client, 'jcode_impact', { name: 'find', limit: 5 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(refreshing.index?.state, 'stale', `修改源文件后首次查询 brief.index.state 应为 stale：${clip(JSON.stringify(refreshing.index))}`)
+    assert.equal(refreshing.index?.refreshing, true, `首次查询 stale 索引应刚提交自动刷新，brief.index.refreshing=true：${clip(JSON.stringify(refreshing.index))}`)
+    const notice = refreshing.index_notice
+    assert.ok(notice && typeof notice === 'object', `stale 索引自动刷新时 brief 应带 index_notice：${clip(JSON.stringify(Object.keys(refreshing)))}`)
+    assert.equal(notice.state, 'stale', `index_notice.state 应为 stale：${clip(JSON.stringify(notice))}`)
+    assert.equal(notice.indexing, true, `index_notice.indexing 应为 true（后台刷新中）：${clip(JSON.stringify(notice))}`)
+    assert.ok(typeof notice.message === 'string' && notice.message.length > 0, `index_notice.message 应为非空提示：${clip(JSON.stringify(notice))}`)
+    assert.ok(refreshing.answer.includes('找到 2 条引用'), `自动刷新当次结果仍应正常回答（基于刷新前索引）：${clip(refreshing.answer)}`)
+    console.log(`✓ auto_refresh 入口触发通过（watch.enabled=false）：修改源文件后 jcode_impact 返回 index.state=${refreshing.index.state}、refreshing=${refreshing.index.refreshing}，index_notice.state=${notice.state}/indexing=${notice.indexing}，message=${clip(notice.message, 64)}`)
+
+    // jcode_index 不触发自动刷新；轮询它等待后台刷新完成，随后业务查询应回到 fresh、index_notice 消失且看到新增引用。
+    let settled = null
+    const refreshDeadline = Date.now() + 120_000
+    while (Date.now() < refreshDeadline) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+      const status = await callTool(client, 'jcode_index', { mode: 'status' }, REQUEST_TIMEOUT_MS, true)
+      settled = status.report ?? null
+      // 核心在增量刷新末尾先让健康度缓存失效、再标记任务成功并在 finally 中清理活动任务；
+      // 仅凭 state=fresh 可能撞上“索引已写完但任务尚未收尾”的窗口（随后 business facade 仍会看到 refreshing=true）。
+      // 因此等到 status 的 indexing/refreshing 也都不再为 true，再稍等 finally 清理完成。
+      if (settled && settled.state === 'fresh' && settled.ast_usage_complete === true
+        && settled.indexing !== true && settled.refreshing !== true) {
+        await new Promise((resolveWait) => setTimeout(resolveWait, 250))
+        break
+      }
+    }
+    assert.ok(settled, 'jcode_index status 应返回索引状态 report')
+    assert.equal(settled.state, 'fresh', `自动刷新完成后 jcode_index status 应为 fresh：${clip(JSON.stringify({ state: settled.state, indexing: settled.indexing, notice: settled.notice, job: settled.job }))}`)
+    assert.equal(settled.ast_usage_complete, true, `自动刷新完成后 AST 证据应完整：${clip(JSON.stringify(settled))}`)
+    const afterRefresh = await callTool(client, 'jcode_impact', { name: 'find', limit: 5 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(afterRefresh.index?.state, 'fresh', `自动刷新后再次查询 brief.index.state 应为 fresh：${clip(JSON.stringify(afterRefresh.index))}`)
+    assert.equal(afterRefresh.index?.refreshing, false, `自动刷新完成后 brief.index.refreshing 应为 false：${clip(JSON.stringify(afterRefresh.index))}`)
+    assert.equal(Object.prototype.hasOwnProperty.call(afterRefresh, 'index_notice'), false, `fresh 且无后台任务时 brief 不应带 index_notice：${clip(JSON.stringify(afterRefresh.index_notice))}`)
+    assert.equal(afterRefresh.report?.total, 3, `自动刷新后 find 引用总数应更新为 3（新增 createdLater 中一处调用）：${clip(JSON.stringify(afterRefresh.report))}`)
+    console.log(`✓ auto_refresh 后台完成通过：轮询 jcode_index status 回到 fresh/AST 完整；再次 jcode_impact find total=${afterRefresh.report.total}、refreshing=${afterRefresh.index.refreshing}、index_notice 已消失`)
+  } catch (error) {
+    const log = client.stderr().trim()
+    if (log) console.error(`--- JCodeIndex stderr（auto-refresh 末尾）---\n${clip(log, 3000)}`)
+    throw error
+  } finally {
+    await client.close()
   }
 }
 
@@ -1111,8 +1315,9 @@ async function main() {
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
+    await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.0.1 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.1.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

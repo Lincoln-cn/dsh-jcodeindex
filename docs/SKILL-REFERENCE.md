@@ -1,4 +1,4 @@
-# JCodeIndex 完整参考手册（插件 0.9.0 · 核心 3.0.1）
+# JCodeIndex 完整参考手册（插件 1.0.0 · 核心 3.1.0）
 
 > 这是随包技能 `skills/jcodeindex/SKILL.md` 的完整参考，保留全部 32/34 个底层工具的详细用法、证据语义、边界与专项审计流程。
 > 3.0.0 起默认 `tool_profile: core`：只暴露 6 个任务型 facade（`jcode_impact`/`jcode_routes`/`jcode_beans`/`jcode_config`/`jcode_audit`/`jcode_index`），返回 answer-first 的 brief 信封；
@@ -9,7 +9,7 @@
 
 # JCodeIndex 代码索引使用指南
 
-JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。本参考手册随插件 0.9.0 发布，对应核心 **3.0.1**（内置 3.0.1 jar；运行时优先 Java 21+）；`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段需要 2.7.0+；本插件未接入官方原生包的已校验托管下载，用 Java）。索引来自本地源码解析，不调用大模型。2.7.0 的新契约：新增 **`audit_config_tree`**（单项目注册 **32** 个工具、多项目 **34** 个；核心自动注入公共输出参数，经 OutputShaper 整形的列表工具 25→26）；`detect_dead_code` 新增 `export` 输出参数，并始终返回 `framework_usage[]` 与 `read_write_asymmetry[]`，提供逐候选 `confidence_reason`/`verify_commands` 与 `evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test`；普通查询工具结果顶层带 `index_commit_line`；`index_status`/`health` 新增工作区摘要字段与 `worktree_changed` 过期判定；默认 `index_non_java_sources=false`、默认排除 `innerdoc/tmp/temp/.tmp`。索引格式仍为 4、AST 证据版本仍为 `"1"`；升级只需替换 JAR，已有格式 4 索引可直接查询，但建议完整 `reindex` 一次以写入新的工作区摘要元数据并按新的默认范围清理已排除文件。**2.8.0 是纯修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 工具 schema、响应字段与配置项均无新增；2.7.0 的格式 4 索引无需重建，只修复了依赖/配置查询语义、分页和参数校验（见二·七节）。**2.9.0 也是修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 公共输出参数、工具 schema、响应字段与配置项均不变；新增 `find_dependencies` 的 `dep_type:"IVY"` 静态解析 Ant/Ivy（`ivy.xml`、`build.xml`）与可选 `notice`，并修复 YAML/`.properties`/`.env` 配置解析（见二·八节）。已有格式 4 索引可直接升级查询，无需迁移；项目使用 Ant/Ivy 或受影响的配置文件时，建议重新 `reindex` 纳入新的依赖与配置解析结果。
+JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。本参考手册随插件 1.0.0 发布，对应核心 **3.1.0**（内置官方 3.1.0 jar；运行时优先 Java 21+）；`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段需要 2.7.0+；本插件未接入官方原生包的已校验托管下载，用 Java）。索引来自本地源码解析，不调用大模型。2.7.0 的新契约：新增 **`audit_config_tree`**（单项目注册 **32** 个工具、多项目 **34** 个；核心自动注入公共输出参数，经 OutputShaper 整形的列表工具 25→26）；`detect_dead_code` 新增 `export` 输出参数，并始终返回 `framework_usage[]` 与 `read_write_asymmetry[]`，提供逐候选 `confidence_reason`/`verify_commands` 与 `evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test`；普通查询工具结果顶层带 `index_commit_line`；`index_status`/`health` 新增工作区摘要字段与 `worktree_changed` 过期判定；默认 `index_non_java_sources=false`、默认排除 `innerdoc/tmp/temp/.tmp`。索引格式仍为 4、AST 证据版本仍为 `"1"`；升级只需替换 JAR，已有格式 4 索引可直接查询，但建议完整 `reindex` 一次以写入新的工作区摘要元数据并按新的默认范围清理已排除文件。**2.8.0 是纯修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 工具 schema、响应字段与配置项均无新增；2.7.0 的格式 4 索引无需重建，只修复了依赖/配置查询语义、分页和参数校验（见二·七节）。**2.9.0 也是修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 公共输出参数、工具 schema、响应字段与配置项均不变；新增 `find_dependencies` 的 `dep_type:"IVY"` 静态解析 Ant/Ivy（`ivy.xml`、`build.xml`）与可选 `notice`，并修复 YAML/`.properties`/`.env` 配置解析（见二·八节）。已有格式 4 索引可直接升级查询，无需迁移；项目使用 Ant/Ivy 或受影响的配置文件时，建议重新 `reindex` 纳入新的依赖与配置解析结果。
 
 ## 一、先确认工具可用
 
@@ -20,7 +20,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 - **工作区**：推荐用户在左侧「代码索引」面板添加工作区，或在 DSH 工作区目录右键启用，或在设置卡片勾选；无需手动填写 `projectRoot`。DSH 已登记但尚未跟踪的工作区可在面板里勾选，添加会写入插件 `projects` 并自动提交索引。移除只取消跟踪，不删 `.jindexer`。多项目时绝大多数工具接受 `project`，不传用默认项目。
 - **独立面板**：左侧栏「代码索引」展示每个项目真实状态（已就绪/已过期/AST 证据不完整/不可用/未知/索引中/空白/失败）、符号/文件/引用/代码块、上次索引时间、实际阶段、已用时与日志；还展示存储明细（主库、WAL、SHM、物理总占用、空闲页估算）与 WAL 收尾维护记录。只有核心确认新鲜可读的索引计入就绪统计和符号/文件总数；过期/不可用/未知不能当成就绪。**2.6.3 起**，`state:"stale"` 且 `detection` 为 `ast_usage_missing` / `ast_usage_incomplete`（或 `ast_usage_complete:false`）的项目会显示为「AST 证据不完整」，面板明确提示其引用结果与死代码结论不可信、空引用结果不能当作没有引用。索引任务 `succeeded` 但带 `warnings`/`errors` 或 `ast_usage_pending_files` 时，面板仍显示成功态并给出可展开的告警、Java 解析错误与待重试文件明细，**告警不是任务失败**。**2.7.0 起**，面板在就绪信息区还展示核心结果附带的 `index_commit_line`，并在同一 `HEAD` 但工作区脏文件摘要变化（`state:"stale"`、`detection:"worktree_changed"`）时提示已有未提交/未索引改动，同时给出建索引时与当前的脏文件数（`indexed_worktree_dirty_files`/`current_worktree_dirty_files`，非 git 或空索引时为 `null`）。面板可在无核心时显示「服务不可用」；核心可回退旧版 CLI 时显示降级说明。任务离开面板继续，同项目已有任务会复用。
-- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。上游 v3.0.1 Release 已发布，但本插件版本未接入原生可执行文件的校验值与托管下载，设置里的下载按钮呈禁用说明，不要声称已下载或可用；优先让用户安装/指定 Java 21+，或指定已有的兼容 `nativePath`。
+- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。上游 v3.1.0 Release 已发布且官方 fat-jar 已随插件 1.0.0 内置，但本插件版本仍未接入原生可执行文件的校验值与托管下载，设置里的下载按钮呈禁用说明，不要声称已下载或可用；优先让用户安装/指定 Java 21+，或指定已有的兼容 `nativePath`。
 
 ## 二、推荐工作顺序
 
@@ -73,6 +73,14 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - **`.properties` 解析修复**：反斜杠续行会合并（值不含换行）；键名中的 `\=` 转义不再被当作分隔符；`\t`/`\n`/`\r`/`\uXXXX` 等转义在值中解码；支持空白（空格）分隔与冒号分隔；支持 UTF-8 BOM；值中的 `#` 不再被当作行内注释（只有行首 `#`/`!` 才是注释）。仍是 `config_type:"PROPERTIES"`。
 - **`.env` 解析修复**：支持 `export ` 前缀（读取时去掉）；行尾 `# 注释` 仅在值后带空白时剔除，值中间或开头的 `#`（如 `COLOR=#fff`、URL 的 `#fragment`）保留；单/双引号包裹的值去掉引号并保留内部的 `#` 与空格。仍是 `config_type:"ENV"`。
 - **严格布尔**：YAML 未加引号的整数 `1`/`0` 仍在布尔位被严格拒绝并呈现 `config_error`，请写 `true`/`false` 或带引号的可识别字符串；旧版平铺配置别名仍可与同一小节共存。
+
+## 二·九、3.1.0 与插件 1.0.0：自动刷新、brief 信封与一键审计
+
+- **自动刷新（`auto_refresh` 默认 `true`）**：full 档查询工具与 core 档 5 个业务 facade（除 `jcode_index`）在索引为 `empty`/`stale`/`legacy` 时后台单飞刷新；本次响应 `index.refreshing:true`，并可能带 `index_notice`（`state/indexing/message`）。结果可能基于旧索引，不是失败；等后台完成后复查或用 `jcode_index status`，不要因此立刻重复调用或手动 `reindex`。`refreshing:false` 也不等于 fresh，仍以 `index.state==="fresh"` 且 AST 证据完整为准。可在核心 `.jindexer/config.yaml` 设 `auto_refresh:false` 关闭。
+- **core 档 6 个 facade**（插件默认，eager）：`jcode_impact`（mode references/implementations/overrides/tests）、`jcode_routes`、`jcode_beans`（dependencies/dependents/conditional/by_annotation）、`jcode_config`（trace/bindings/audit）、`jcode_audit`（dead_code/half_wired/all）、`jcode_index`（status/reindex）。brief 信封字段：`answer`、`evidence[]`、`next.cursor`（无更多为 null）、`index`、可选 `index_notice`、`truncated`、`report`；`verbose:true` 在同级附完整底层字段。把 `next.cursor` 原样传回同一工具与同一查询参数，不解析、不构造、不跨工具复用。`full` 档保留 32/34 个底层工具；core 调底层工具报 `tool_not_available_in_core_profile`，full 调 facade 报 `tool_not_available_in_full_profile`。
+- **插件 1.0.0 的主动能力**：对 Java/Spring 工作区默认后台预热索引，并在就绪、重建中或失败时注入一行状态；core 档且 Java 工作区时注入简短路由规则（仅 Java 任务）。对原生 `grep`/`read` 命中 Java 源码、Spring 配置或 `pom.xml` 的情况，每 N 轮最多追加一行 `[JCodeIndex]` 提示（`hintCooldownTurns`，默认 3），不改写原结果。`autoIndex`、`promptGuidance`、`proactiveHints` 可分别关闭；非 Java 工作区不注入；插件设置保存/卸载会清理规则。提示只是建议，单点查找继续用 `grep`/`read`，命中后由助手决定是否调用 facade。
+- **一键审计与 CLI**：Code Index 面板的「死代码审计 / 半接线组件 / 配置审计 / 全部」在后台运行核心 CLI：`java -jar <core.jar> audit <dead-code|config|half-wired|all> --project-root <root> --data-dir <root>/.jindexer --format md|json|both --out <root>/.jindexer/reports`（`all` 默认两者，其余默认 json；`--out` 默认也为 `.jindexer/reports`，插件可用 `reportsDir` 更改）。CLI 只读现有索引，不启动 MCP、不调用模型。退出码 `0` 成功；`2` 参数/配置错误；`3` 索引不可用（缺失/空/legacy/AST 证据不完整；不写报告，应先索引或重建）；`1` 其他运行错误。JSON 报告 `report_schema_version=1`；成功时 stdout 最后一行是 JSON 回执（`ok/exit_code/kind/format/files/findings_total`），失败 stderr 以 `[audit]` 开头。报告是证据线索：死代码候选项与 `uncertain[]` 都须结合源码核实，后者绝不是死代码候选。插件自动把报告目录写入项目 `.gitignore`（已有规则不重复），可在面板打开 MD/JSON 原文。
+- **排错**：见到 `refreshing:true` 或重建中提示先等待/稍后复查；`index_notice` 写明索引不可用时，不要把空引用或空死代码结果当作结论。报告打不开或失败时检查报告目录权限、磁盘空间、索引是否可用与 CLI 退出码；不要手工改写或拼接报告路径。
 
 ## 三、工具速查（原始名 → 用途与关键参数）
 
@@ -132,4 +140,3 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - **按任务只加载必要工具**：定位/修 Bug 通常先 `index_status → find_symbol/get_file_info → find_references → search_code`；排查配置再按需加 `trace_config_key`、`find_config_bindings`、`search_config`；只有大型架构/清理审计才加载 `detect_dead_code`、`complexity_report`、`find_circular_deps` 等重型工具。
 - **小步查询**：先窄后宽，设置 `filter`、小 `limit`（如 10–20）、`include/exclude` 与分页；需要完整证据时才 `detail:"full"`，列表只需少数字段时用 `fields`。结果很大且落盘到临时文件时，用脚本只抽取所需字段/行并截断，不要把整份结果读回上下文；同一事实不要跨工具重复全文扫描。
 - **高噪仓库先缩小索引范围**：可建议用户在项目根的可选核心配置 `.jindexer/config.yaml` 中调整 `include_patterns` / `exclude_patterns`。例如确认不需要后排除旧备份/示例文档目录（如 `**/innerdoc/**`、`**/docs/**`）、构建与依赖目录，Java 项目保留 `**/*.java` 及需要的配置/构建文件。2.9.0 默认已含 `**/build.xml`、`**/ivy.xml`（仅当需要 Ant/Ivy 依赖 `dep_type:"IVY"` 时）；若排除它们，依赖结果中将没有 Ant/Ivy 条目，不要误判为项目无构建依赖。这是 JCodeIndex 核心级本地设置，本插件不会自动创建或修改；先确认排除不会丢失要查的源码/配置，再从「代码索引」重建并比较文件数与引用质量。注意调整范围会改变范围指纹，核心可能提示 `scope_changed`，需要重建才能恢复 fresh。
-

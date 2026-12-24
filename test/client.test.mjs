@@ -476,6 +476,10 @@ test('makeDraft 默认值、多项目推导、环境变量排序与秒换算', (
     jarPath: '',
     toolProfile: 'core',
     toolLoading: 'eager',
+    autoIndex: true,
+    proactiveHints: true,
+    promptGuidance: true,
+    reportsDir: '',
     startup: '60',
     toolCall: '600',
     envText: '',
@@ -655,6 +659,10 @@ test('desiredConfig 生成裁剪后、环境变量键有序的完整配置值', 
     jarPath: 'D:\\custom.jar',
     toolProfile: 'full',
     toolLoading: 'eager',
+    autoIndex: true,
+    proactiveHints: true,
+    promptGuidance: true,
+    reportsDir: '.jindexer/reports',
     startupTimeoutMs: 1500,
     toolCallTimeoutMs: 900000,
     env: { ALPHA: 'first', ZED: 'last' },
@@ -961,4 +969,99 @@ test('facade 工具视图用卡片呈现 brief 与错误，未知形态降级为
   const rpcTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify({ error: { code: -32603, message: 'Tool execution failed: invalid_fields: fields 包含未知字段 [nope_xyz]' } }) }] } })
   assert.equal(rpcTree.props.className, 'jci-fv jci-fv-error')
   assert.ok(JSON.stringify(rpcTree).includes('fields 有未知字段'))
+})
+
+test('M2 配置字段：autoIndex/proactiveHints/promptGuidance/reportsDir 默认值、校验与变更操作', () => {
+  const { makeDraft, draftEquals, validateDraft, desiredConfig, canonicalConfig, configsEqual, buildOps } = loadClient().mod.__test
+  const draft = makeDraft({})
+  assert.equal(draft.autoIndex, true)
+  assert.equal(draft.proactiveHints, true)
+  assert.equal(draft.promptGuidance, true)
+  assert.equal(draft.reportsDir, '')
+  assert.equal(draftEquals(draft, { ...draft, autoIndex: false }), false)
+  assert.equal(draftEquals(draft, { ...draft, proactiveHints: false }), false)
+  assert.equal(draftEquals(draft, { ...draft, promptGuidance: false }), false)
+  assert.equal(draftEquals(draft, { ...draft, reportsDir: 'build/reports' }), false)
+
+  assert.equal(validateDraft({ ...draft, reportsDir: 'build/reports' }).valid, true)
+  assert.equal(validateDraft({ ...draft, reportsDir: '.jindexer/reports' }).valid, true)
+  for (const bad of ['/abs/reports', 'C:\\reports', 'a/../b', '..', 'a/..', 'a\\..\\b']) {
+    const checked = validateDraft({ ...draft, reportsDir: bad })
+    assert.equal(checked.valid, false, `应拒绝 reportsDir=${bad}`)
+    assert.deepEqual(checked.errors.reportsDir, { key: 'm2.reportsDir.error' })
+  }
+
+  const defaults = desiredConfig(draft, validateDraft(draft))
+  assert.equal(defaults.autoIndex, true)
+  assert.equal(defaults.proactiveHints, true)
+  assert.equal(defaults.promptGuidance, true)
+  assert.equal(defaults.reportsDir, '.jindexer/reports')
+  const explicit = desiredConfig({ ...draft, autoIndex: false, proactiveHints: false, promptGuidance: false, reportsDir: ' build/reports ' }, validateDraft(draft))
+  assert.equal(explicit.autoIndex, false)
+  assert.equal(explicit.proactiveHints, false)
+  assert.equal(explicit.promptGuidance, false)
+  assert.equal(explicit.reportsDir, 'build/reports')
+  assert.equal(configsEqual(canonicalConfig({ projectRoot: '' }), defaults), true)
+
+  const values = { projectRoot: '', projects: [], javaPath: '', nativePath: '', runtimeMode: 'auto', jarPath: '', toolProfile: 'core', toolLoading: 'eager', startupTimeoutMs: 60000, toolCallTimeoutMs: 600000, env: {} }
+  const unchanged = buildOps(values, makeDraft(values))
+  assert.equal(unchanged.ok, true)
+  assert.deepEqual(unchanged.ops, [])
+  const ops = buildOps(values, { ...makeDraft(values), autoIndex: false, proactiveHints: false, promptGuidance: false, reportsDir: ' build/reports ' })
+  assert.equal(ops.ok, true)
+  const byPath = Object.fromEntries(ops.ops.map((op) => [op.path.join('.'), op.value]))
+  assert.deepEqual(byPath, { autoIndex: false, proactiveHints: false, promptGuidance: false, reportsDir: 'build/reports' })
+  for (const op of ops.ops) {
+    assert.equal(op.op, 'set')
+    assert.equal(op.path.length, 1)
+  }
+})
+
+test('facade 解析 3.1.0 index_notice 并在 stale/empty/refreshing 时渲染提示', () => {
+  const recordingReact = {
+    ...fakeReact,
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+  }
+  const { mod } = loadClient(recordingReact)
+  const { parseFacadePayload, JCodeIndexFacadeView: View } = mod.__test
+  const wire = 'mcp__jcodeindex__jcode_impact'
+  const hasClass = (node, cls) => {
+    if (!node || typeof node !== 'object') return false
+    if (Array.isArray(node)) return node.some((item) => hasClass(item, cls))
+    if (node.props && typeof node.props.className === 'string' && node.props.className.split(/\s+/).includes(cls)) return true
+    return hasClass(node.children, cls)
+  }
+  const t = (key) => ({
+    'view.title': 'JCodeIndex', 'view.truncated': '当前页不完整', 'view.evidence': '证据', 'view.next': '下一页游标',
+    'view.nextHint': '把 next.cursor 原样回传', 'view.nextAbsent': '还有更多但无游标', 'view.index': '索引', 'view.report': '摘要',
+    'view.verboseNote': '含 verbose 完整结果', 'view.raw': '原始 JSON', 'view.rawFallback': '原始输出', 'view.errorTitle': '调用失败',
+    'view.error.coreUnavailable': '当前 core 档不含该底层工具', 'view.error.fullUnavailable': 'full 档不含 facade', 'view.error.invalidFields': 'fields 有未知字段',
+    'view.error.cursor': 'cursor 已失效', 'view.error.generic': '通用错误', 'view.preparing': '准备中', 'view.running': '执行中', 'view.indexRefreshing': '刷新中',
+    'view.indexNoticeStale': '索引已过期，后台自动刷新中，结果可能不含刚发生的变更。',
+    'view.indexNoticeEmpty': '索引为空或尚未构建，后台正在准备索引，当前结果可能不完整。',
+    'view.indexNoticeGeneric': '索引未就绪，结果可能不完整或已过期。',
+  }[key] || key)
+  const base = { answer: '找到 0 条引用。', evidence: [], next: null, index: { state: 'fresh', refreshing: false, commit: 'abc', head: 'abc', committed_line: 'HEAD abc' }, truncated: false, report: { total: 0 } }
+  const stalePayload = {
+    ...base,
+    index: { state: 'stale', refreshing: true, committed_line: 'HEAD abc' },
+    index_notice: { state: 'stale', indexing: false, detection: 'worktree_changed', message: '索引已过期，后台正在自动刷新', index_commit_line: 'HEAD abc' },
+  }
+  const parsed = parseFacadePayload(JSON.stringify(stalePayload))
+  assert.equal(parsed.kind, 'envelope')
+  assert.deepEqual(parsed.indexNotice, { state: 'stale', indexing: false, detection: 'worktree_changed', message: '索引已过期，后台正在自动刷新', commitLine: 'HEAD abc' })
+  assert.equal(parsed.verbose, false)
+  const staleTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(stalePayload) }] } })
+  const staleJson = JSON.stringify(staleTree)
+  assert.equal(hasClass(staleTree, 'jci-fv-notice'), true)
+  assert.ok(staleJson.includes('索引已过期，后台自动刷新中'))
+
+  const emptyPayload = { ...base, index: { state: 'empty', refreshing: true }, index_notice: { state: 'empty', indexing: true, detection: 'auto_refresh', message: '正在自动建立索引' } }
+  const emptyJson = JSON.stringify(View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(emptyPayload) }] } }))
+  assert.equal(hasClass(View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(emptyPayload) }] } }), 'jci-fv-notice'), true)
+  assert.ok(emptyJson.includes('索引为空或尚未构建'))
+
+  const freshTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(base) }] } })
+  assert.equal(hasClass(freshTree, 'jci-fv-notice'), false, 'fresh 且无 index_notice 时不显示刷新提示')
+  assert.deepEqual(parseFacadePayload(JSON.stringify(base)).indexNotice, null)
 })

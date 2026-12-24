@@ -54,6 +54,11 @@ test('normalizeConfig fills defaults and trims strings', () => {
     toolLoading: 'eager',
     startupTimeoutMs: 60000,
     toolCallTimeoutMs: 600000,
+    autoIndex: true,
+    proactiveHints: true,
+    promptGuidance: true,
+    reportsDir: '.jindexer/reports',
+    hintCooldownTurns: 3,
     env: {},
   })
   const cfg = normalizeConfig({
@@ -63,6 +68,8 @@ test('normalizeConfig fills defaults and trims strings', () => {
     toolLoading: 'eager',
     startupTimeoutMs: 1234,
     toolCallTimeoutMs: 4567,
+    reportsDir: '  reports/audit  ',
+    hintCooldownTurns: 5,
     env: { A: '1' },
   })
   assert.equal(cfg.projectRoot, 'D:/work/demo')
@@ -72,6 +79,11 @@ test('normalizeConfig fills defaults and trims strings', () => {
   assert.equal(cfg.toolProfile, 'core')
   assert.equal(cfg.startupTimeoutMs, 1234)
   assert.equal(cfg.toolCallTimeoutMs, 4567)
+  assert.equal(cfg.autoIndex, true)
+  assert.equal(cfg.proactiveHints, true)
+  assert.equal(cfg.promptGuidance, true)
+  assert.equal(cfg.reportsDir, 'reports/audit')
+  assert.equal(cfg.hintCooldownTurns, 5)
   assert.deepEqual(cfg.env, { A: '1' })
 })
 
@@ -98,6 +110,23 @@ test('normalizeConfig rejects invalid toolLoading, timeouts and env', () => {
   assert.throws(() => normalizeConfig({ env: ['A=1'] }), /env 必须是/)
   assert.throws(() => normalizeConfig({ env: null }), /env 必须是/)
   assert.throws(() => normalizeConfig({ runtimeMode: 'graal' }), /runtimeMode/)
+  assert.throws(() => normalizeConfig({ autoIndex: 'yes' }), /autoIndex/)
+  assert.throws(() => normalizeConfig({ proactiveHints: 1 }), /proactiveHints/)
+  assert.throws(() => normalizeConfig({ promptGuidance: 0 }), /promptGuidance/)
+  assert.throws(() => normalizeConfig({ reportsDir: '   ' }), /reportsDir/)
+  assert.throws(() => normalizeConfig({ reportsDir: 42 }), /reportsDir/)
+  assert.throws(() => normalizeConfig({ hintCooldownTurns: 0 }), /hintCooldownTurns/)
+  assert.throws(() => normalizeConfig({ hintCooldownTurns: 51 }), /hintCooldownTurns/)
+  assert.throws(() => normalizeConfig({ hintCooldownTurns: 2.5 }), /hintCooldownTurns/)
+  assert.deepEqual(
+    [
+      normalizeConfig({ autoIndex: false, proactiveHints: false, promptGuidance: false, hintCooldownTurns: 12 }).autoIndex,
+      normalizeConfig({ autoIndex: false, proactiveHints: false, promptGuidance: false, hintCooldownTurns: 12 }).proactiveHints,
+      normalizeConfig({ autoIndex: false, proactiveHints: false, promptGuidance: false, hintCooldownTurns: 12 }).promptGuidance,
+      normalizeConfig({ autoIndex: false, proactiveHints: false, promptGuidance: false, hintCooldownTurns: 12 }).hintCooldownTurns,
+    ],
+    [false, false, false, 12],
+  )
   assert.deepEqual(
     { mode: normalizeConfig({ runtimeMode: 'native' }).runtimeMode, path: normalizeConfig({ nativePath: ' D:/bin/jindexer.exe ' }).nativePath },
     { mode: 'native', path: 'D:/bin/jindexer.exe' },
@@ -136,7 +165,7 @@ test('Config schema resolves defaults and validates', { skip: Config === undefin
   assert.deepEqual(value(custom.projects), [{ name: 'a', root: 'D:/a' }])
   assert.deepEqual(value(custom.env), { INDEXER_THREADS: '2' })
   // DSH's settings service only serves a row whose schema has volatile fields.
-  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolProfile', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'env']) {
+  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolProfile', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'autoIndex', 'proactiveHints', 'promptGuidance', 'reportsDir', 'hintCooldownTurns', 'env']) {
     assert.equal(Config.dict[key].meta.volatile, true, `${key} must be volatile`)
     assert.equal(typeof resolved[key].get, 'function', `${key} must resolve to a readable volatile ref`)
   }
@@ -155,6 +184,11 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     toolLoading: ref('on-demand'),
     startupTimeoutMs: ref(45_000),
     toolCallTimeoutMs: ref(120_000),
+    autoIndex: ref(false),
+    proactiveHints: ref(false),
+    promptGuidance: ref(false),
+    reportsDir: ref('reports/out'),
+    hintCooldownTurns: ref(7),
     env: ref({ INDEXER_THREADS: '4' }),
   })
   assert.deepEqual(cfg, {
@@ -168,6 +202,11 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     toolLoading: 'on-demand',
     startupTimeoutMs: 45_000,
     toolCallTimeoutMs: 120_000,
+    autoIndex: false,
+    proactiveHints: false,
+    promptGuidance: false,
+    reportsDir: 'reports/out',
+    hintCooldownTurns: 7,
     env: { INDEXER_THREADS: '4' },
   })
 })

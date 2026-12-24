@@ -18,7 +18,7 @@
 - **理解 Spring 配置**：从 YAML、properties 或环境文件追踪配置键的绑定和读取点；也可以审计整棵配置树，找出未绑定或从未被读取的配置。
 - **带证据的审计**：死代码结果只是**候选**，不是结论。可以让助手筛选未使用的公有 API、只被测试调用的入口、可疑的读写不对称，以及框架/反射用到的成员，并给出代码位置和置信线索。
 - **看得见的索引状态**：独立的「代码索引」侧栏面板按项目展示新鲜度、占用、符号/文件数、真实索引阶段、实时日志和 WAL 存储明细。后台重建可以离开页面继续运行。
-- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.0.1**，当前插件版本为 **0.9.0**。
+- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.1.0**，当前插件版本为 **1.0.0**。
 - **默认本地运行**：解析、索引与查询都在本机完成，不调用大模型、不需要账号；只有你主动查询的结果会交给助手。
 
 ## 环境要求
@@ -26,7 +26,7 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上 |
-| **Java** | Java 21+（供随包 JCodeIndex 3.0.1 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
+| **Java** | Java 21+（供随包 JCodeIndex 3.1.0 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
 原生 GraalVM 可执行文件是可选方案。可在高级设置中通过 `nativePath` 指定兼容版本；Java 21+ 开箱即用、功能完整，推荐默认使用。
@@ -66,6 +66,12 @@
 
 core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`（最多 5 条 `file:line` 证据）、`next.cursor`（还有下一页时）、`index`（state / commit / head / refreshing）、`truncated` 与 `report`（完整计数与分页）。翻页时把 `next.cursor` 原样传回同一 facade 且查询参数保持不变，不要解析、构造或跨工具复用游标。加 `verbose: true`（或 `detail: "full"`）可同时拿到底层完整平铺结果。DSH 会把 facade 结果显示成卡片，展示 answer、证据、索引新鲜度、截断提示与下一页游标提示。非法参数返回 JSON-RPC 顶层 `error`，可读的 `error.message` 会指出出错的参数。
 
+### 自动刷新、主动提示与一键审计（1.0.0）
+
+核心 3.1.0 默认开启 `auto_refresh`：过期或空白索引会在后台刷新，响应携带 `index.refreshing` 与可选的 `index_notice`，表示“结果可能基于旧索引”而非失败。对 Java/Spring 工作区，插件默认后台预热索引（`autoIndex`）、仅在 core 档注入短路由规则（`promptGuidance`），并可对命中 `.java`、Spring `application*` 配置或 `pom.xml` 的原生 `grep`/`read` 结果追加一行 `[JCodeIndex]` 提示（`proactiveHints`，每 `hintCooldownTurns` 轮最多 1 条，默认 3，不改写原结果）。非 Java 工作区不会收到这些提示。
+
+**代码索引**面板还提供一键审计：死代码审计（dead-code）、半接线组件（half-wired）、配置审计（config）或全部（all）。它在后台运行内置 CLI，展示实时进度，并在 `.jindexer/reports`（可用 `reportsDir` 修改，报告目录会写入项目的 `.gitignore`）下列出可打开的 MD/JSON 报告。报告中的发现只是待核实线索，不是自动结论。
+
 ## 配置
 
 打开 **DSH → 插件 → JCodeIndex**，设置卡片包含项目、运行时、工具加载和高级选项。
@@ -80,7 +86,7 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 | `projects` | 多项目模式的 `{ name, root }` 列表；非空时优先于 `projectRoot`。 |
 | `runtimeMode` | `auto`（默认）、`java` 或 `native`。自动模式优先 Java 21+，不可用时尝试兼容的原生运行时。 |
 | `javaPath` / `nativePath` | 指定首选 Java 可执行文件或已有的原生可执行文件，按需填写。 |
-| `toolProfile` | `core`（默认）：6 个任务 facade；`full`：全部底层工具。自定义 jar 须兼容 `3.0.x` 契约。 |
+| `toolProfile` | `core`（默认）：6 个任务 facade；`full`：全部底层工具。自定义 jar 须兼容 `3.1.x` 契约。 |
 | `toolLoading` | `on-demand` 或 `eager`。留空时跟随档位默认值（`core` → `eager`，`full` → `on-demand`）；显式填写会覆盖档位默认。 |
 | `jarPath` | 可选：覆盖随包的 JCodeIndex 核心，一般留空即可。 |
 

@@ -18,7 +18,7 @@
 - **Understand Spring configuration.** Trace a configuration key from YAML, properties or environment files to its bindings and readers, or audit the configuration tree for keys that are unused or never read.
 - **Audit with evidence.** Dead-code results are *candidates*, not verdicts. Ask for unused public APIs, test-only callers, suspicious read/write asymmetry or framework/reflection usage, with source locations and confidence signals.
 - **See what the index is doing.** The standalone **Code Index** sidebar panel shows per-project freshness, size, symbol/file counts, real indexing phases, live logs and WAL storage details. Rebuild in the background and leave the page without losing the job.
-- **Built for real projects.** Keep one index per project, switch between single- and multi-project routing, and query Maven, Gradle and Ant/Ivy dependencies. The bundled core is **JCodeIndex 3.0.1**; this plugin release is **0.9.0**.
+- **Built for real projects.** Keep one index per project, switch between single- and multi-project routing, and query Maven, Gradle and Ant/Ivy dependencies. The bundled core is **JCodeIndex 3.1.0**; this plugin release is **1.0.0**.
 - **Local by default.** Parsing, indexing and queries run on your machine. No model is called and no account is needed; only the results you ask for are returned to the assistant.
 
 ## Requirements
@@ -26,7 +26,7 @@
 | | |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` or newer |
-| **Java** | Java 21+ (used by the bundled JCodeIndex 3.0.1 core). If your default JDK is older, set `javaPath` in the plugin settings. |
+| **Java** | Java 21+ (used by the bundled JCodeIndex 3.1.0 core). If your default JDK is older, set `javaPath` in the plugin settings. |
 | **OS** | Verified on Windows; other DSH desktops have not been verified end-to-end. |
 
 A native GraalVM executable is optional. A compatible executable can be supplied through `nativePath` in the advanced settings; Java 21+ is fully supported and recommended out of the box.
@@ -66,6 +66,12 @@ The bundled `jcodeindex` skill is a short guide (under 4,000 characters) to choo
 
 Core facades return a brief envelope: `answer` (a readable conclusion), `evidence[]` (up to five `file:line` items), `next.cursor` when more results exist, `index` (state / commit / head / refreshing), `truncated`, and `report` (full counts and pagination). To fetch the next page, pass `next.cursor` back unchanged to the same facade with the same query arguments — never build, decode or reuse a cursor across tools. Add `verbose: true` (or `detail: "full"`) to receive the complete flat shaped result alongside the envelope. DSH renders each facade result as a card with the answer, evidence, index freshness, truncation notice and the next-cursor hint. Invalid arguments return a JSON-RPC top-level `error` whose `error.message` names the offending parameter.
 
+### Auto-refresh, proactive help and audit reports (1.0.0)
+
+Core 3.1.0 enables `auto_refresh` by default: stale or empty indexes refresh in the background, and the response carries `index.refreshing` plus an optional `index_notice`. Treat that as “possibly stale”, not as failure. For Java/Spring workspaces the plugin warms the index in the background (`autoIndex`), injects a short routing rule only in core mode (`promptGuidance`), and can append a single `[JCodeIndex] ...` hint line after native `grep`/`read` results that match `*.java`, Spring `application*` config or `pom.xml` (`proactiveHints`, at most once per `hintCooldownTurns` rounds, default 3; the original result is untouched). Non-Java workspaces receive none of these.
+
+The **Code Index** panel also offers one-click audits — dead-code, half-wired components, config, or all — which run the bundled CLI in the background, show progress and list openable MD/JSON reports under `.jindexer/reports` (configurable with `reportsDir`; the report folder is added to the project's `.gitignore`). Audit findings remain evidence for review, not automatic verdicts.
+
 ## Configuration
 
 Open **DSH → Plugins → JCodeIndex**. The settings card covers projects, runtime, tool loading and advanced options.
@@ -80,7 +86,7 @@ Open **DSH → Plugins → JCodeIndex**. The settings card covers projects, runt
 | `projects` | List of `{ name, root }` projects for multi-project mode. When non-empty, it takes precedence over `projectRoot`. |
 | `runtimeMode` | `auto` (default), `java`, or `native`. Auto prefers Java 21+ and then a compatible native runtime. |
 | `javaPath` / `nativePath` | Preferred Java executable or existing native executable, when needed. |
-| `toolProfile` | `core` (default): 6 task facades. `full`: all underlying tools. Custom jars must remain `3.0.x`-compatible. |
+| `toolProfile` | `core` (default): 6 task facades. `full`: all underlying tools. Custom jars must remain `3.1.x`-compatible. |
 | `toolLoading` | `on-demand` or `eager`. Leave empty to follow the profile default (`core` → `eager`, `full` → `on-demand`); an explicit value overrides it. |
 | `jarPath` | Optional override for the bundled JCodeIndex core. Usually leave empty. |
 
