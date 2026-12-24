@@ -14,6 +14,7 @@ import {
   readBundledSkill,
   renderWorkspaceConfig,
   resolveJava,
+  resolveLaunchEnv,
   resolveLaunchPlan,
 } from '../lib/index.js'
 
@@ -49,7 +50,8 @@ test('normalizeConfig fills defaults and trims strings', () => {
     nativePath: '',
     runtimeMode: 'auto',
     jarPath: '',
-    toolLoading: 'on-demand',
+    toolProfile: 'core',
+    toolLoading: 'eager',
     startupTimeoutMs: 60000,
     toolCallTimeoutMs: 600000,
     env: {},
@@ -67,13 +69,15 @@ test('normalizeConfig fills defaults and trims strings', () => {
   assert.equal(cfg.javaPath, 'D:/jdk21/bin/java.exe')
   assert.equal(cfg.jarPath, 'D:/x/indexer.jar')
   assert.equal(cfg.toolLoading, 'eager')
+  assert.equal(cfg.toolProfile, 'core')
   assert.equal(cfg.startupTimeoutMs, 1234)
   assert.equal(cfg.toolCallTimeoutMs, 4567)
   assert.deepEqual(cfg.env, { A: '1' })
 })
 
 test('normalizeConfig tolerates null / arrays as empty and copies projects and env', () => {
-  assert.equal(normalizeConfig(null).toolLoading, 'on-demand')
+  assert.equal(normalizeConfig(null).toolProfile, 'core')
+  assert.equal(normalizeConfig(null).toolLoading, 'eager')
   assert.equal(normalizeConfig([]).projectRoot, '')
   const raw = { projects: [{ name: ' a ', root: ' D:/a ' }], env: { X: 'y' } }
   const cfg = normalizeConfig(raw)
@@ -84,6 +88,7 @@ test('normalizeConfig tolerates null / arrays as empty and copies projects and e
 
 test('normalizeConfig rejects invalid toolLoading, timeouts and env', () => {
   assert.throws(() => normalizeConfig({ toolLoading: 'lazy' }), /toolLoading/)
+  assert.throws(() => normalizeConfig({ toolProfile: 'minimal' }), /toolProfile/)
   assert.throws(() => normalizeConfig({ startupTimeoutMs: 999 }), /startupTimeoutMs/)
   assert.throws(() => normalizeConfig({ startupTimeoutMs: 300001 }), /startupTimeoutMs/)
   assert.throws(() => normalizeConfig({ startupTimeoutMs: '60000' }), /startupTimeoutMs/)
@@ -114,7 +119,10 @@ test('normalizeConfig rejects malformed projects', () => {
 test('Config schema resolves defaults and validates', { skip: Config === undefined ? 'schemastery unavailable' : false }, () => {
   const resolved = Config({})
   const value = (field) => (field !== null && field !== undefined && typeof field.get === 'function' ? field.get() : field)
-  assert.equal(value(resolved.toolLoading), 'on-demand')
+  assert.equal(value(resolved.toolProfile), 'core')
+  // toolLoading 的默认值取决于档位，由 normalizeConfig 推导（core→eager，full→on-demand）。
+  assert.equal(value(resolved.toolLoading), undefined)
+  assert.equal(normalizeConfig(resolved).toolLoading, 'eager')
   assert.deepEqual(value(resolved.projects), [])
   assert.deepEqual(value(resolved.env), {})
   assert.equal(value(resolved.startupTimeoutMs), 60000)
@@ -123,11 +131,12 @@ test('Config schema resolves defaults and validates', { skip: Config === undefin
   assert.equal(value(resolved.runtimeMode), 'auto')
   assert.equal(value(resolved.nativePath), '')
   assert.throws(() => Config({ toolLoading: 'lazy' }))
+  assert.throws(() => Config({ toolProfile: 'minimal' }))
   const custom = Config({ projects: [{ name: 'a', root: 'D:/a' }], env: { INDEXER_THREADS: '2' } })
   assert.deepEqual(value(custom.projects), [{ name: 'a', root: 'D:/a' }])
   assert.deepEqual(value(custom.env), { INDEXER_THREADS: '2' })
   // DSH's settings service only serves a row whose schema has volatile fields.
-  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'env']) {
+  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolProfile', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'env']) {
     assert.equal(Config.dict[key].meta.volatile, true, `${key} must be volatile`)
     assert.equal(typeof resolved[key].get, 'function', `${key} must resolve to a readable volatile ref`)
   }
@@ -142,7 +151,8 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     nativePath: ref('D:/native/jindexer.exe'),
     runtimeMode: ref('java'),
     jarPath: ref(''),
-    toolLoading: ref('eager'),
+    toolProfile: ref('full'),
+    toolLoading: ref('on-demand'),
     startupTimeoutMs: ref(45_000),
     toolCallTimeoutMs: ref(120_000),
     env: ref({ INDEXER_THREADS: '4' }),
@@ -154,11 +164,46 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     nativePath: 'D:/native/jindexer.exe',
     runtimeMode: 'java',
     jarPath: '',
-    toolLoading: 'eager',
+    toolProfile: 'full',
+    toolLoading: 'on-demand',
     startupTimeoutMs: 45_000,
     toolCallTimeoutMs: 120_000,
     env: { INDEXER_THREADS: '4' },
   })
+})
+
+test('toolProfile defaults to core/eager, full defaults to on-demand, explicit values win, env is injected', () => {
+  // full 档默认按需加载；显式指定的旧值保持原样（迁移：缺省才用新默认）。
+  assert.deepEqual(
+    [normalizeConfig({ toolProfile: 'full' }).toolProfile, normalizeConfig({ toolProfile: 'full' }).toolLoading],
+    ['full', 'on-demand'],
+  )
+  assert.equal(normalizeConfig({ toolProfile: 'full', toolLoading: 'eager' }).toolLoading, 'eager')
+  assert.equal(normalizeConfig({ toolLoading: 'on-demand' }).toolLoading, 'on-demand')
+  assert.equal(normalizeConfig({ toolLoading: 'on-demand' }).toolProfile, 'core')
+  assert.equal(normalizeConfig({ toolProfile: 'full' }).toolProfile, 'full')
+  // 启动环境显式注入档位，覆盖用户 env 里的同名项；其它用户 env 原样保留。
+  assert.deepEqual(resolveLaunchEnv(normalizeConfig({})), { JINDEX_TOOL_PROFILE: 'core' })
+  assert.deepEqual(
+    resolveLaunchEnv(normalizeConfig({ toolProfile: 'full', env: { JINDEX_TOOL_PROFILE: 'core', INDEXER_THREADS: '2' } })),
+    { INDEXER_THREADS: '2', JINDEX_TOOL_PROFILE: 'full' },
+  )
+  assert.deepEqual(resolveLaunchEnv({ toolProfile: 'core', env: { INDEXER_THREADS: '2' } }), { INDEXER_THREADS: '2', JINDEX_TOOL_PROFILE: 'core' })
+  // 真实启动计划：env 用注入后的档位；args 不追加 CLI 参数（核心无 --tool-profile）。
+  const t = makeTemp()
+  try {
+    const jarPath = fakeJar(t.dir)
+    dirs(t.dir, ['demo', 'home'])
+    const plan = resolveLaunchPlan(
+      { projectRoot: 'demo', jarPath, javaPath: 'fakejava', env: { INDEXER_THREADS: '2' } },
+      { cwd: t.dir, env: { DSH_HOME: join(t.dir, 'home') }, platform: 'win32', probe: probe21, homeDir: join(t.dir, 'home') },
+    )
+    assert.deepEqual(plan.env, { INDEXER_THREADS: '2', JINDEX_TOOL_PROFILE: 'core' })
+    assert.equal(plan.args.includes('--tool-profile'), false)
+    assert.equal(plan.args.includes('--tool_profile'), false)
+  } finally {
+    t.cleanup()
+  }
 })
 
 test('parseJavaVersion understands modern and legacy version strings', () => {
@@ -426,15 +471,26 @@ test('parseSkillMarkdown splits frontmatter and unquotes simple scalars', () => 
   assert.equal(parseSkillMarkdown('no frontmatter').content, 'no frontmatter')
 })
 
-test('bundled SKILL.md is valid and documents the real loading contract', () => {
+test('bundled SKILL.md is slim (<=4000 chars) and documents the 6 core facades', () => {
   const skill = readBundledSkill()
+  const raw = readFileSync(join(process.cwd(), 'skills', 'jcodeindex', 'SKILL.md'), 'utf8')
   assert.equal(skill.name, 'jcodeindex')
   assert.ok(skill.description.length > 30)
-  assert.ok(skill.content.length > 1000)
-  assert.match(skill.content, /mcp__jcodeindex__load_tools/)
-  assert.match(skill.content, /mcp__jcodeindex__find_symbol/)
+  assert.ok(raw.length <= 4000, `SKILL.md 整文件须 <=4000 字符，实际 ${raw.length}`)
+  assert.ok(skill.content.length > 1000, `技能正文过短：${skill.content.length}`)
   assert.doesNotMatch(skill.content, /^---$/m)
-  for (const tool of ['index_status', 'reindex', 'list_projects', 'find_symbol', 'get_call_graph', 'find_api_routes', 'find_config_bindings', 'find_related_tests']) {
+  for (const tool of ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index']) {
     assert.ok(skill.content.includes(tool), `skill should mention ${tool}`)
+  }
+  for (const token of ['next.cursor', 'verbose', 'tool_profile=core', 'docs/SKILL-REFERENCE.md', 'mcp__jcodeindex__load_tools', 'uncertain']) {
+    assert.ok(skill.content.includes(token), `skill should mention ${token}`)
+  }
+})
+
+test('full reference handbook is shipped as docs/SKILL-REFERENCE.md', () => {
+  const ref = readFileSync(join(process.cwd(), 'docs', 'SKILL-REFERENCE.md'), 'utf8')
+  assert.ok(ref.length > 20000, `参考手册过短：${ref.length}`)
+  for (const tool of ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_api_routes', 'find_config_bindings', 'find_related_tests', 'detect_dead_code', 'audit_config_tree', 'jcode_impact', 'next.cursor']) {
+    assert.ok(ref.includes(tool), `reference should mention ${tool}`)
   }
 })

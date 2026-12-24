@@ -30,7 +30,8 @@ function clip(text, max = 420) {
 function startClient(plan, label) {
   const child = spawn(plan.javaPath, plan.args, {
     cwd: plan.cwd,
-    env: { ...process.env },
+    // 与插件经 mcpManager 注册时一致：进程环境 + 启动 env（插件会注入 JINDEX_TOOL_PROFILE）。
+    env: { ...process.env, ...(plan.env ?? {}) },
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true,
   })
@@ -155,12 +156,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.8.0' },
+    clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.9.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-  assert.equal(result.serverInfo.version, '2.9.0', 'serverInfo.version 应为随包核心 2.9.0')
+  assert.equal(result.serverInfo.version, '3.0.1', 'serverInfo.version 应为随包核心 3.0.1')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -234,6 +235,8 @@ const EXPECTED_TOOLS = [
 ]
 // McpServer.handleToolsList 只在多项目模式（projects.size() > 1）注册这两个工具。
 const MULTI_PROJECT_ONLY_TOOLS = ['list_projects', 'search_all_projects']
+// 3.0.0 起插件默认 toolProfile:"core" + toolLoading:"eager"：直接可用、无需 load_tools 的 6 个任务型 facade。
+const CORE_FACADE_TOOLS = ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index']
 
 async function runSingleProject(tempRoot, homeDir, javaPath) {
   const demoDir = join(tempRoot, 'demo')
@@ -416,10 +419,12 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
   const headShort = execFileSync('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: demoDir, encoding: 'utf8' }).trim()
 
   const plan = resolveLaunchPlan(
-    { projectRoot: demoDir, jarPath: BUNDLED_JAR, javaPath },
+    // 本节验证 full 档的底层 32/34 工具契约；显式选择 full 覆盖 0.9.0 的 core 默认值。
+    { projectRoot: demoDir, jarPath: BUNDLED_JAR, javaPath, toolProfile: 'full' },
     { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
   )
   assert.equal(plan.mode, 'single')
+  assert.equal(plan.env.JINDEX_TOOL_PROFILE, 'full', `full 档启动 env 应注入 JINDEX_TOOL_PROFILE=full：${JSON.stringify(plan.env)}`)
   console.log(`✓ 单项目启动计划：java=${plan.javaPath} (${plan.javaVersion}) cwd=${plan.cwd}`)
 
   const client = startClient(plan, 'single')
@@ -446,7 +451,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-  assert.equal(health.version, '2.9.0', 'health.version 应为随包核心 2.9.0')
+  assert.equal(health.version, '3.0.1', 'health.version 应为随包核心 3.0.1')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -824,10 +829,13 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
       projects: [{ name: 'alpha', root: alphaDir }, { name: 'beta', root: betaDir }],
       jarPath: BUNDLED_JAR,
       javaPath,
+      // 本节沿用 full 档的 34 工具契约；显式选择 full 覆盖 0.9.0 的 core 默认值。
+      toolProfile: 'full',
     },
     { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
   )
   assert.equal(plan.mode, 'multi')
+  assert.equal(plan.env.JINDEX_TOOL_PROFILE, 'full', `多项目 full 档启动 env 应注入 JINDEX_TOOL_PROFILE=full：${JSON.stringify(plan.env)}`)
   assert.ok(existsSync(plan.configFile), '多项目 workspace 应生成 .jindexer/config.yaml')
   console.log(`✓ 多项目启动计划：workspace=${plan.workspace}（已生成 config.yaml）`)
 
@@ -892,6 +900,200 @@ async function runMultiProject(tempRoot, homeDir, javaPath) {
   }
 }
 
+async function runCoreProfile(tempRoot, homeDir, javaPath) {
+  // 3.0.0/3.0.1 的默认路径：插件不传 toolProfile/toolLoading → core + eager，并向核心注入 JINDEX_TOOL_PROFILE=core。
+  // 使用独立夹具，验证从空索引经 jcode_index facade 重建后的 brief 信封、游标翻页、verbose 与错误形态。
+  const dir = join(tempRoot, 'core-demo')
+  writeFixture(dir, 'src/main/java/com/example/core/UserService.java', [
+    'package com.example.core;',
+    '',
+    'public class UserService {',
+    '    private final UserRepo repo;',
+    '    public UserService(UserRepo repo) { this.repo = repo; }',
+    '    public String load(long id) { return repo.find(id); }',
+    '    public String other(long id) { return repo.find(id + 1); }',
+    '    public String unused() { return "x"; }',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(dir, 'src/main/java/com/example/core/UserRepo.java', [
+    'package com.example.core;',
+    '',
+    'public class UserRepo {',
+    '    public String find(long id) { return "u" + id; }',
+    '}',
+    '',
+  ].join('\n'))
+  writeFixture(dir, 'src/main/resources/application.yml', [
+    'server:',
+    '  port: 8080',
+    'app:',
+    '  greeting: hello',
+    '',
+  ].join('\n'))
+  const plan = resolveLaunchPlan(
+    { projectRoot: dir, jarPath: BUNDLED_JAR, javaPath },
+    { cwd: tempRoot, env: { ...process.env, DSH_HOME: homeDir }, homeDir },
+  )
+  assert.equal(plan.mode, 'single')
+  assert.equal(plan.env.JINDEX_TOOL_PROFILE, 'core', `默认启动 env 应注入 JINDEX_TOOL_PROFILE=core：${JSON.stringify(plan.env)}`)
+  console.log(`✓ core 档启动计划（未显式配置档位）：JINDEX_TOOL_PROFILE=${plan.env.JINDEX_TOOL_PROFILE}，工具加载默认 eager`)
+
+  const client = startClient(plan, 'core')
+  try {
+    await initialize(client, 'core')
+
+    const list = await client.request('tools/list', {})
+    assert.ok(Array.isArray(list?.tools), 'tools/list 应返回 tools 数组')
+    const names = list.tools.map((tool) => tool.name)
+    assert.deepEqual([...names].sort(), [...CORE_FACADE_TOOLS].sort(), `core 档 tools/list 应恰为 6 个 facade：${JSON.stringify(names)}`)
+    assert.equal(names.length, 6, `core 档 tools/list 应为 6 个工具：实际 ${names.length}`)
+    assert.equal(names.includes('load_tools'), false, 'core 档 eager 加载：工具列表不应要求 load_tools 步骤')
+    assert.equal(names.includes('find_symbol'), false, 'core 档不应暴露底层工具 find_symbol')
+    const indexSchema = list.tools.find((tool) => tool.name === 'jcode_index')?.inputSchema?.properties ?? {}
+    assert.ok('mode' in indexSchema && 'job_id' in indexSchema, 'jcode_index schema 应包含 mode/job_id')
+    const impactSchema = list.tools.find((tool) => tool.name === 'jcode_impact')?.inputSchema?.properties ?? {}
+    assert.ok('cursor' in impactSchema && 'limit' in impactSchema && 'verbose' in impactSchema, 'jcode_impact schema 应包含 cursor/limit/verbose')
+    console.log(`✓ core 档 tools/list 返回 ${names.length} 个工具（${names.join('、')}），无需 load_tools`)
+
+    const empty = await callTool(client, 'jcode_index', {})
+    for (const key of ['answer', 'evidence', 'next', 'index', 'truncated', 'report']) {
+      assert.ok(key in empty, `jcode_index brief 缺少信封字段 ${key}：${clip(JSON.stringify(empty))}`)
+    }
+    assert.equal(typeof empty.answer, 'string', 'brief.answer 应为可读字符串')
+    assert.ok(empty.answer.includes('empty'), `空索引 brief.answer 应说明状态：${clip(empty.answer)}`)
+    assert.ok(Array.isArray(empty.evidence) && empty.evidence.length === 0, '空索引 brief.evidence 应为空数组')
+    assert.equal(empty.next, null, '空索引 brief.next 应为 null')
+    assert.equal(empty.truncated, false, '空索引 brief.truncated 应为 false')
+    assert.equal(empty.index.state, 'empty', `空索引 brief.index.state 应为 empty：${empty.index?.state}`)
+    assert.equal(empty.report.state, 'empty', `空索引 brief.report.state 应为 empty：${empty.report?.state}`)
+
+    const started = await callTool(client, 'jcode_index', { mode: 'reindex' })
+    assert.ok(started.answer.includes('已提交后台重建任务'), `reindex brief.answer 应说明已提交任务：${clip(started.answer)}`)
+    assert.equal(started.index.refreshing, true, 'reindex brief.index.refreshing 应为 true')
+    assert.equal(started.next, null, 'reindex brief.next 应为 null')
+    assert.equal(started.truncated, false, 'reindex brief.truncated 应为 false')
+    assert.ok(Array.isArray(started.evidence) && started.evidence.length === 0, 'reindex brief.evidence 应为空数组')
+    const jobId = started.report?.job_id ?? started.report?.job?.job_id
+    assert.ok(typeof jobId === 'string' && jobId.length > 0, `jcode_index reindex 应在 report 返回 job_id：${clip(JSON.stringify(started.report))}`)
+    let job = null
+    const deadline = Date.now() + 120_000
+    while (Date.now() < deadline) {
+      await new Promise((resolveWait) => setTimeout(resolveWait, 300))
+      const status = await callTool(client, 'jcode_index', { mode: 'status', job_id: jobId }, REQUEST_TIMEOUT_MS, true)
+      job = status.report?.job ?? null
+      if (job && (job.status === 'succeeded' || job.status === 'failed')) break
+    }
+    assert.ok(job, `通过 jcode_index status(job_id=${jobId}) 应看到任务进度：${clip(JSON.stringify(job))}`)
+    assert.equal(job.status, 'succeeded', `core 档重建任务应成功：${clip(JSON.stringify(job))}`)
+    assert.equal(job.project, 'core-demo', `job.project 应为 core-demo：${job.project}`)
+    const ready = await callTool(client, 'jcode_index', {}, REQUEST_TIMEOUT_MS, true)
+    assert.equal(ready.index.state, 'fresh', `重建后 brief.index.state 应为 fresh：${ready.index?.state}`)
+    assert.equal(ready.report.state, 'fresh', `重建后 brief.report.state 应为 fresh：${ready.report?.state}`)
+    assert.equal(String(ready.report.index_format_version), '4', `索引格式应仍为 4：${ready.report.index_format_version}`)
+    assert.equal(ready.report.ast_usage_complete, true, `重建后 AST 证据应完整：${ready.report.ast_usage_complete}`)
+    assert.ok(Number(ready.report.symbols) > 0, `重建后 symbols 应 > 0：${ready.report.symbols}`)
+    console.log(`✓ core 档 jcode_index 通过：空索引 → reindex 任务 ${clip(jobId, 12)} succeeded → fresh/format 4/AST 完整；brief.answer=${clip(ready.answer, 72)}`)
+
+    // jcode_impact：2 条引用，limit:1 时 next.cursor 原样回传取下一页；末页 next=null 且 answer 不再提示继续。
+    const page1 = await callTool(client, 'jcode_impact', { name: 'find', limit: 1 })
+    assert.equal(page1.report?.total, 2, `jcode_impact report.total 应为 2：${clip(JSON.stringify(page1.report))}`)
+    assert.ok(Array.isArray(page1.evidence) && page1.evidence.length === 1, `jcode_impact 首页 evidence 应恰好 1 条：${clip(JSON.stringify(page1.evidence))}`)
+    assert.ok(page1.next && typeof page1.next.cursor === 'string' && page1.next.cursor.length > 0, '首页还有结果时应返回 next.cursor')
+    assert.equal(page1.truncated, true, '首页 truncated 应为 true')
+    assert.equal(page1.report?.pagination?.has_more, true, '首页 report.pagination.has_more 应为 true')
+    assert.ok(page1.answer.includes('找到 2 条引用') && page1.answer.includes('next.cursor'), `首页 answer 应提示 next.cursor：${clip(page1.answer)}`)
+    const page2 = await callTool(client, 'jcode_impact', { name: 'find', limit: 1, cursor: page1.next.cursor })
+    assert.equal(page2.report?.total, 2, `第二页 report.total 仍应为真实总数 2：${clip(JSON.stringify(page2.report))}`)
+    assert.ok(Array.isArray(page2.evidence) && page2.evidence.length === 1, '第二页 evidence 应恰好 1 条')
+    assert.notEqual(page2.evidence[0].line, page1.evidence[0].line, '第二页应返回与第一页不同的证据位置')
+    assert.equal(page2.next, null, '末页 next 应为 null')
+    assert.equal(page2.truncated, false, '末页 truncated 应为 false')
+    assert.equal(page2.answer, '找到 2 条引用。', `3.0.1 末页 answer 不应再提示“用 next.cursor 继续”：${clip(page2.answer)}`)
+    assert.equal(page2.answer.includes('继续'), false, `末页 answer 不应包含继续翻页提示：${clip(page2.answer)}`)
+    assert.equal(page2.report?.pagination?.has_more, false, '末页 report.pagination.has_more 应为 false')
+    console.log(`✓ core 档 jcode_impact 游标翻页通过：next.cursor ${clip(page1.next.cursor, 18)}… 取回第二页（line ${page1.evidence[0].line}→${page2.evidence[0].line}）；末页 next=null，answer="${page2.answer}"`)
+
+    // verbose:true 同时返回 brief 信封与底层完整平铺字段（如顶层 references / total / has_more）。
+    const verbose = await callTool(client, 'jcode_impact', { name: 'find', limit: 1, verbose: true })
+    assert.equal(verbose.answer, page1.answer, 'verbose 响应应保留 brief.answer')
+    assert.deepEqual(verbose.evidence, page1.evidence, 'verbose 响应应保留 brief.evidence')
+    assert.deepEqual(verbose.next, page1.next, 'verbose 响应应保留 brief.next')
+    assert.equal(verbose.truncated, true, 'verbose 响应应保留 brief.truncated')
+    assert.ok(Array.isArray(verbose.references) && verbose.references.length === 1, `verbose 应同时带底层 references 数组：${clip(JSON.stringify(Object.keys(verbose)))}`)
+    assert.equal(verbose.total, 2, `verbose 平铺字段 total 应为 2：${verbose.total}`)
+    assert.equal(verbose.returned, 1, `verbose 平铺字段 returned 应为 1：${verbose.returned}`)
+    assert.equal(verbose.has_more, true, `verbose 平铺字段 has_more 应为 true：${verbose.has_more}`)
+    assert.equal(verbose.evidence_mode, 'symbol_usages', `verbose 应保留底层 evidence_mode：${verbose.evidence_mode}`)
+    console.log(`✓ core 档 verbose 兼容通过：信封字段与底层平铺字段并存（references=${verbose.references.length}，total=${verbose.total}，evidence_mode=${verbose.evidence_mode}）`)
+
+    // 3.0.1：jcode_config 接受 key 别名（trace→config_key、bindings→config_prefix）。
+    const traced = await callTool(client, 'jcode_config', { mode: 'trace', key: 'server.port' })
+    assert.equal(traced.report?.total, 1, `jcode_config trace(key=server.port) report.total 应为 1：${clip(JSON.stringify(traced.report))}`)
+    assert.equal(traced.report?.summary?.config_entries, 1, `trace 应命中 1 条配置项：${clip(JSON.stringify(traced.report?.summary))}`)
+    assert.equal(traced.report?.summary?.config_entries_returned, 1, 'trace 本页返回 1 条配置项')
+    assert.ok(Array.isArray(traced.evidence) && traced.evidence.length === 1, `trace evidence 应为 1 条：${clip(JSON.stringify(traced.evidence))}`)
+    assert.ok(String(traced.evidence[0].file).endsWith('application.yml'), `trace evidence 应来自 application.yml：${traced.evidence[0].file}`)
+    assert.equal(traced.evidence[0].line, 2, `trace evidence 行号应为 2：${traced.evidence[0].line}`)
+    assert.equal(traced.evidence[0].kind, 'config_entries', `trace evidence.kind 应为 config_entries：${traced.evidence[0].kind}`)
+    assert.ok(traced.answer.includes('配置查询（trace）找到 1 条结果'), `trace brief.answer 文案不符：${clip(traced.answer)}`)
+    const bound = await callTool(client, 'jcode_config', { mode: 'bindings', key: 'server.port' })
+    assert.ok(bound.answer.includes('配置查询（bindings）'), `bindings key 别名应正常返回 brief.answer：${clip(bound.answer)}`)
+    assert.equal(bound.report?.total, 0, `该夹具没有 @ConfigurationProperties 绑定，bindings total 应为 0：${bound.report?.total}`)
+    assert.equal(bound.next, null, 'bindings 无结果时 next 应为 null')
+    console.log(`✓ core 档 jcode_config key 别名通过：trace(key=server.port)→${traced.report.total} 条（${traced.evidence[0].file}:${traced.evidence[0].line}），bindings(key=server.port)→${bound.report.total} 条，answer 均正常`)
+
+    // 3.0.0/3.0.1：非法参数/档位限制由 MCP 顶层 JSON-RPC error 返回，插件/客户端读取可读 error.message。
+    let fieldsError = null
+    try {
+      await callTool(client, 'jcode_impact', { name: 'find', fields: ['nope_xyz'] })
+    } catch (error) {
+      fieldsError = error
+    }
+    assert.ok(fieldsError, 'fields 含未知字段应抛错')
+    assert.ok(fieldsError.message.includes('-32603') && fieldsError.message.includes('invalid_fields') && fieldsError.message.includes('nope_xyz'), `fields 错误应为可读的顶层 JSON-RPC error：${clip(fieldsError.message)}`)
+    let rawToolError = null
+    try {
+      await callTool(client, 'find_symbol', { query: 'find' })
+    } catch (error) {
+      rawToolError = error
+    }
+    assert.ok(rawToolError, 'core 档直接调用底层工具应抛错')
+    assert.ok(rawToolError.message.includes('-32602') && rawToolError.message.includes('tool_not_available_in_core_profile'), `core 档底层工具错误应为 -32602 tool_not_available_in_core_profile：${clip(rawToolError.message)}`)
+    console.log(`✓ core 档错误形态通过：fields=invalid_fields → ${clip(fieldsError.message.replace(/^.*返回 /, ''), 72)}；find_symbol → ${clip(rawToolError.message.replace(/^.*返回 /, ''), 60)}`)
+  } catch (error) {
+    const log = client.stderr().trim()
+    if (log) console.error(`--- JCodeIndex stderr（末尾）---\n${clip(log, 3000)}`)
+    throw error
+  } finally {
+    await client.close()
+  }
+
+  // 3.0.1：非法 tool_profile 环境变量不再被忽略回落 full，而是核心启动失败并输出可读错误。
+  const badPlan = { ...plan, env: { ...plan.env, JINDEX_TOOL_PROFILE: 'not-a-profile' } }
+  const badClient = startClient(badPlan, 'bad-profile')
+  try {
+    let startError = null
+    try {
+      await badClient.request('initialize', {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'dsh-jcodeindex-smoke', version: '0.9.0' },
+      }, 8000)
+    } catch (error) {
+      startError = error
+    }
+    assert.ok(startError, '非法 JINDEX_TOOL_PROFILE 应使核心拒绝启动（initialize 不得成功）')
+    const exitState = await badClient.exitState()
+    assert.notEqual(exitState.code, 0, `非法 JINDEX_TOOL_PROFILE 应以非零码退出：${JSON.stringify(exitState)}`)
+    const stderr = badClient.stderr()
+    assert.ok(stderr.includes('JINDEX_TOOL_PROFILE') && stderr.includes('tool_profile 只能是 full 或 core'), `非法档位应在 stderr 报出可读错误：${clip(stderr, 400)}`)
+    console.log(`✓ 非法 JINDEX_TOOL_PROFILE 被核心拒绝：exit code=${exitState.code}，stderr 含“配置文件无效 (JINDEX_TOOL_PROFILE): tool_profile 只能是 full 或 core，实际为: not-a-profile”`)
+  } finally {
+    await badClient.close()
+  }
+}
+
 async function main() {
   let resolved
   try {
@@ -908,8 +1110,9 @@ async function main() {
   mkdirSync(homeDir, { recursive: true })
   try {
     await runSingleProject(tempRoot, homeDir, resolved.javaPath)
+    await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-  console.log('✓ smoke 全部通过（单项目 + 多项目，真实 JCodeIndex 2.9.0 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.0.1 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

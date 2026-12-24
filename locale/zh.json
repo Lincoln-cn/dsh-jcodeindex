@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、API 路由、Spring Bean、配置绑定与新鲜度、测试和度量，并通过 jcodeindex 技能指导使用。点击左侧「代码索引」查看真实索引状态、阶段、体积、WAL 与日志，添加工作区、后台重建或合并 WAL；设置页检查 Java 21+ 与 GraalVM，支持 projectRoot、projects、热切换和按需工具。内置 JCodeIndex 2.9.0（格式 4、34 工具契约不变）：find_dependencies 新增 dep_type:\"IVY\" 与可选 notice，静态解析 ivy.xml、build.xml（不执行 Ant，conf 启发式映射作用域），默认扫描 **/build.xml、**/ivy.xml；修复 YAML 同名叶子行号与 .properties/.env 解析（续行、转义、BOM、空白分隔、export 前缀、行内注释），并严格校验 YAML 布尔位（1/0 非法）。AST 证据须完整；默认不索引 Kotlin/Scala/Shell 并排除 innerdoc/tmp/temp/.tmp；未启用官方原生版托管下载，请用 Java 21+。"
+    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、路由、Bean、配置绑定与新鲜度。左侧「代码索引」面板展示真实阶段、体积、WAL 与日志，并管理重建与合并 WAL；设置页支持 Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）与 toolLoading。内置 JCodeIndex 3.0.1：默认 eager 加载 core 档 6 个 answer-first facade（jcode_impact/jcode_routes/jcode_beans/jcode_config/jcode_audit/jcode_index），返回带证据、next.cursor 与新鲜度的 brief 信封；full 档可选，含单项目 32 / 多项目 34 个底层工具。AST 证据须完整；原生托管下载未启用，请用 Java 21+。"
   }
 }

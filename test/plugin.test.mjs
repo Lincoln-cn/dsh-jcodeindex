@@ -234,8 +234,8 @@ test('apply registers a jcodeindex stdio MCP server with defaults and logs the p
     assert.equal(entry.command, realJava)
     assert.deepEqual(entry.args, ['-jar', jar, '--project-root', demo, '--no-auto-index-on-start'])
     assert.equal(entry.cwd, demo)
-    assert.deepEqual(entry.env, {})
-    assert.equal(entry.toolLoading, 'on-demand')
+    assert.deepEqual(entry.env, { JINDEX_TOOL_PROFILE: 'core' })
+    assert.equal(entry.toolLoading, 'eager')
     assert.equal(entry.startupTimeoutMs, 60_000)
     assert.equal(entry.toolCallTimeoutMs, 600_000)
 
@@ -243,7 +243,8 @@ test('apply registers a jcodeindex stdio MCP server with defaults and logs the p
     assert.equal(state.skills[0].name, 'jcodeindex')
     assert.equal(state.info.length, 1)
     assert.match(state.info[0], /已注册 MCP 服务器 "jcodeindex"/)
-    assert.match(state.info[0], /工具加载 on-demand/)
+    assert.match(state.info[0], /工具档位 core/)
+    assert.match(state.info[0], /工具加载 eager/)
     assert.match(state.info[0], /配置来源 插件配置 projectRoot/)
     assert.match(state.info[0], /Java \d/)
     assert.ok(state.info[0].includes(demo))
@@ -276,8 +277,31 @@ test('apply forwards explicit engine options and the custom env to the registere
     assert.equal(entry.toolLoading, 'eager')
     assert.equal(entry.startupTimeoutMs, 45_000)
     assert.equal(entry.toolCallTimeoutMs, 120_000)
-    assert.deepEqual(entry.env, { INDEXER_THREADS: '2', INDEXER_LOG_LEVEL: 'WARN' })
+    assert.deepEqual(entry.env, { INDEXER_THREADS: '2', INDEXER_LOG_LEVEL: 'WARN', JINDEX_TOOL_PROFILE: 'core' })
     assert.match(state.info[0], /工具加载 eager/)
+    assert.match(state.info[0], /工具档位 core/)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('apply supports the full profile with on-demand loading while keeping an explicit on-demand override', { skip: skipNoJava }, () => {
+  const t = makeTemp()
+  try {
+    const demo = join(t.dir, 'demo')
+    mkdirSync(demo)
+    const jar = join(t.dir, 'fake.jar')
+    writeFileSync(jar, 'x')
+    const { ctx, state } = makeCtx()
+    withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, () => {
+      apply(ctx, { projectRoot: demo, jarPath: jar, javaPath: realJava, toolProfile: 'full', env: { JINDEX_TOOL_PROFILE: 'core', INDEXER_THREADS: '3' } }, fastOptions)
+    })
+    const { entry } = state.mcp[0]
+    // full: on-demand 默认；显式 env 同名项被插件注入的档位覆盖（env 优先于 config.yaml）。
+    assert.equal(entry.toolLoading, 'on-demand')
+    assert.deepEqual(entry.env, { INDEXER_THREADS: '3', JINDEX_TOOL_PROFILE: 'full' })
+    assert.match(state.info[0], /工具档位 full/)
+    assert.match(state.info[0], /工具加载 on-demand/)
   } finally {
     t.cleanup()
   }
@@ -369,6 +393,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       projects: [],
       javaPath: realJava,
       jarPath: jar,
+      toolProfile: 'core',
       toolLoading: 'on-demand',
       startupTimeoutMs: 60_000,
       toolCallTimeoutMs: 600_000,
@@ -418,7 +443,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.mcp.length, 3)
       assert.equal(state.disposed, 2)
       assert.equal(state.mcp[2].entry.toolLoading, 'eager')
-      assert.deepEqual(state.mcp[2].entry.env, { INDEXER_THREADS: '2' })
+      assert.deepEqual(state.mcp[2].entry.env, { INDEXER_THREADS: '2', JINDEX_TOOL_PROFILE: 'core' })
       assert.equal(spawnCalls.length, 1, '仅修改工具预算或环境变量不会重复触发索引')
 
       // Clearing the project withdraws the server but keeps the skill and plugin active.
@@ -443,7 +468,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.mcp.length, 4)
       assert.equal(state.disposed, 3)
       assert.equal(state.mcp[3].entry.toolLoading, 'on-demand')
-      assert.deepEqual(state.mcp[3].entry.env, {})
+      assert.deepEqual(state.mcp[3].entry.env, { JINDEX_TOOL_PROFILE: 'core' })
       assert.equal(spawnCalls.length, 2, '重新加入曾经移除的项目会再次触发后台索引')
       assert.equal(spawnCalls[1].options.cwd, demoA)
       current.javaPath = join(t.dir, 'missing-java.exe')
@@ -469,7 +494,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
 })
 
 test('the bundled jar exists next to the package and is a non-trivial jar', () => {
-  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-2\.9\.0\.jar$/)
+  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.0\.1\.jar$/)
   const bytes = readFileSync(BUNDLED_JAR)
   assert.ok(bytes.length > 1_000_000)
   assert.equal(bytes[0], 0x50)

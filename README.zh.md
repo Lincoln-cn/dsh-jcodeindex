@@ -14,10 +14,11 @@
 ## 能做什么
 
 - **结构化导航代码**：查找定义与引用，追踪调用方和被调用方，查看实现、重写、API 路由、Bean 依赖、条件装配与相关测试。
+- **默认轻量、按需深入**：随包核心默认以 `core` 工具档位 eager 加载 **6 个任务型 facade** —— `jcode_impact`、`jcode_routes`、`jcode_beans`、`jcode_config`、`jcode_audit`、`jcode_index` —— 返回紧凑的 brief 信封：`answer`、带位置的 `evidence[]`、`next.cursor`、索引时间戳与 `report` 计数。需要完整字段级工具时把 `toolProfile` 切到 `full`。
 - **理解 Spring 配置**：从 YAML、properties 或环境文件追踪配置键的绑定和读取点；也可以审计整棵配置树，找出未绑定或从未被读取的配置。
 - **带证据的审计**：死代码结果只是**候选**，不是结论。可以让助手筛选未使用的公有 API、只被测试调用的入口、可疑的读写不对称，以及框架/反射用到的成员，并给出代码位置和置信线索。
 - **看得见的索引状态**：独立的「代码索引」侧栏面板按项目展示新鲜度、占用、符号/文件数、真实索引阶段、实时日志和 WAL 存储明细。后台重建可以离开页面继续运行。
-- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 2.9.0**，当前插件版本为 **0.8.0**。
+- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.0.1**，当前插件版本为 **0.9.0**。
 - **默认本地运行**：解析、索引与查询都在本机完成，不调用大模型、不需要账号；只有你主动查询的结果会交给助手。
 
 ## 环境要求
@@ -25,7 +26,7 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上 |
-| **Java** | Java 21+（供随包 JCodeIndex 2.9.0 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
+| **Java** | Java 21+（供随包 JCodeIndex 3.0.1 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
 原生 GraalVM 可执行文件是可选方案。可在高级设置中通过 `nativePath` 指定兼容版本；Java 21+ 开箱即用、功能完整，推荐默认使用。
@@ -54,7 +55,16 @@
 
 *右键工作区即可交给 JCodeIndex 建立索引。此图背景中的对话内容已做重度模糊脱敏。*
 
-随包 `jcodeindex` 技能会告诉助手何时、如何调用这些工具。工具默认按需加载以节省上下文：单项目模式 32 个工具，多项目路由 34 个。开发者可以用 `mcp__jcodeindex__load_tools` 预加载原始工具；原始工具名不带 `mcp__` 前缀。
+随包 `jcodeindex` 技能是一份不到 4000 字符的简短指南，只讲如何选 6 个 facade；完整的底层工具手册与审计方法论见 [`docs/SKILL-REFERENCE.md`](docs/SKILL-REFERENCE.md)。
+
+### 工具档位：core（默认）与 full
+
+| `toolProfile` | 未填 `toolLoading` 时的加载方式 | 暴露的工具 |
+| --- | --- | --- |
+| `core`（默认） | `eager`：直接可调，无需 `load_tools` | 6 个 facade：`jcode_impact`（references / implementations / overrides / tests）、`jcode_routes`、`jcode_beans`（dependencies / dependents / conditional / by_annotation）、`jcode_config`（trace / bindings / audit）、`jcode_audit`（dead_code / half_wired / all）、`jcode_index`（status / reindex） |
+| `full` | `on-demand`：用 `mcp__jcodeindex__load_tools` 预加载，或显式设 `toolLoading: "eager"` | 全部底层工具：单项目 32 个，多项目路由 34 个 |
+
+core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`（最多 5 条 `file:line` 证据）、`next.cursor`（还有下一页时）、`index`（state / commit / head / refreshing）、`truncated` 与 `report`（完整计数与分页）。翻页时把 `next.cursor` 原样传回同一 facade 且查询参数保持不变，不要解析、构造或跨工具复用游标。加 `verbose: true`（或 `detail: "full"`）可同时拿到底层完整平铺结果。DSH 会把 facade 结果显示成卡片，展示 answer、证据、索引新鲜度、截断提示与下一页游标提示。非法参数返回 JSON-RPC 顶层 `error`，可读的 `error.message` 会指出出错的参数。
 
 ## 配置
 
@@ -70,10 +80,11 @@
 | `projects` | 多项目模式的 `{ name, root }` 列表；非空时优先于 `projectRoot`。 |
 | `runtimeMode` | `auto`（默认）、`java` 或 `native`。自动模式优先 Java 21+，不可用时尝试兼容的原生运行时。 |
 | `javaPath` / `nativePath` | 指定首选 Java 可执行文件或已有的原生可执行文件，按需填写。 |
-| `toolLoading` | `on-demand`（默认、推荐）或 `eager`。 |
+| `toolProfile` | `core`（默认）：6 个任务 facade；`full`：全部底层工具。自定义 jar 须兼容 `3.0.x` 契约。 |
+| `toolLoading` | `on-demand` 或 `eager`。留空时跟随档位默认值（`core` → `eager`，`full` → `on-demand`）；显式填写会覆盖档位默认。 |
 | `jarPath` | 可选：覆盖随包的 JCodeIndex 核心，一般留空即可。 |
 
-高级设置可调整启动与工具调用超时、运行时路径以及额外环境变量。在卡片中勾选工作区会自动维护 `projects` 与 DSH 工作区的同步。从插件中移除工作区只会停止跟踪，不会删除源码或它的 `.jindexer/` 索引。
+插件按 `toolProfile` 向核心传递 `JINDEX_TOOL_PROFILE=core|full`。高级设置可调整启动与工具调用超时、运行时路径以及额外环境变量。在卡片中勾选工作区会自动维护 `projects` 与 DSH 工作区的同步。从插件中移除工作区只会停止跟踪，不会删除源码或它的 `.jindexer/` 索引。
 
 ## 准确性与隐私
 
@@ -81,13 +92,14 @@
 - **「就绪」才可信**：只有索引新鲜且必需的 AST 用法证据完整时，面板才把项目计入已就绪。过期索引、证据不完整或配置错误都会明确标出；大规模重构或切换分支后，必要时完整重建。
 - **不伪造进度**：后台任务展示核心给出的真实阶段、已处理/总数、耗时与日志。离开面板不会中断任务；同一项目已有任务时会复用。
 - **空间占用可核对**：面板展示主库、WAL 和共享内存占用。「合并 WAL」会执行 checkpoint 并截断可释放的日志帧，返回实际回收回执；它不会删除文件，也不承诺缩小主库。
-- **结果只是线索**：`detect_dead_code` 返回的死代码候选仍需人工核对反射、生成代码、配置接线和框架回调。随包审计流程已写明这些检查及每个工具的能力边界。
+- **结果只是线索**：`jcode_audit`（底层 `detect_dead_code`）返回的死代码候选仍需人工核对反射、生成代码、配置接线和框架回调；`uncertain[]` 不是死代码候选。随包完整参考已写明这些检查及每个工具的能力边界。
 
 ## 常见问题
 
 - **还没有项目**：在面板中添加工作区，或从右键菜单启用。此时技能仍然可用；没有配置项目前 MCP 服务保持停止。
 - **项目显示已过期**：点击该项目卡片上的「重建索引」。大型重构或怀疑新鲜度判断时，优先完整重建而不是增量索引。
 - **找不到 Java**：安装 Java 21+，或在插件设置中填写 `javaPath`，然后刷新面板。
+- **看不到 facade 或底层工具**：检查设置里的 `toolProfile` 与 `toolLoading`。core 档只暴露 6 个 `jcode_*` facade，直接调底层工具会得到 `tool_not_available_in_core_profile`；要直接调底层工具请切到 `full`（再用 `mcp__jcodeindex__load_tools` 加载，或强制 `toolLoading: "eager"`）。full 档不提供 facade（调用得到 `tool_not_available_in_full_profile`）；core 档内想要完整平铺字段请用 `verbose: true`。
 - **升级后界面看起来是旧版**：按一次 DSH 右上角的刷新按钮。
 
 ## 开发与链接
@@ -98,4 +110,4 @@ node scripts/check-package.mjs # 发布包、内置资产、文档与自检门�
 npm run smoke                  # 真实 MCP 冒烟；需要 Java 21+ 和随包 JAR
 ```
 
-完整行为变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)，助手的完整工具指南见 [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md)，许可信息见 [LICENSE](LICENSE)。
+完整行为变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)，精简 facade 技能见 [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md)，底层工具完整手册与审计流程见 [docs/SKILL-REFERENCE.md](docs/SKILL-REFERENCE.md)，许可信息见 [LICENSE](LICENSE)。

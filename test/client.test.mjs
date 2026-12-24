@@ -130,13 +130,19 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
 
   mod.apply(ctx)
 
-  assert.equal(state.effects.length, 5)
+  assert.equal(state.effects.length, 11)
   assert.equal(state.menus.length, 1)
   assert.equal(state.menus[0].target, 'workspace')
   assert.deepEqual(state.gets, ['dsh-jcodeindex'])
   assert.deepEqual(state.served, [['dsh-jcodeindex']])
-  assert.deepEqual(state.injected, ['contextMenu.icon', 'sidebar.panellist', 'main', 'plugins.bundle.config'])
-  assert.equal(state.registrations.length, 4)
+  assert.deepEqual(state.injected, ['contextMenu.icon', 'sidebar.panellist', 'main', 'tool.call.toolview', 'tool.call.toolview', 'tool.call.toolview', 'tool.call.toolview', 'tool.call.toolview', 'tool.call.toolview', 'plugins.bundle.config'])
+  assert.equal(state.registrations.length, 10)
+  for (const toolName of ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index']) {
+    const registration = state.registrations.find(({ definition }) => definition.name === 'tool.call.toolview' && definition.key === `mcp__jcodeindex__${toolName}`)
+    assert.ok(registration, `应注册 ${toolName} 的工具结果视图`)
+    assert.equal(registration.definition.locale, 'jcodeindexConfig')
+    assert.equal(typeof registration.component, 'function')
+  }
   const iconRegistration = state.registrations.find(({ definition }) => definition.name === 'contextMenu.icon')
   assert.ok(iconRegistration, '应注册 contextMenu.icon')
   assert.equal(iconRegistration.definition.key, 'dsh-jcodeindex.mark')
@@ -346,7 +352,7 @@ test('代码索引面板只展示核心报告的真实阶段/计数，并在运�
   assert.equal(SOURCE.includes("!canCheckpointWal(project)"), true)
   assert.equal(SOURCE.includes("mode: 'reindex'"), false)
   assert.equal(SOURCE.includes("const styleSheet = h('style', null, CSS)"), true)
-  assert.equal((SOURCE.match(/styleSheet/g) || []).length, 4)
+  assert.equal((SOURCE.match(/styleSheet/g) || []).length, 9)
   // 主面板根容器必须自己成为滚动区：DSH 的 main 槽位会裁剪超出视口的内容。
   const pageRule = SOURCE.match(/\.jci-index-page \{([^}]*)\}/)
   assert.ok(pageRule)
@@ -468,7 +474,8 @@ test('makeDraft 默认值、多项目推导、环境变量排序与秒换算', (
     nativePath: '',
     runtimeMode: 'auto',
     jarPath: '',
-    toolLoading: 'on-demand',
+    toolProfile: 'core',
+    toolLoading: 'eager',
     startup: '60',
     toolCall: '600',
     envText: '',
@@ -485,6 +492,13 @@ test('makeDraft 默认值、多项目推导、环境变量排序与秒换算', (
     env: { ZED: 'last', ALPHA: 'first' },
   })
   assert.equal(multi.mode, 'multi')
+  assert.equal(multi.toolProfile, 'core')
+  assert.equal(makeDraft({ toolLoading: 'eager' }).toolLoading, 'eager')
+  assert.equal(makeDraft({ toolProfile: 'full' }).toolProfile, 'full')
+  assert.equal(makeDraft({ toolProfile: 'full' }).toolLoading, 'on-demand')
+  assert.equal(makeDraft({ toolProfile: 'full', toolLoading: 'eager' }).toolLoading, 'eager')
+  assert.equal(makeDraft({ toolProfile: 'bogus' }).toolProfile, 'core')
+  assert.equal(makeDraft({ toolLoading: 'bogus' }).toolLoading, 'eager')
   assert.deepEqual(multi.projects, [{ name: 'alpha', root: 'D:\\alpha' }, { name: 'beta', root: 'D:\\beta' }])
   assert.equal(multi.toolLoading, 'eager')
   assert.equal(multi.startup, '1.5')
@@ -503,7 +517,8 @@ test('draftEquals 比较全部字段及项目行', () => {
   assert.equal(draftEquals(a, makeDraft({ projectRoot: 'D:\\solo' })), true)
   assert.equal(draftEquals(a, null), false)
   assert.equal(draftEquals(a, { ...a, projectRoot: 'D:\\other' }), false)
-  assert.equal(draftEquals(a, { ...a, toolLoading: 'eager' }), false)
+  assert.equal(draftEquals(a, { ...a, toolLoading: 'on-demand' }), false)
+  assert.equal(draftEquals(a, { ...a, toolProfile: 'full' }), false)
   assert.equal(draftEquals(a, { ...a, nativePath: 'D:\\bin\\jindexer.exe' }), false)
   assert.equal(draftEquals(a, { ...a, runtimeMode: 'native' }), false)
   assert.equal(draftEquals(a, { ...a, envText: 'A=1' }), false)
@@ -604,10 +619,11 @@ test('validateDraft 校验多项目名称非空且唯一、根目录非空，并
   assert.equal(validateDraft(single).valid, true)
 })
 
-test('validateDraft 拒绝非法 toolLoading，并汇总环境变量错误', () => {
+test('validateDraft 拒绝非法 toolLoading 与 toolProfile，并汇总环境变量错误', () => {
   const { makeDraft, validateDraft } = loadClient().mod.__test
   const base = makeDraft({})
   assert.deepEqual(validateDraft({ ...base, toolLoading: 'lazy' }).errors.toolLoading, { key: 'error.toolLoading' })
+  assert.deepEqual(validateDraft({ ...base, toolProfile: 'minimal' }).errors.toolProfile, { key: 'error.toolProfile' })
   const envBad = validateDraft({ ...base, envText: 'GOOD=1\nnot a pair' })
   assert.equal(envBad.valid, false)
   assert.deepEqual(envBad.errors.env, { key: 'error.envFormat', vars: { line: 2 } })
@@ -623,6 +639,7 @@ test('desiredConfig 生成裁剪后、环境变量键有序的完整配置值', 
     nativePath: ' D:\\bin\\jindexer.exe ',
     runtimeMode: 'native',
     jarPath: ' D:\\custom.jar ',
+    toolProfile: 'full',
     toolLoading: 'eager',
     startup: '1.5',
     toolCall: '900',
@@ -636,6 +653,7 @@ test('desiredConfig 生成裁剪后、环境变量键有序的完整配置值', 
     nativePath: 'D:\\bin\\jindexer.exe',
     runtimeMode: 'native',
     jarPath: 'D:\\custom.jar',
+    toolProfile: 'full',
     toolLoading: 'eager',
     startupTimeoutMs: 1500,
     toolCallTimeoutMs: 900000,
@@ -659,7 +677,8 @@ test('canonicalConfig 归一化默认值并按 key 排序 env，可与 desiredCo
   const normalized = canonicalConfig({ projectRoot: 'D:\\new', env: { B: '2', A: '1' } })
   assert.deepEqual(Object.keys(normalized.env), ['A', 'B'])
   assert.equal(configsEqual(normalized, desired), true)
-  assert.equal(configsEqual(normalized, { ...desired, toolLoading: 'eager' }), false)
+  assert.equal(configsEqual(normalized, { ...desired, toolLoading: 'on-demand' }), false)
+  assert.equal(configsEqual(normalized, { ...desired, toolProfile: 'full' }), false)
   assert.equal(configsEqual(normalized, { ...desired, startupTimeoutMs: 60001 }), false)
   assert.equal(configsEqual(normalized, { ...desired, projects: [{ name: 'x', root: 'y' }] }), false)
 })
@@ -798,4 +817,148 @@ test('buildOps 遇到无效草稿返回 ok:false、errors 且绝不生成 ops', 
   assert.deepEqual(result2.ops, [])
   assert.equal(result2.errors['projects.0.name'].key, 'error.projectDuplicate')
   assert.equal(result2.errors['projects.1.name'].key, 'error.projectDuplicate')
+})
+
+test('buildOps 切换工具档位时写入 toolProfile，并按新档位推导 toolLoading 默认值', () => {
+  const { makeDraft, buildOps } = loadClient().mod.__test
+  const values = { projectRoot: 'D:\\solo', projects: [], jarPath: '', toolProfile: 'core', toolLoading: 'eager', startupTimeoutMs: 60000, toolCallTimeoutMs: 600000, env: {} }
+  const draft = makeDraft(values)
+  // 模拟卡片点击 full：onPick 同时把 toolLoading 设为 full 的默认值 on-demand。
+  const edited = { ...draft, toolProfile: 'full', toolLoading: 'on-demand' }
+  const result = buildOps(values, edited)
+  assert.equal(result.ok, true)
+  assert.deepEqual(Object.fromEntries(result.ops.map((op) => [op.path[0], op.value])), { toolProfile: 'full', toolLoading: 'on-demand' })
+  // 沿用旧默认 on-demand 的既有配置保持可比：等价归一化后无差异。
+  const legacy = { projectRoot: 'D:\\solo', projects: [], env: {}, toolLoading: 'on-demand' }
+  assert.deepEqual(buildOps(legacy, makeDraft(legacy)).ops, [])
+  // 缺省 toolProfile 的旧配置归一化为 core；显式 full 产生一次档位写入。
+  assert.deepEqual(buildOps({ projectRoot: 'D:\\solo' }, { ...makeDraft({ projectRoot: 'D:\\solo' }), toolProfile: 'full', toolLoading: 'on-demand' }).ops.map((op) => op.path[0]), ['toolProfile', 'toolLoading'])
+})
+
+test('facade 解析层：brief 信封、verbose 平铺结果、错误与未知输出', () => {
+  const { parseFacadePayload, facadeRawText, facadeErrorHintKey, summarizeFacadeReport, FACADE_WIRE_NAMES } = loadClient().mod.__test
+  assert.deepEqual(FACADE_WIRE_NAMES, ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index'].map((n) => `mcp__jcodeindex__${n}`))
+  assert.equal(facadeRawText({ content: [{ type: 'text', text: 'hello' }, { type: 'text', text: 'world' }] }), 'hello\nworld')
+  assert.equal(facadeRawText({ content: 'not-an-array' }), 'not-an-array')
+
+  const brief = {
+    answer: '找到 13 条引用（本页 2 条，用 next.cursor 继续）。',
+    evidence: [
+      { file: 'src/Main.java', line: 12, symbol: 'add', kind: 'CALL' },
+      { file: 'src/Util.java', line: 3, symbol: 'add', kind: 'CALL', note: 'test' },
+      { file: 'src/Third.java', line: 7, symbol: 'add', kind: 'CALL' },
+    ],
+    next: { cursor: 'eyJ0IjoiamNvZGVfaW1wYWN0In0' },
+    index: { state: 'ready', commit: 'abc', head: 'def', committed_line: null, refreshing: false },
+    truncated: true,
+    report: { total: 13, pagination: { total: 13, returned: 2, offset: 0, limit: 2, has_more: true, next_offset: 2 } },
+  }
+  const parsed = parseFacadePayload(JSON.stringify(brief))
+  assert.equal(parsed.kind, 'envelope')
+  assert.equal(parsed.answer, brief.answer)
+  assert.equal(parsed.evidence.length, 3)
+  assert.equal(parsed.nextCursor, 'eyJ0IjoiamNvZGVfaW1wYWN0In0')
+  assert.equal(parsed.truncated, true)
+  assert.equal(parsed.verbose, false)
+  assert.equal(parsed.index.state, 'ready')
+  assert.equal(parsed.index.refreshing, false)
+  assert.equal(parsed.report.total, 13)
+
+  // verbose：信封键之外还有底层平铺字段。
+  const verbose = parseFacadePayload(JSON.stringify({ ...brief, truncated: false, next: null, total: 13, references: [{ file: 'x' }], hint_codes: [] }))
+  assert.equal(verbose.kind, 'envelope')
+  assert.equal(verbose.verbose, true)
+  assert.equal(verbose.truncated, false)
+  assert.equal(verbose.nextCursor, null)
+
+  // 末页不再显示“继续”。
+  const lastPage = parseFacadePayload(JSON.stringify({ ...brief, answer: '找到 13 条引用（本页 1 条）。', next: null, truncated: false }))
+  assert.equal(lastPage.kind, 'envelope')
+  assert.equal(lastPage.nextCursor, null)
+  assert.equal(lastPage.truncated, false)
+
+  // 顶层 JSON-RPC error 与 MCP isError 文本。
+  const parsedError = parseFacadePayload(JSON.stringify({ error: { code: -32603, message: 'Tool execution failed: 参数无效: limit 必须是大于 0 的整数' } }))
+  assert.equal(parsedError.kind, 'error')
+  assert.equal(parsedError.code, -32603)
+  assert.equal(parsedError.message, 'Tool execution failed: 参数无效: limit 必须是大于 0 的整数')
+  assert.equal(parseFacadePayload('Tool execution failed: invalid_fields: fields 包含未知字段 [x]').kind, 'error')
+  assert.equal(parseFacadePayload('{"code":-32602,"message":"tool_not_available_in_full_profile: jcode_index"}').kind, 'error')
+  assert.equal(parseFacadePayload('').kind, 'empty')
+  assert.equal(parseFacadePayload('plain legacy text').kind, 'raw')
+  assert.equal(parseFacadePayload('[1,2,3]').kind, 'raw')
+  assert.equal(parseFacadePayload('{"answer":"缺少其它信封键"}').kind, 'raw')
+  assert.equal(parseFacadePayload(JSON.stringify({ answer: 'x', evidence: [], next: null, index: {}, truncated: false, report: {} })).kind, 'envelope')
+
+  assert.equal(facadeErrorHintKey('Tool execution failed: tool_not_available_in_core_profile: search_code'), 'view.error.coreUnavailable')
+  assert.equal(facadeErrorHintKey('tool_not_available_in_full_profile: jcode_index'), 'view.error.fullUnavailable')
+  assert.equal(facadeErrorHintKey('Tool execution failed: invalid_fields: fields 包含未知字段 [nope]'), 'view.error.invalidFields')
+  assert.equal(facadeErrorHintKey('Tool execution failed: cursor 与当前工具或查询条件不匹配'), 'view.error.cursor')
+  assert.equal(facadeErrorHintKey('Tool execution failed: 无效的 cursor'), 'view.error.cursor')
+  assert.equal(facadeErrorHintKey('Tool execution failed: 什么都没说'), 'view.error.generic')
+
+  assert.deepEqual(summarizeFacadeReport({ total: 13, pagination: { total: 13, returned: 2, next_offset: 2, has_more: true } }), [
+    { label: 'total', value: '13' }, { label: 'returned', value: '2' }, { label: 'next_offset', value: '2' }, { label: 'has_more', value: 'true' },
+  ])
+  const auditBits = summarizeFacadeReport(JSON.parse(JSON.stringify({ summary: { total_candidates: 2, uncertain_total: 1, usage_status: 'complete', usage_evidence_complete: true }, total: 2 })))
+  assert.ok(auditBits.some((b) => b.label === 'usage_status' && b.value === 'complete'))
+  assert.ok(auditBits.some((b) => b.label === 'total' && b.value === '2'))
+  assert.deepEqual(auditBits.filter((b) => b.label === 'total').length, 1, '顶层与 pagination 的 total 只显示一次')
+  assert.deepEqual(summarizeFacadeReport({ total: 5, pagination: { total: 5, returned: 2, offset: 2, limit: 2, next_offset: 4, has_more: true } }).map((b) => b.label), ['total', 'returned', 'offset', 'limit', 'next_offset', 'has_more'])
+  assert.deepEqual(summarizeFacadeReport(null), [])
+  assert.deepEqual(summarizeFacadeReport({}), [])
+})
+
+test('facade 工具视图用卡片呈现 brief 与错误，未知形态降级为原文', () => {
+  const recordingReact = {
+    ...fakeReact,
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+  }
+  const { mod } = loadClient(recordingReact)
+  const View = mod.__test.JCodeIndexFacadeView
+  const t = (key) => ({
+    'view.title': 'JCodeIndex', 'view.truncated': '当前页不完整', 'view.evidence': '证据', 'view.next': '下一页游标',
+    'view.nextHint': '把 next.cursor 原样回传', 'view.nextAbsent': '还有更多但无游标', 'view.index': '索引', 'view.report': '摘要',
+    'view.verboseNote': '含 verbose 完整结果', 'view.raw': '原始 JSON', 'view.rawFallback': '原始输出', 'view.errorTitle': '调用失败',
+    'view.error.coreUnavailable': '当前 core 档不含该底层工具', 'view.error.fullUnavailable': 'full 档不含 facade', 'view.error.invalidFields': 'fields 有未知字段',
+    'view.error.cursor': 'cursor 已失效', 'view.error.generic': '通用错误', 'view.preparing': '准备中', 'view.running': '执行中', 'view.indexRefreshing': '刷新中',
+  }[key] || key)
+  const wire = 'mcp__jcodeindex__jcode_impact'
+
+  const pending = View({ phase: 'preparing', toolName: wire, t })
+  assert.equal(pending.type, 'div')
+  assert.equal(pending.props.className, 'jci-fv jci-fv-pending')
+  assert.ok(JSON.stringify(pending).includes('准备中'))
+
+  const brief = { answer: '找到 13 条引用（本页 2 条，用 next.cursor 继续）。', evidence: [{ file: 'src/Main.java', line: 12, symbol: 'add', kind: 'CALL' }], next: { cursor: 'next-cursor-token' }, index: { state: 'ready', committed_line: 'HEAD abc', refreshing: false }, truncated: true, report: { total: 13 } }
+  const tree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', isError: false, content: [{ type: 'text', text: JSON.stringify(brief) }] } })
+  const json = JSON.stringify(tree)
+  assert.equal(tree.props.className, 'jci-fv')
+  for (const token of ['JCodeIndex', 'jcode_impact', brief.answer, 'src/Main.java:12', 'add', 'CALL', 'next-cursor-token', '把 next.cursor 原样回传', '当前页不完整', 'HEAD abc', 'total=13', '原始 JSON']) {
+    assert.ok(json.includes(token), `卡片应包含 ${token}`)
+  }
+
+  const last = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify({ ...brief, answer: '找到 13 条引用（本页 1 条）', next: null, truncated: false }) }] } })
+  assert.equal(JSON.stringify(last).includes('把 next.cursor 原样回传'), false, '末页无 next.cursor 时不显示继续提示')
+  assert.equal(JSON.stringify(last).includes('next-cursor-token'), false)
+  assert.equal(last.props.className, 'jci-fv')
+
+  const verboseTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify({ ...brief, next: null, truncated: false, total: 13, references: [] }) }] } })
+  assert.ok(JSON.stringify(verboseTree).includes('含 verbose 完整结果'))
+  assert.ok(JSON.stringify(verboseTree).includes('原始 JSON'))
+
+  const errorTree = View({ phase: 'result', toolName: 'mcp__jcodeindex__jcode_index', t, block: { kind: 'tool-result', isError: true, content: [{ type: 'text', text: 'Tool execution failed: tool_not_available_in_core_profile: reindex' }] } })
+  assert.equal(errorTree.props.className, 'jci-fv jci-fv-error')
+  const errorJson = JSON.stringify(errorTree)
+  assert.ok(errorJson.includes('调用失败'))
+  assert.ok(errorJson.includes('当前 core 档不含该底层工具'))
+  assert.ok(errorJson.includes('tool_not_available_in_core_profile'))
+
+  const rawTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: 'plain legacy output' }] } })
+  assert.ok(JSON.stringify(rawTree).includes('原始输出'))
+  assert.ok(JSON.stringify(rawTree).includes('plain legacy output'))
+
+  const rpcTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify({ error: { code: -32603, message: 'Tool execution failed: invalid_fields: fields 包含未知字段 [nope_xyz]' } }) }] } })
+  assert.equal(rpcTree.props.className, 'jci-fv jci-fv-error')
+  assert.ok(JSON.stringify(rpcTree).includes('fields 有未知字段'))
 })

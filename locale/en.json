@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Query a local Java/Spring index in DSH: symbols, references, call graphs, routes, beans and config bindings. Code Index panel shows freshness, phases, DB/WAL sizes and logs and manages workspaces, rebuilds and WAL merges. Settings cover Java 21+, GraalVM, projectRoot, projects and on-demand tools. Bundled JCodeIndex 2.9.0 keeps format 4 and 34 tools; adds Ant/Ivy parsing (find_dependencies dep_type IVY, build.xml/ivy.xml, notice) and fixes YAML line numbers and .properties/.env parsing (continuations, escapes, BOM, export). AST evidence must be complete; native download disabled, use Java 21+."
+    "description": "Query a local Java/Spring index in DSH: symbols, references, call graphs, routes, beans, config bindings and freshness. The Code Index panel shows phases, DB/WAL sizes and logs and manages rebuilds and WAL merges. Settings cover Java 21+, GraalVM, projectRoot, projects, toolProfile (core/full) and toolLoading. Bundled JCodeIndex 3.0.1 defaults to eager core: 6 answer-first facades return brief envelopes with citations and next.cursor; full offers 32 single / 34 multi-project tools on demand. AST evidence must be complete; native download disabled."
   }
 }

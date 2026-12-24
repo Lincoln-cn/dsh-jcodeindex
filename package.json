@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "0.8.0",
-  "description": "JCodeIndex 2.9.0 for DeepSeek Harness: a local MCP server, evidence-driven usage skill and audit playbook, settings card and standalone Code Index panel for Java/Spring projects. The bundled core keeps index format 4 and the 34-tool / 26-shaped contract of 2.7.0; this fix release adds static Ant/Ivy dependency parsing (find_dependencies dep_type IVY, optional notice, default build.xml/ivy.xml scanning) and repairs YAML line numbers plus .properties/.env parsing (whitespace separators, comments, line continuations, escapes, BOM, export prefix, inline comments).",
+  "version": "0.9.0",
+  "description": "JCodeIndex 3.0.1 for DeepSeek Harness: a local MCP server, task-oriented facade skill, settings card and standalone Code Index panel for Java/Spring projects. The plugin now starts the bundled core eagerly in the `core` tool profile with 6 compact task facades (jcode_impact/jcode_routes/jcode_beans/jcode_config/jcode_audit/jcode_index) returning an answer-first brief envelope (answer/evidence/next.cursor/index/report); the full profile with all 32 single-project / 34 multi-project tools remains available as a user override. Index format stays 4; a slim skill and tool-result renderer consume the brief contract, while verbose:true keeps the complete shaped results.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -19,7 +19,8 @@
     "client.js",
     "cordis.patch.yml",
     "skills/jcodeindex/SKILL.md",
-    "vendor/java-code-indexer-2.9.0.jar",
+    "docs/SKILL-REFERENCE.md",
+    "vendor/java-code-indexer-3.0.1.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",

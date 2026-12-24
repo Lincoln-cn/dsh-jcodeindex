@@ -85,7 +85,8 @@ const required = [
   'client.js',
   'cordis.patch.yml',
   'skills/jcodeindex/SKILL.md',
-  'vendor/java-code-indexer-2.9.0.jar',
+  'docs/SKILL-REFERENCE.md',
+  'vendor/java-code-indexer-3.0.1.jar',
   'locale/en.json',
   'locale/zh.json',
   'icon.svg',
@@ -100,13 +101,13 @@ for (const file of required) {
 check('发布清单不包含测试、脚本或 node_modules', ![...packed].some((file) => file.startsWith('test/') || file.startsWith('scripts/') || file.includes('node_modules')))
 
 // ---- bundled jar ----
-const JAR = 'vendor/java-code-indexer-2.9.0.jar'
-const EXPECTED_JAR_SHA256 = '820ddb0a6f0147fbd8bacf69c3aa370b302541ad184f8036a64f158d300a5279'
-const EXPECTED_JAR_BYTES = 25650396
+const JAR = 'vendor/java-code-indexer-3.0.1.jar'
+const EXPECTED_JAR_SHA256 = '29ee1c569c06f0e69bfdad9816da8aa3c66082f6673f5a5256adff1c61408a1b'
+const EXPECTED_JAR_BYTES = 25663589
 if (existsSync(join(ROOT, JAR))) {
   const jarBytes = readFileSync(join(ROOT, JAR))
-  check('内置 jar 的 SHA-256 与已验证的 2.9.0 官方 Release 资产一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
-  check('内置 jar 大小与验证构建一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
+  check('内置 jar 的 SHA-256 与已验证的 3.0.1 构建一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
+  check('内置 jar 大小与 3.0.1 验证构建一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
   check('内置 jar 是 zip 文件（PK 魔数）', jarBytes[0] === 0x50 && jarBytes[1] === 0x4b)
 }
 const jarNameMatch = /java-code-indexer-([0-9][0-9A-Za-z.+-]*)\.jar$/.exec(pkg.files?.find((f) => f.endsWith('.jar')) ?? '')
@@ -122,10 +123,19 @@ check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
 check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
 const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
-check('运行时模块固定内置 2.9.0、最低兼容 2.2.0，未接入已校验原生下载时不保留假目录', runtimeSource.includes("JCODEINDEX_VERSION = '2.9.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({})') && runtimeSource.includes('export const NATIVE_PUBLISHED = false') && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
-check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Releases v2.9.0', runtimeSource.includes('isCompatibleCoreVersion(result.version)') && runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v2.9.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
+check('运行时模块固定内置 3.0.1、最低兼容 2.2.0，未接入已校验原生下载时不保留假目录', runtimeSource.includes("JCODEINDEX_VERSION = '3.0.1'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({})') && runtimeSource.includes('export const NATIVE_PUBLISHED = false') && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
+check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Releases v3.0.1', runtimeSource.includes('isCompatibleCoreVersion(result.version)') && runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.0.1') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
 const hostSource = readText('lib/index.js')
-check('Host 集成 2.9.0 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-2.9.0.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
+check('Host 集成 3.0.1 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-3.0.1.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
+check('Host 0.9.0 默认 core 档 + eager 加载，保留 full 覆盖并按 toolProfile 注入 JINDEX_TOOL_PROFILE', [
+  "toolProfile: z.union(['core', 'full']).default('core')",
+  "const toolProfile = input.toolProfile === undefined ? 'core' : input.toolProfile",
+  "(toolProfile === 'core' ? 'eager' : 'on-demand')",
+  'export function resolveLaunchEnv(config)',
+  'return { ...config.env, JINDEX_TOOL_PROFILE: config.toolProfile }',
+  'env: launchEnv,',
+  'toolLoading: config.toolLoading,',
+].every((token) => hostSource.includes(token)))
 check('Host 控制中心透传 2.5.0 新鲜度/范围/存储/维护并支持空闲项目合并 WAL', hostSource.includes('export function deriveProjectState') && hostSource.includes("if (action === 'overview')") && hostSource.includes('await coreClient.overview(plan.dataDir)') && hostSource.includes('normalizeCoreMaintenance') && hostSource.includes('currentScopeFingerprint') && hostSource.includes("action === 'checkpointWal'") && hostSource.includes("action: 'checkpoint_truncate'"))
 check('Host 控制中心透传 2.7.0 工作区脏摘要、脏文件计数与核心提交行', ['indexWorktreeDigest', 'currentWorktreeDigest', 'indexedWorktreeDirtyFiles', 'currentWorktreeDirtyFiles', 'commitLine', 'index_commit_line'].every((token) => hostSource.includes(token)))
 check('Host 运行时技能注册同时提供 DSH 必需的正文与 source', /scope\.skills\.register\(\{[^}]*content:\s*skill\.content[^}]*source:\s*['"]runtime['"]/.test(hostSource))
@@ -147,6 +157,9 @@ if (packed.has('client.js') && existsSync(join(ROOT, 'client.js'))) {
   check('client.js 展示核心 2.5.0 存储明细、WAL 维护回执并按真实维护/重试状态刷新', ['formatDurationMs', 'freshnessNotice', 'maintenanceStatusLabel', 'autoMaintenanceNotice', 'canCheckpointWal', 'checkpointing', 'checkpointWal', 'panel.storage.wal', 'panel.maintenance.cleanupDone'].every((token) => client.includes(token)) && client.includes('autoMaintenanceNotice(job && job.maintenance, t)') && client.includes('action: \'checkpointWal\''))
   check('client.js 展示 2.7.0 工作区脏摘要不一致提示、脏文件计数与核心提交行', ['worktree_changed', 'worktreeChanged', 'indexedWorktreeDirtyFiles', 'currentWorktreeDirtyFiles', 'commitLine', 'panel.commitLine'].every((token) => client.includes(token)) && client.includes('panel.fresh.worktreeIndexed') && client.includes('panel.fresh.worktreeCurrent') && client.includes('jci-index-commit'))
   check('代码索引主页面的根容器自身可纵向滚动', /\.jci-index-page \{[^}]*height: 100%[^}]*overflow-y: auto/.test(client))
+  check('设置卡片展示 toolProfile（core 推荐 / full）并随档位推导 toolLoading 默认值', ['toolProfile.legend', 'toolProfile.core.title', 'toolProfile.full.title', 'toolProfile.full.desc', 'defaultToolLoading', 'normalizeToolLoading', 'error.toolProfile'].every((token) => client.includes(token)) && client.includes('toolProfile: value, toolLoading: defaultToolLoading(value)'))
+  check('client.js 为 6 个 core 档 facade 注册 tool.call.toolview 专用结果卡片', client.includes("name: 'tool.call.toolview'") && client.includes('FACADE_WIRE_NAMES') && ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index'].every((name) => client.includes(`'${name}'`)) && client.includes('JCodeIndexFacadeView'))
+  check('facade 结果解析层消费 brief 信封（answer/evidence/next.cursor/truncated/index/report）并兼容 verbose 与 JSON-RPC error', ['facadeTextFromContent', 'facadeRawText', 'parseFacadePayload', 'facadeErrorHintKey', 'summarizeFacadeReport', 'next.cursor', 'truncated', 'verboseNote', 'tool_not_available_in_core_profile', 'tool_not_available_in_full_profile', 'invalid_fields'].every((token) => client.includes(token)))
 }
 
 // ---- locales ----
@@ -156,7 +169,7 @@ for (const locale of ['en', 'zh']) {
     const title = data?.meta?.title
     const description = data?.meta?.description
     check(`locale/${locale}.json 的 meta.title 为 JCodeIndex`, title === 'JCodeIndex')
-    check(`locale/${locale}.json 的 meta.description 说明功能与使用限制`, typeof description === 'string' && description.includes('Java 21+') && description.includes('projectRoot') && description.includes('projects') && description.includes('GraalVM') && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
+    check(`locale/${locale}.json 的 meta.description 说明功能、工具档位与新契约`, typeof description === 'string' && ['Java 21+', 'projectRoot', 'projects', 'GraalVM', 'toolProfile', 'toolLoading', '3.0.1', 'next.cursor'].every((token) => description.includes(token)) && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
   } catch (error) {
     check(`locale/${locale}.json 是合法 JSON`, false, error.message)
   }
@@ -187,22 +200,25 @@ if (skillText) {
     const desc = /^description:\s*(.+)$/m.exec(meta)
     check('SKILL.md description 非空且为单行', Boolean(desc && desc[1].trim().length >= 40))
     check('SKILL.md 正文非空且足够详细', body.trim().length >= 1000, `${body.trim().length} 字符`)
-    check('SKILL.md 说明了按需加载入口', body.includes('mcp__jcodeindex__load_tools'))
-  check('SKILL.md 说明了核心工具与工作流', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_related_tests'].every((tool) => body.includes(tool)))
-  check('SKILL.md 说明 Java/原生运行时、工作区与 2.7.0/2.8.0/2.9.0 新鲜度、输出整形、证据和 WAL 契约', ['runtimeMode', 'GraalVM', '工作区', '32', '34', 'find_conditional_beans', 'trace_config_key', 'job_id', 'index_notice', '2.7.0', '2.8.0', '2.9.0', 'resolution', 'ambiguous', 'include_uncertain', 'detail:"full"', 'next_offset', 'index_format_version', 'scope_changed', 'config_error', 'walBytes'].every((token) => body.includes(token)))
-    check('SKILL.md 包含真实项目的结果边界、按需加载与本地降噪护栏', body.includes('只生成待核查候选') && body.includes('没有明确假设和 overrides') && body.includes('通常 4–8 个') && body.includes('exclude_patterns'))
-    check('SKILL.md 包含 0.7.5 专项审计漏斗、读写不对称与四类反查护栏', ['专项审计', 'summary.usage_evidence_complete', 'used_only_by_tests', '读写不对称', 'git grep -n -F', '框架/反射入口', '历史处置', 'find_implementations', 'prod_refs/test_refs'].every((token) => body.includes(token)))
-    check('SKILL.md 包含 2.7.0 新增的 audit_config_tree、框架用法/读写不对称/export 证据字段与默认扫描范围', ['audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'index_commit_line', 'index_worktree_digest', 'worktree_changed', 'index_non_java_sources', 'confidence_reason', 'verify_commands', 'prod_refs', 'test_refs', 'last_test', 'export'].every((token) => body.includes(token)))
-    check('SKILL.md 包含 2.8.0 的依赖/配置查询修复行为与边界（直接依赖、Gradle 作用域、字面量分页、顶层 JSON-RPC 错误、严格布尔）', ['直接依赖', 'dependencyManagement', 'exclusions', 'runtimeOnly', 'gradle.properties', '字面量', 'COUNT(*)', 'JSON-RPC', 'error.message', '整份文件', '严格', 'next_offset'].every((token) => body.includes(token)))
-    check('SKILL.md 包含 2.9.0 的 Ant/Ivy 静态依赖与配置解析修复说明', ['dep_type', 'IVY', 'ivy.xml', 'build.xml', 'notice', 'conf=', '.properties', '.env', 'BOM', 'export ', 'include_patterns', '不执行 Ant', '严格布尔'].every((token) => body.includes(token)))
+    check('SKILL.md 整文件 <=4000 字符（0.9.0 瘦身后的精简技能）', [...skillText].length <= 4000, `实际 ${[...skillText].length} 字符（JS length ${skillText.length}）`)
+    check('SKILL.md 说明了 full 档按需加载入口与 core/full 切换', body.includes('mcp__jcodeindex__load_tools') && body.includes('toolProfile') && body.includes('tool_profile=core'))
+    check('SKILL.md 说明了 6 个 core 档任务型 facade 与选择流程', ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index'].every((tool) => body.includes(tool)) && body.includes('jcode_index') && body.includes('reindex'))
+    check('SKILL.md 说明 brief 信封、next.cursor 翻页、verbose 与结果边界', ['answer', 'evidence', 'next.cursor', 'truncated', 'report', 'verbose', 'uncertain', 'error.message', 'project'].every((token) => body.includes(token)))
+    check('SKILL.md 指向完整参考手册 docs/SKILL-REFERENCE.md', body.includes('docs/SKILL-REFERENCE.md'))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
+}
+const referencePath = 'docs/SKILL-REFERENCE.md'
+const referenceText = existsSync(join(ROOT, referencePath)) ? readText(referencePath) : ''
+if (referenceText) {
+  check('docs/SKILL-REFERENCE.md 已随包提供且保留完整底层工具手册', packed.has(referencePath) && referenceText.length > 20000, `实际 ${referenceText.length} 字符`)
+  check('docs/SKILL-REFERENCE.md 覆盖底层工具、审计流程与 core facade 游标/verbose 说明', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_api_routes', 'find_config_bindings', 'find_related_tests', 'detect_dead_code', 'audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'jcode_impact', 'next.cursor', 'verbose', 'tool_profile'].every((token) => referenceText.includes(token)))
 }
 
 // ---- license / changelog / readme ----
 const license = existsSync(join(ROOT, 'LICENSE')) ? readText('LICENSE') : ''
 check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && license.includes('Copyright (c) 2026 Lincoln-cn'))
-check('LICENSE 注明内置 2.9.0 jar 的第三方许可来源', license.includes('java-code-indexer-2.9.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
+check('LICENSE 注明内置 3.0.1 jar 的第三方许可来源', license.includes('java-code-indexer-3.0.1.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
 const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
 check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 const DOC_SCREENSHOTS = ['overview.png', 'settings.png', 'workspace-menu.png']
@@ -217,7 +233,7 @@ for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
     check(`${readme} 保持精简（3–12 KB），避免把逐版契约堆回首页`, text.length >= 3000 && text.length <= 12000, `实际 ${text.length} 字符`)
-    check(`${readme} 覆盖安装、快速开始、配置、隐私与当前版本`, ['dsh-jcodeindex', pkg.version, '2.9.0', 'Java 21', 'projectRoot', 'projects', 'runtimeMode', 'toolLoading', 'mcp__jcodeindex__load_tools', 'detect_dead_code', 'CHANGELOG.md', 'skills/jcodeindex/SKILL.md'].every((token) => text.includes(token)))
+    check(`${readme} 覆盖安装、快速开始、核心 3.0.1、core/full 档位与 brief 信封`, ['dsh-jcodeindex', pkg.version, '3.0.1', 'Java 21', 'projectRoot', 'projects', 'runtimeMode', 'toolProfile', 'toolLoading', 'jcode_index', 'jcode_impact', 'next.cursor', 'verbose', 'mcp__jcodeindex__load_tools', 'detect_dead_code', 'CHANGELOG.md', 'skills/jcodeindex/SKILL.md', 'docs/SKILL-REFERENCE.md'].every((token) => text.includes(token)))
     const localImages = [...text.matchAll(/!\[[^\]]*\]\((docs\/screenshots\/[^)]+)\)/g)].map((match) => match[1])
     check(`${readme} 引用全部三张脱敏截图且所有相对图片均存在`, DOC_SCREENSHOTS.every((name) => localImages.includes(`docs/screenshots/${name}`)) && localImages.every((relative) => existsSync(join(ROOT, relative))))
   }
@@ -228,4 +244,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 2.9.0；本版未接入已校验的 2.9.0 原生下载，明确禁用托管下载）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置 jar 3.0.1；本版未接入已校验的 3.0.1 原生下载，明确禁用托管下载）`)

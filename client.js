@@ -60,18 +60,23 @@ window.__ModuleLoader__.load({
       'projects.add': '+ 添加项目',
       'projects.remove': '移除',
       'projects.removeAria': '移除第 {index} 个项目',
-      'toolLoading.legend': '工具加载方式',
-      'toolLoading.onDemand.title': '按需加载',
-      'toolLoading.recommended': '推荐',
-      'toolLoading.onDemand.desc': '工具默认不占用每轮上下文；模型先调用 mcp__jcodeindex__load_tools，再使用需要的索引工具。',
-      'toolLoading.eager.title': '全部加载',
-      'toolLoading.eager.desc': '启动后直接暴露全部索引工具（单项目 32 个，多项目 34 个），每轮占用更多上下文。',
+      'toolProfile.legend': '工具档位',
+      'toolProfile.core.title': '精简档（core）',
+      'toolProfile.recommended': '推荐',
+      'toolProfile.core.desc': '只暴露 6 个任务型 facade：jcode_impact / jcode_routes / jcode_beans / jcode_config / jcode_audit / jcode_index；返回 answer-first 的 brief 信封（answer + evidence + next.cursor），最省上下文。',
+      'toolProfile.full.title': '完整档（full）',
+      'toolProfile.full.desc': '暴露 full 档的全部底层工具（单项目 32 个，多项目 34 个），返回完整平铺字段；需要原始字段、或要直接调用底层工具时使用。',
+      'toolLoading.legend': '工具加载方式（留空按档位取默认）',
+      'toolLoading.onDemand.title': '按需加载（on-demand）',
+      'toolLoading.onDemand.desc': '工具先不进入工具列表，模型先调用 mcp__jcodeindex__load_tools 再使用需要的工具；完整档（full）的默认值。',
+      'toolLoading.eager.title': '启动即加载（eager）',
+      'toolLoading.eager.desc': '启动后立即把本档位的工具放进工具列表，无需 load_tools；精简档（core，6 个 facade）的默认值，每轮占用略多上下文。',
       'advanced.summary': '高级设置',
       'advanced.javaPath.label': 'Java 21+ 可执行文件',
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 2.9.0',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.0.1',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -105,6 +110,7 @@ window.__ModuleLoader__.load({
       'error.envKey': '第 {line} 行的变量名无效，请使用字母、数字和下划线，且不要以数字开头。',
       'error.envDuplicate': '环境变量 {key} 重复出现。',
       'error.toolLoading': '请选择按需加载或全部加载。',
+      'error.toolProfile': '请选择精简档（core）或完整档（full）。',
       'error.fixFields': '请先修正标出的问题再保存。',
       'hint.footer': '保存会写入插件配置并按需热切换 MCP 服务，无需重启插件；按需加载的工具在服务切换后可能需重新加载。',
     }
@@ -128,18 +134,23 @@ window.__ModuleLoader__.load({
       'projects.add': '+ Add project',
       'projects.remove': 'Remove',
       'projects.removeAria': 'Remove project {index}',
-      'toolLoading.legend': 'Tool loading',
+      'toolProfile.legend': 'Tool profile',
+      'toolProfile.core.title': 'Core (6 task facades)',
+      'toolProfile.recommended': 'Recommended',
+      'toolProfile.core.desc': 'Exposes only six task facades — jcode_impact, jcode_routes, jcode_beans, jcode_config, jcode_audit and jcode_index — returning an answer-first brief envelope (answer, evidence, next.cursor) at the smallest context cost.',
+      'toolProfile.full.title': 'Full (all 32/34 tools)',
+      'toolProfile.full.desc': 'Exposes every underlying tool (32 single-project, 34 multi-project) with complete shaped fields; use it for raw fields or when calling low-level tools directly.',
+      'toolLoading.legend': 'Tool loading (empty follows the profile default)',
       'toolLoading.onDemand.title': 'Load on demand',
-      'toolLoading.recommended': 'Recommended',
-      'toolLoading.onDemand.desc': 'Tools take no per-turn context by default. The model first calls mcp__jcodeindex__load_tools, then uses the index tools it needs.',
-      'toolLoading.eager.title': 'Load all tools',
-      'toolLoading.eager.desc': 'Exposes every index tool immediately (32 in single-project mode, 34 in multi-project mode), using more context on every turn.',
+      'toolLoading.onDemand.desc': 'Tools start outside the tool list; the model first calls mcp__jcodeindex__load_tools. This is the default when tool loading is left empty in the full profile.',
+      'toolLoading.eager.title': 'Load at startup',
+      'toolLoading.eager.desc': 'Tools are placed in the tool list right after startup, without load_tools. This is the default when tool loading is left empty in the core profile (six facades), at a small per-turn context cost.',
       'advanced.summary': 'Advanced settings',
       'advanced.javaPath.label': 'Java 21+ executable',
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 2.9.0',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.0.1',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -173,6 +184,7 @@ window.__ModuleLoader__.load({
       'error.envKey': 'The variable name on line {line} is invalid. Use letters, digits and underscores, and do not start with a digit.',
       'error.envDuplicate': 'The environment variable {key} appears more than once.',
       'error.toolLoading': 'Choose either on-demand or every tool.',
+      'error.toolProfile': 'Choose either the core or the full tool profile.',
       'error.fixFields': 'Fix the highlighted fields before saving.',
       'hint.footer': 'Saving validates and hot-applies the settings. The MCP server is re-registered only when needed, with no plugin restart; on-demand tools may need to be loaded again after a swap.',
     }
@@ -457,6 +469,59 @@ window.__ModuleLoader__.load({
     Object.assign(zh, panelZh)
     Object.assign(en, panelEn)
 
+    // —— 0.9.0 core 档 6 个任务型 facade 的工具结果视图（tool.call.toolview）——
+    // 渲染只消费 brief 信封（answer/evidence/next/index/report/truncated）；
+    // verbose:true 时信封与底层平铺字段同时存在，原始 JSON 收进可展开的 details。
+    const FACADE_TOOL_NAMES = Object.freeze(['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index'])
+    const FACADE_WIRE_NAMES = Object.freeze(FACADE_TOOL_NAMES.map((name) => `mcp__jcodeindex__${name}`))
+    const FACADE_ENVELOPE_KEYS = Object.freeze(['answer', 'evidence', 'next', 'index', 'truncated', 'report'])
+    const viewZh = {
+      'view.title': 'JCodeIndex',
+      'view.preparing': '正在准备 JCodeIndex 查询…',
+      'view.running': '正在执行 JCodeIndex 查询…',
+      'view.evidence': '证据',
+      'view.next': '下一页游标',
+      'view.nextHint': '把 next.cursor 原样传入同一个工具与同一组查询参数即可继续；只可调整 limit、detail、fields 等展示参数。',
+      'view.nextAbsent': '结果被截断，但没有更多游标。',
+      'view.truncated': '还有更多结果',
+      'view.index': '索引',
+      'view.indexRefreshing': '刷新中',
+      'view.report': '统计',
+      'view.raw': '查看原始 JSON',
+      'view.errorTitle': 'JCodeIndex 调用失败',
+      'view.rawFallback': '非标准 brief 输出（原样显示）：',
+      'view.verboseNote': 'verbose：下方原始 JSON 同时包含底层完整平铺字段与信封。',
+      'view.error.coreUnavailable': '当前是 core 精简档：只有 6 个任务型 facade 可用（jcode_impact / jcode_routes / jcode_beans / jcode_config / jcode_audit / jcode_index）。请改用 facade，或在插件设置把工具档位切到 full 并重载。',
+      'view.error.fullUnavailable': '当前是 full 完整档：不提供 jcode_* facade。请直接调用底层工具（如 find_references、index_status），或在插件设置把工具档位切到 core 并重载。',
+      'view.error.invalidFields': 'fields 包含未知字段。请去掉 fields（或用 verbose:true 查看完整字段）后重试。',
+      'view.error.cursor': 'cursor 不能跨工具复用，也不能在修改查询条件后复用。请把上一次响应的 next.cursor 原样传给同一个工具，并保持查询参数不变。',
+      'view.error.generic': '请查看下方错误信息；必要时用 jcode_index status 检查索引状态。',
+    }
+    const viewEn = {
+      'view.title': 'JCodeIndex',
+      'view.preparing': 'Preparing JCodeIndex query…',
+      'view.running': 'Running JCodeIndex query…',
+      'view.evidence': 'Evidence',
+      'view.next': 'Next-page cursor',
+      'view.nextHint': 'Pass next.cursor back unchanged to the same facade with the same query arguments; only display arguments such as limit, detail and fields may change.',
+      'view.nextAbsent': 'The result was truncated, but no next cursor is present.',
+      'view.truncated': 'More results available',
+      'view.index': 'Index',
+      'view.indexRefreshing': 'refreshing',
+      'view.report': 'Report',
+      'view.raw': 'Show raw JSON',
+      'view.errorTitle': 'JCodeIndex call failed',
+      'view.rawFallback': 'Non-standard brief output (shown as-is):',
+      'view.verboseNote': 'verbose: the raw JSON below contains both the full shaped fields and the envelope.',
+      'view.error.coreUnavailable': 'The core profile is active: only six task facades are available (jcode_impact, jcode_routes, jcode_beans, jcode_config, jcode_audit, jcode_index). Use a facade, or switch the tool profile to full in the plugin settings and reload.',
+      'view.error.fullUnavailable': 'The full profile is active: jcode_* facades are not provided. Call the underlying tools directly (for example find_references or index_status), or switch the tool profile to core in the plugin settings and reload.',
+      'view.error.invalidFields': 'fields contains unknown names. Drop fields (or use verbose:true to inspect complete fields) and try again.',
+      'view.error.cursor': 'A cursor cannot be reused across facades or after changing query arguments. Pass the previous response\'s next.cursor unchanged to the same facade with the same query arguments.',
+      'view.error.generic': 'Read the error below, and use jcode_index status to check the index if needed.',
+    }
+    Object.assign(zh, viewZh)
+    Object.assign(en, viewEn)
+
     // —— 纯逻辑：配置值 <-> 可编辑草稿 / 客户端校验 / 最小写入 ops ——
     function str(value) {
       return typeof value === 'string' ? value : ''
@@ -471,11 +536,24 @@ window.__ModuleLoader__.load({
       return typeof ms === 'number' && Number.isFinite(ms) ? String(ms / 1000) : ''
     }
 
+    function normalizeToolProfile(value) {
+      return value === 'full' ? 'full' : 'core'
+    }
+
+    function defaultToolLoading(profile) {
+      return profile === 'core' ? 'eager' : 'on-demand'
+    }
+
+    function normalizeToolLoading(value, profile) {
+      return value === 'eager' || value === 'on-demand' ? value : defaultToolLoading(profile)
+    }
+
     function makeDraft(values) {
       const v = values && typeof values === 'object' && !Array.isArray(values) ? values : {}
       const projects = Array.isArray(v.projects)
         ? v.projects.filter((p) => p && typeof p === 'object').map((p) => ({ name: str(p.name), root: str(p.root) }))
         : []
+      const toolProfile = normalizeToolProfile(v.toolProfile)
       return {
         mode: projects.length > 0 ? 'multi' : 'single',
         projectRoot: str(v.projectRoot),
@@ -484,7 +562,8 @@ window.__ModuleLoader__.load({
         nativePath: str(v.nativePath),
         runtimeMode: v.runtimeMode === 'java' || v.runtimeMode === 'native' ? v.runtimeMode : 'auto',
         jarPath: str(v.jarPath),
-        toolLoading: v.toolLoading === 'eager' ? 'eager' : 'on-demand',
+        toolProfile,
+        toolLoading: normalizeToolLoading(v.toolLoading, toolProfile),
         startup: formatSeconds(v.startupTimeoutMs === undefined ? 60_000 : v.startupTimeoutMs),
         toolCall: formatSeconds(v.toolCallTimeoutMs === undefined ? 600_000 : v.toolCallTimeoutMs),
         envText: envToText(v.env),
@@ -496,7 +575,7 @@ window.__ModuleLoader__.load({
       if (
         a.mode !== b.mode || a.projectRoot !== b.projectRoot || a.javaPath !== b.javaPath || a.nativePath !== b.nativePath
         || a.runtimeMode !== b.runtimeMode
-        || a.jarPath !== b.jarPath || a.toolLoading !== b.toolLoading || a.startup !== b.startup
+        || a.jarPath !== b.jarPath || a.toolProfile !== b.toolProfile || a.toolLoading !== b.toolLoading || a.startup !== b.startup
         || a.toolCall !== b.toolCall || a.envText !== b.envText || a.projects.length !== b.projects.length
       ) return false
       for (let i = 0; i < a.projects.length; i += 1) {
@@ -578,6 +657,9 @@ window.__ModuleLoader__.load({
       if (draft.toolLoading !== 'on-demand' && draft.toolLoading !== 'eager') {
         errors.toolLoading = { key: 'error.toolLoading' }
       }
+      if (draft.toolProfile !== 'core' && draft.toolProfile !== 'full') {
+        errors.toolProfile = { key: 'error.toolProfile' }
+      }
       if (draft.runtimeMode !== 'auto' && draft.runtimeMode !== 'java' && draft.runtimeMode !== 'native') {
         errors.runtimeMode = { key: 'runtime.errorMode' }
       }
@@ -597,6 +679,7 @@ window.__ModuleLoader__.load({
       if (v.env && typeof v.env === 'object' && !Array.isArray(v.env)) {
         for (const key of Object.keys(v.env).sort()) env[key] = String(v.env[key])
       }
+      const toolProfile = normalizeToolProfile(v.toolProfile)
       return {
         projectRoot: str(v.projectRoot).trim(),
         projects,
@@ -604,7 +687,8 @@ window.__ModuleLoader__.load({
         nativePath: str(v.nativePath).trim(),
         runtimeMode: v.runtimeMode === 'java' || v.runtimeMode === 'native' ? v.runtimeMode : 'auto',
         jarPath: str(v.jarPath).trim(),
-        toolLoading: v.toolLoading === 'eager' ? 'eager' : 'on-demand',
+        toolProfile,
+        toolLoading: normalizeToolLoading(v.toolLoading, toolProfile),
         startupTimeoutMs: typeof v.startupTimeoutMs === 'number' ? v.startupTimeoutMs : 60_000,
         toolCallTimeoutMs: typeof v.toolCallTimeoutMs === 'number' ? v.toolCallTimeoutMs : 600_000,
         env,
@@ -614,7 +698,7 @@ window.__ModuleLoader__.load({
     function configsEqual(a, b) {
       return a.projectRoot === b.projectRoot && a.javaPath === b.javaPath && a.nativePath === b.nativePath
         && a.runtimeMode === b.runtimeMode && a.jarPath === b.jarPath
-        && a.toolLoading === b.toolLoading && a.startupTimeoutMs === b.startupTimeoutMs
+        && a.toolProfile === b.toolProfile && a.toolLoading === b.toolLoading && a.startupTimeoutMs === b.startupTimeoutMs
         && a.toolCallTimeoutMs === b.toolCallTimeoutMs && JSON.stringify(a.projects) === JSON.stringify(b.projects)
         && JSON.stringify(a.env) === JSON.stringify(b.env)
     }
@@ -629,6 +713,7 @@ window.__ModuleLoader__.load({
         nativePath: draft.nativePath.trim(),
         runtimeMode: draft.runtimeMode,
         jarPath: draft.jarPath.trim(),
+        toolProfile: draft.toolProfile,
         toolLoading: draft.toolLoading,
         startupTimeoutMs: parsed.startupMs,
         toolCallTimeoutMs: parsed.toolCallMs,
@@ -648,11 +733,149 @@ window.__ModuleLoader__.load({
       if (base.nativePath !== desired.nativePath) ops.push({ op: 'set', path: ['nativePath'], value: desired.nativePath })
       if (base.jarPath !== desired.jarPath) ops.push({ op: 'set', path: ['jarPath'], value: desired.jarPath })
       if (base.runtimeMode !== desired.runtimeMode) ops.push({ op: 'set', path: ['runtimeMode'], value: desired.runtimeMode })
+      if (base.toolProfile !== desired.toolProfile) ops.push({ op: 'set', path: ['toolProfile'], value: desired.toolProfile })
       if (base.toolLoading !== desired.toolLoading) ops.push({ op: 'set', path: ['toolLoading'], value: desired.toolLoading })
       if (base.startupTimeoutMs !== desired.startupTimeoutMs) ops.push({ op: 'set', path: ['startupTimeoutMs'], value: desired.startupTimeoutMs })
       if (base.toolCallTimeoutMs !== desired.toolCallTimeoutMs) ops.push({ op: 'set', path: ['toolCallTimeoutMs'], value: desired.toolCallTimeoutMs })
       if (JSON.stringify(base.env) !== JSON.stringify(desired.env)) ops.push({ op: 'set', path: ['env'], value: desired.env })
       return { ok: true, errors: {}, ops, desired }
+    }
+
+    // —— 0.9.0 facade 结果解析（纯函数，可用 __test 单测）——
+    function facadeTextFromContent(content) {
+      if (typeof content === 'string') return content
+      if (!Array.isArray(content)) return ''
+      return content
+        .filter((part) => part && typeof part === 'object' && part.type === 'text' && typeof part.text === 'string')
+        .map((part) => part.text)
+        .join('\n')
+    }
+
+    /** Original MCP text of a tool-result block, tolerating missing/partial data. */
+    function facadeRawText(block) {
+      if (!block || typeof block !== 'object') return ''
+      const fromContent = facadeTextFromContent(block.content)
+      if (fromContent) return fromContent
+      if (block.error && typeof block.error === 'object') {
+        if (typeof block.error.message === 'string') return block.error.message
+        if (typeof block.error.reason === 'string') return block.error.reason
+      }
+      return ''
+    }
+
+    /**
+     * Classify a facade's text result:
+     * - envelope: the brief contract {answer, evidence, next, index, truncated, report}
+     * - error: JSON-RPC top-level {error:{code,message}} or a plugin-side rpcError
+     * - raw / empty: anything unparseable (the view renders it as-is)
+     */
+    function parseFacadePayload(text) {
+      const raw = typeof text === 'string' ? text.trim() : ''
+      if (!raw) return { kind: 'empty', raw: '' }
+      let data
+      try {
+        data = JSON.parse(raw)
+      } catch (error) {
+        data = undefined
+      }
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        const err = data.error && typeof data.error === 'object'
+          ? data.error
+          : (data.rpcError && typeof data.rpcError === 'object' ? data.rpcError : null)
+        if (err && (typeof err.message === 'string' || typeof err.code === 'number' || typeof err.code === 'string')) {
+          return {
+            kind: 'error', raw,
+            code: err.code === undefined ? null : err.code,
+            message: typeof err.message === 'string' ? err.message : String(err.code),
+          }
+        }
+        if (!Object.prototype.hasOwnProperty.call(data, 'answer') && data.code !== undefined
+          && (typeof data.message === 'string' || typeof data.message === 'number')) {
+          return { kind: 'error', raw, code: data.code, message: String(data.message) }
+        }
+        if (typeof data.answer === 'string' && Object.prototype.hasOwnProperty.call(data, 'evidence')
+          && data.report && typeof data.report === 'object'
+          && Object.prototype.hasOwnProperty.call(data, 'next')
+          && Object.prototype.hasOwnProperty.call(data, 'index')) {
+          const evidence = Array.isArray(data.evidence)
+            ? data.evidence.filter((e) => e && typeof e === 'object').slice(0, 5).map((e) => ({
+                file: str(e.file),
+                line: typeof e.line === 'number' ? e.line : (typeof e.line === 'string' && e.line ? e.line : null),
+                symbol: str(e.symbol),
+                kind: str(e.kind),
+                note: str(e.note),
+              }))
+            : []
+          const nextCursor = data.next && typeof data.next === 'object' && typeof data.next.cursor === 'string' && data.next.cursor
+            ? data.next.cursor
+            : null
+          const idx = data.index && typeof data.index === 'object' ? data.index : {}
+          const flatExtraKeys = Object.keys(data).filter((key) => FACADE_ENVELOPE_KEYS.indexOf(key) === -1)
+          return {
+            kind: 'envelope',
+            raw,
+            answer: data.answer,
+            evidence,
+            nextCursor,
+            truncated: data.truncated === true,
+            index: {
+              state: str(idx.state),
+              commit: str(idx.commit),
+              head: str(idx.head),
+              committedLine: str(idx.committed_line),
+              refreshing: idx.refreshing === true,
+            },
+            report: data.report,
+            // verbose:true / detail:"full" 会在信封之外附上底层完整平铺字段。
+            verbose: flatExtraKeys.length > 0,
+          }
+        }
+      } else if (/Tool execution failed:|tool_not_available_in_(core|full)_profile|参数无效|invalid_fields|invalid_cursor/.test(raw)) {
+        return { kind: 'error', raw, code: null, message: raw }
+      }
+      return { kind: 'raw', raw }
+    }
+
+    /** Map a JSON-RPC error message to a readable localized hint key. */
+    function facadeErrorHintKey(message) {
+      const text = typeof message === 'string' ? message : ''
+      if (text.indexOf('tool_not_available_in_core_profile') !== -1) return 'view.error.coreUnavailable'
+      if (text.indexOf('tool_not_available_in_full_profile') !== -1) return 'view.error.fullUnavailable'
+      if (text.indexOf('invalid_fields') !== -1) return 'view.error.invalidFields'
+      if (/cursor|游标/i.test(text)) return 'view.error.cursor'
+      return 'view.error.generic'
+    }
+
+    /** Compact report facts for the brief view (never assumes a flat legacy shape). */
+    function summarizeFacadeReport(report) {
+      const out = []
+      if (!report || typeof report !== 'object') return out
+      const push = (label, value) => {
+        if (value === null || value === undefined || value === '') return
+        if (out.some((item) => item.label === label)) return
+        out.push({ label, value: String(value) })
+      }
+      const pages = report.pagination && typeof report.pagination === 'object' ? report.pagination : null
+      if (pages) {
+        if (typeof pages.total === 'number') push('total', pages.total)
+        if (typeof pages.returned === 'number') push('returned', pages.returned)
+        if (typeof pages.offset === 'number') push('offset', pages.offset)
+        if (typeof pages.limit === 'number') push('limit', pages.limit)
+        if (typeof pages.next_offset === 'number') push('next_offset', pages.next_offset)
+        if (typeof pages.has_more === 'boolean') push('has_more', String(pages.has_more))
+      }
+      push('total', report.total)
+      if (typeof report.returned === 'number') push('returned', report.returned)
+      if (typeof report.offset === 'number') push('offset', report.offset)
+      if (typeof report.limit === 'number') push('limit', report.limit)
+      if (report.has_more === true) push('has_more', 'true')
+      const summary = report.summary && typeof report.summary === 'object' ? report.summary : null
+      if (summary) {
+        for (const key of ['total_candidates', 'uncertain_total', 'framework_usage_total', 'read_write_asymmetry_total', 'usage_status']) {
+          if (summary[key] !== undefined && summary[key] !== null) push(key, summary[key])
+        }
+      }
+      return out
     }
 
     // —— 样式：只用 --dsw-alias-* / --dsw-focus-ring-color 主题 token，适配明暗 ——
@@ -1435,6 +1658,38 @@ window.__ModuleLoader__.load({
         h(
           'fieldset',
           { className: 'jci-fieldset' },
+          h('legend', { className: 'jci-legend' }, t('toolProfile.legend')),
+          h(
+            'div',
+            { className: 'jci-options', role: 'none' },
+            h(ChoiceOption, {
+              name: 'tool-profile',
+              value: 'core',
+              current: draft.toolProfile,
+              disabled: locked,
+              title: t('toolProfile.core.title'),
+              badge: t('toolProfile.recommended'),
+              description: t('toolProfile.core.desc'),
+              descriptionId: 'jci-profile-core-desc',
+              onPick: (value) => commitDraft({ ...draft, toolProfile: value, toolLoading: defaultToolLoading(value) }),
+            }),
+            h(ChoiceOption, {
+              name: 'tool-profile',
+              value: 'full',
+              current: draft.toolProfile,
+              disabled: locked,
+              title: t('toolProfile.full.title'),
+              description: t('toolProfile.full.desc'),
+              descriptionId: 'jci-profile-full-desc',
+              onPick: (value) => commitDraft({ ...draft, toolProfile: value, toolLoading: defaultToolLoading(value) }),
+            }),
+          ),
+          errors.toolProfile ? h('p', { className: 'jci-error', role: 'alert' }, errorText(errors.toolProfile)) : null,
+        ),
+
+        h(
+          'fieldset',
+          { className: 'jci-fieldset' },
           h('legend', { className: 'jci-legend' }, t('toolLoading.legend')),
           h(
             'div',
@@ -1445,7 +1700,6 @@ window.__ModuleLoader__.load({
               current: draft.toolLoading,
               disabled: locked,
               title: t('toolLoading.onDemand.title'),
-              badge: t('toolLoading.recommended'),
               description: t('toolLoading.onDemand.desc'),
               descriptionId: 'jci-loading-on-demand-desc',
               onPick: (value) => commitDraft({ ...draft, toolLoading: value }),
@@ -2480,6 +2734,145 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // —— 0.9.0 facade 工具结果卡片：answer-first 呈现，未知形态降级为原文 ——
+    const FACADE_CSS = `
+.jci-fv { display: flex; flex-direction: column; gap: 8px; margin: 4px 0; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-primary); font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.jci-fv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.jci-fv-brand { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.jci-fv-name { font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); }
+.jci-fv-status { flex: none; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-state-warn-primary); font-size: 11px; }
+.jci-fv-answer { margin: 0; font-size: 13px; font-weight: 500; white-space: pre-wrap; }
+.jci-fv-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.jci-fv-item { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; padding: 4px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px; }
+.jci-fv-loc, .jci-fv-symbol { font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 12px; }
+.jci-fv-symbol { color: var(--dsw-alias-label-primary); font-weight: 600; }
+.jci-fv-kind { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-fv-next { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border: 1px solid var(--dsw-alias-state-business-primary); border-radius: 6px; background: var(--dsw-alias-interactive-bg-hover-accent); }
+.jci-fv-label { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; font-weight: 600; }
+.jci-fv-cursor { font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 11.5px; overflow-wrap: anywhere; }
+.jci-fv-hint { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.jci-fv-meta { display: flex; flex-direction: column; gap: 3px; }
+.jci-fv-metarow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.jci-fv-details { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-fv-details summary { cursor: pointer; }
+.jci-fv-raw { margin: 0; padding: 8px; max-height: 260px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: 6px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jci-fv-error { border-color: var(--dsw-alias-state-error-primary); }
+.jci-fv-pending .jci-fv-status { color: var(--dsw-alias-label-tertiary); }
+`
+
+    function JCodeIndexFacadeView(props) {
+      const p = props && typeof props === 'object' ? props : {}
+      const t = typeof p.t === 'function' ? p.t : bindTranslator(null)
+      const toolName = typeof p.toolName === 'string' ? p.toolName : ''
+      const shortName = toolName.indexOf('__') !== -1 ? toolName.slice(toolName.lastIndexOf('__') + 2) : toolName
+      const styleSheet = h('style', null, FACADE_CSS)
+      const header = (statusText) => h(
+        'div',
+        { className: 'jci-fv-head' },
+        h(
+          'span',
+          { className: 'jci-fv-brand' },
+          h('img', { src: MENU_ICON_SRC, width: 14, height: 14, alt: '', draggable: false, 'aria-hidden': 'true' }),
+          h('span', { className: 'jci-fv-name' }, `${t('view.title')} · ${shortName || 'facade'}`),
+        ),
+        statusText ? h('span', { className: 'jci-fv-status' }, statusText) : null,
+      )
+
+      if (p.phase !== 'result') {
+        return h(
+          'div',
+          { className: 'jci-fv jci-fv-pending' },
+          styleSheet,
+          header(p.phase === 'preparing' ? t('view.preparing') : t('view.running')),
+        )
+      }
+
+      const block = p.block && typeof p.block === 'object' ? p.block : {}
+      const rawText = facadeRawText(block)
+      const parsed = parseFacadePayload(rawText)
+      const blockError = block.error && typeof block.error === 'object'
+        ? (typeof block.error.message === 'string' ? block.error.message : (typeof block.error.reason === 'string' ? block.error.reason : ''))
+        : ''
+
+      if (block.isError === true || parsed.kind === 'error') {
+        const message = parsed.kind === 'error' ? parsed.message : (blockError || rawText || '')
+        return h(
+          'div',
+          { className: 'jci-fv jci-fv-error' },
+          styleSheet,
+          header(t('view.errorTitle')),
+          h('p', { className: 'jci-fv-answer' }, t('view.errorTitle')),
+          h('p', { className: 'jci-fv-hint' }, t(facadeErrorHintKey(message))),
+          message ? h('pre', { className: 'jci-fv-raw' }, message) : null,
+        )
+      }
+
+      if (parsed.kind === 'envelope') {
+        const idx = parsed.index
+        const idxParts = []
+        if (idx.state) idxParts.push(idx.state)
+        if (idx.refreshing) idxParts.push(t('view.indexRefreshing'))
+        const indexLine = `${idxParts.join(' · ')}${idxParts.length > 0 && idx.committedLine ? ' — ' : ''}${idx.committedLine}`
+        const reportBits = summarizeFacadeReport(parsed.report)
+        const evidenceNode = parsed.evidence.length > 0
+          ? h(
+              'ul',
+              { className: 'jci-fv-list', 'aria-label': t('view.evidence') },
+              parsed.evidence.map((ev, i) => h(
+                'li',
+                { className: 'jci-fv-item', key: `ev-${i}` },
+                h('code', { className: 'jci-fv-loc' }, `${ev.file || '?'}${ev.line === null ? '' : `:${ev.line}`}`),
+                ev.symbol ? h('span', { className: 'jci-fv-symbol' }, ev.symbol) : null,
+                ev.kind ? h('span', { className: 'jci-fv-kind' }, ev.kind) : null,
+                ev.note ? h('span', { className: 'jci-fv-kind' }, ev.note) : null,
+              )),
+            )
+          : null
+        const nextNode = parsed.nextCursor
+          ? h(
+              'div',
+              { className: 'jci-fv-next' },
+              h('span', { className: 'jci-fv-label' }, t('view.next')),
+              h('code', { className: 'jci-fv-cursor' }, parsed.nextCursor),
+              h('p', { className: 'jci-fv-hint' }, t('view.nextHint')),
+            )
+          : (parsed.truncated ? h('p', { className: 'jci-fv-hint' }, t('view.nextAbsent')) : null)
+        return h(
+          'div',
+          { className: 'jci-fv' },
+          styleSheet,
+          header(parsed.truncated ? t('view.truncated') : null),
+          h('p', { className: 'jci-fv-answer' }, parsed.answer),
+          evidenceNode,
+          nextNode,
+          h(
+            'div',
+            { className: 'jci-fv-meta' },
+            indexLine ? h('div', { className: 'jci-fv-metarow' }, h('span', { className: 'jci-fv-label' }, t('view.index')), h('span', null, indexLine)) : null,
+            reportBits.length > 0
+              ? h('div', { className: 'jci-fv-metarow' }, h('span', { className: 'jci-fv-label' }, t('view.report')), h('span', null, reportBits.map((b) => `${b.label}=${b.value}`).join(' · ')))
+              : null,
+            parsed.verbose ? h('p', { className: 'jci-fv-hint' }, t('view.verboseNote')) : null,
+          ),
+          h(
+            'details',
+            { className: 'jci-fv-details' },
+            h('summary', null, t('view.raw')),
+            h('pre', { className: 'jci-fv-raw' }, rawText.length > 24000 ? `${rawText.slice(0, 24000)}\n…` : rawText),
+          ),
+        )
+      }
+
+      return h(
+        'div',
+        { className: 'jci-fv' },
+        styleSheet,
+        header(null),
+        h('p', { className: 'jci-fv-hint' }, t('view.rawFallback')),
+        h('pre', { className: 'jci-fv-raw' }, rawText.length > 8000 ? `${rawText.slice(0, 8000)}\n…` : rawText),
+      )
+    }
+
     /** Client entry: dictionaries, sidebar Code Index panel, workspace menus and the bundle settings card. */
     function apply(ctx) {
       if (ctx.locale && typeof ctx.locale.register === 'function') {
@@ -2523,6 +2916,16 @@ window.__ModuleLoader__.load({
           ),
           'dsh-jcodeindex: Code Index page',
         )
+        // 0.9.0：core 档的六个任务型 facade 用专用卡片呈现 brief 信封。
+        // 仅按 wire 名认领这几个工具；其它工具与 full 档底层工具继续走 DSH 通用视图。
+        for (const wireName of FACADE_WIRE_NAMES) {
+          ctx.effect(
+            () => ctx.slots.inject('tool.call.toolview', () =>
+              ctx.slots.register({ name: 'tool.call.toolview', key: wireName, locale: NS }, JCodeIndexFacadeView),
+            ),
+            `dsh-jcodeindex: facade tool view ${wireName}`,
+          )
+        }
       }
 
       // 会话/工作区目录右键菜单：启用索引、重新索引、移除索引。
@@ -2658,7 +3061,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, JCodeIndexFacadeView },
     }
   },
 })
