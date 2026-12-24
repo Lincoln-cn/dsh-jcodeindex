@@ -479,6 +479,7 @@ test('makeDraft 默认值、多项目推导、环境变量排序与秒换算', (
     autoIndex: true,
     proactiveHints: true,
     promptGuidance: true,
+    metricsEnabled: true,
     reportsDir: '',
     startup: '60',
     toolCall: '600',
@@ -662,6 +663,7 @@ test('desiredConfig 生成裁剪后、环境变量键有序的完整配置值', 
     autoIndex: true,
     proactiveHints: true,
     promptGuidance: true,
+    metricsEnabled: true,
     reportsDir: '.jindexer/reports',
     startupTimeoutMs: 1500,
     toolCallTimeoutMs: 900000,
@@ -1064,4 +1066,33 @@ test('facade 解析 3.1.0 index_notice 并在 stale/empty/refreshing 时渲染�
   const freshTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(base) }] } })
   assert.equal(hasClass(freshTree, 'jci-fv-notice'), false, 'fresh 且无 index_notice 时不显示刷新提示')
   assert.deepEqual(parseFacadePayload(JSON.stringify(base)).indexNotice, null)
+})
+
+test('M3 配置字段与本地度量导出：metricsEnabled 默认值/显式关闭/变更操作与离线 JSON 链接', () => {
+  const { makeDraft, draftEquals, validateDraft, desiredConfig, canonicalConfig, configsEqual, buildOps, formatMetricsRate, metricsExportLink } = loadClient().mod.__test
+  const draft = makeDraft({})
+  assert.equal(draft.metricsEnabled, true)
+  assert.equal(draftEquals(draft, { ...draft, metricsEnabled: false }), false)
+  assert.equal(desiredConfig(draft, validateDraft(draft)).metricsEnabled, true)
+  const explicit = desiredConfig({ ...draft, metricsEnabled: false }, validateDraft(draft))
+  assert.equal(explicit.metricsEnabled, false)
+  assert.equal(configsEqual(canonicalConfig({ projectRoot: '' }), desiredConfig(draft, validateDraft(draft))), true)
+  assert.equal(configsEqual(explicit, desiredConfig(draft, validateDraft(draft))), false)
+  const values = { projectRoot: '', projects: [], javaPath: '', nativePath: '', runtimeMode: 'auto', jarPath: '', toolProfile: 'core', toolLoading: 'eager', startupTimeoutMs: 60000, toolCallTimeoutMs: 600000, env: {} }
+  const ops = buildOps(values, { ...makeDraft(values), metricsEnabled: false })
+  assert.deepEqual(ops.ops.map((op) => [op.op, op.path.join('.'), op.value]), [['set', 'metricsEnabled', false]])
+
+  assert.equal(formatMetricsRate(null), '—')
+  assert.equal(formatMetricsRate(undefined), '—')
+  assert.equal(formatMetricsRate(0), '0%')
+  assert.equal(formatMetricsRate(1 / 3), '33.3%')
+  assert.equal(formatMetricsRate(1), '100%')
+  const snapshot = { schema_version: 1, enabled: true, generated_at: '2026-12-25T03:30:00.123Z', totals: { sessions: 1, jcodeCalls: 2 }, sessions: [{ session: 's-0123456789ab' }], audits: { reportsGenerated: 1 } }
+  const link = metricsExportLink(snapshot)
+  assert.equal(link.fileName, 'jcodeindex-metrics-2026-12-25T033000123Z.json')
+  assert.equal(link.href.startsWith('data:application/json;charset=utf-8,'), true)
+  assert.deepEqual(JSON.parse(decodeURIComponent(link.href.slice('data:application/json;charset=utf-8,'.length))), snapshot)
+  assert.equal(link.json, `${JSON.stringify(snapshot, null, 2)}\n`)
+  const emptyLink = metricsExportLink(null)
+  assert.equal(emptyLink.fileName, 'jcodeindex-metrics-export.json')
 })

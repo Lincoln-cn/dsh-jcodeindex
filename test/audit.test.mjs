@@ -43,7 +43,7 @@ function setup(t, options = {}) {
     env: {}, cwd: dir, platform: process.platform, arch: process.arch, homeDir: dir, dshHome: join(dir, '.dsh'),
     probe: () => ({ ok: true, version: '21.0.8', major: 21, reason: '' }),
     spawn, runtimeManager: { snapshot: () => ({ phase: 'idle' }), cancel: () => {} },
-    coreClient: { overview: async () => ({ version: '3.1.0', projects: [] }) },
+    coreClient: { overview: async () => ({ version: '3.2.0', projects: [] }) },
     controlReadyTimeoutMs: 50,
     ...options.centerOptions,
   })
@@ -99,7 +99,7 @@ test('audit starts the core CLI in the background with both formats, parses its 
   const jsonContent = JSON.stringify({
     report_schema_version: 1,
     kind: 'dead-code',
-    metadata: { tool_version: '3.1.0', index: { state: 'fresh', detection: 'git_commit_and_mtime' } },
+    metadata: { tool_version: '3.2.0', index: { state: 'fresh', detection: 'git_commit_and_mtime' } },
     summary: { findings_total: 3, by_type: { dead_code: 2, dead_code_uncertain: 1 } },
   })
   writeFileSync(join(reportDir, jsonName), jsonContent)
@@ -225,4 +225,51 @@ test('audit timeout cancels the child process and dispose marks running audits c
   assert.equal(cancelled.state, 'error')
   assert.match(cancelled.error, /已取消/)
   assert.equal(s.spawnCalls[1].child.killed, true)
+})
+
+test('metrics control actions: overview/status carry snapshot, exportMetrics returns local JSON without code or raw ids, clearMetrics resets', async (t) => {
+  const s = setup(t)
+  const agent = { id: 'metric-agent', session: { id: 'raw-session-identifier', header: { cwd: s.root } } }
+  s.center.metrics.beginSession({ sessionId: agent.session.id, toolProfile: 'core', toolLoading: 'eager' })
+  s.center.metrics.observe(
+    { name: 'mcp__jcodeindex__jcode_impact', agent, toolStep: {} },
+    { value: { answer: 'x', evidence: [{ file: 'src/Secret.java', line: 'String token = "LEAK"', symbol: 'secret' }] } },
+    { tracked: true, root: s.root, toolProfile: 'core', toolLoading: 'eager' },
+  )
+  s.center.metrics.recordHintShown({ name: 'grep', agent, toolStep: {} }, 'jcode_impact', { root: s.root })
+  const overview = await s.center.dispatch({ action: 'overview' })
+  assert.equal(overview.metrics.schema_version, 1)
+  assert.equal(overview.metrics.totals.jcodeCalls, 1)
+  assert.equal(overview.metrics.totals.hintsShown, 1)
+  const status = await s.center.dispatch({ action: 'status' })
+  assert.deepEqual(status.metrics.totals, overview.metrics.totals)
+  const plain = await s.center.dispatch({ action: 'metrics' })
+  assert.equal(plain.ok, true)
+  assert.deepEqual(plain.metrics.totals, overview.metrics.totals)
+
+  const exported = await s.center.dispatch({ action: 'exportMetrics' })
+  assert.equal(exported.ok, true)
+  assert.match(exported.fileName, /^jcodeindex-metrics-\d{4}-\d{2}-\d{2}T[0-9-]+Z\.json$/)
+  assert.deepEqual(JSON.parse(exported.json), exported.metrics)
+  for (const forbidden of ['LEAK', 'raw-session-identifier', 'Secret.java', s.root.replace(/\\/g, '\\\\')]) {
+    assert.equal(exported.json.includes(forbidden), false)
+  }
+  // 禁用后采集停止：再次导出不会增加会话/调用，也不会写入新数据文件。
+  s.center.metrics.setEnabled(false)
+  s.center.metrics.observe({ name: 'grep', agent, arguments: { pattern: 'x' }, toolStep: {} }, { value: {} }, { tracked: true, root: s.root })
+  s.center.metrics.recordAuditGenerated(5)
+  const afterDisable = await s.center.dispatch({ action: 'exportMetrics' })
+  assert.equal(afterDisable.metrics.enabled, false)
+  assert.equal(afterDisable.metrics.totals.jcodeCalls, 1)
+  assert.equal(afterDisable.metrics.totals.native.grep, 0)
+  assert.equal(afterDisable.metrics.audits.reportsGenerated, 0)
+  assert.equal(existsSync(s.center.metrics.filePath), true)
+
+  const cleared = await s.center.dispatch({ action: 'clearMetrics' })
+  assert.equal(cleared.ok, true)
+  assert.equal(cleared.metrics.totals.sessions, 0)
+  assert.equal(cleared.metrics.totals.jcodeCalls, 0)
+  assert.equal(existsSync(s.center.metrics.filePath), false)
+  const afterClear = await s.center.dispatch({ action: 'status' })
+  assert.equal(afterClear.metrics.totals.sessions, 0)
 })

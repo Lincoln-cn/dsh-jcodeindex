@@ -59,6 +59,7 @@ test('normalizeConfig fills defaults and trims strings', () => {
     promptGuidance: true,
     reportsDir: '.jindexer/reports',
     hintCooldownTurns: 3,
+    metricsEnabled: true,
     env: {},
   })
   const cfg = normalizeConfig({
@@ -118,6 +119,8 @@ test('normalizeConfig rejects invalid toolLoading, timeouts and env', () => {
   assert.throws(() => normalizeConfig({ hintCooldownTurns: 0 }), /hintCooldownTurns/)
   assert.throws(() => normalizeConfig({ hintCooldownTurns: 51 }), /hintCooldownTurns/)
   assert.throws(() => normalizeConfig({ hintCooldownTurns: 2.5 }), /hintCooldownTurns/)
+  assert.equal(normalizeConfig({ metricsEnabled: false }).metricsEnabled, false)
+  assert.throws(() => normalizeConfig({ metricsEnabled: 1 }), /metricsEnabled/)
   assert.deepEqual(
     [
       normalizeConfig({ autoIndex: false, proactiveHints: false, promptGuidance: false, hintCooldownTurns: 12 }).autoIndex,
@@ -189,6 +192,7 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     promptGuidance: ref(false),
     reportsDir: ref('reports/out'),
     hintCooldownTurns: ref(7),
+    metricsEnabled: ref(false),
     env: ref({ INDEXER_THREADS: '4' }),
   })
   assert.deepEqual(cfg, {
@@ -207,6 +211,7 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     promptGuidance: false,
     reportsDir: 'reports/out',
     hintCooldownTurns: 7,
+    metricsEnabled: false,
     env: { INDEXER_THREADS: '4' },
   })
 })

@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.1.0',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.2.0',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.1.0',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.2.0',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -540,6 +540,31 @@ window.__ModuleLoader__.load({
       'm2.reportsDir.desc': '相对项目根的目录，默认 .jindexer/reports；存在的 .git 仓库会把它加入 .gitignore。',
       'm2.reportsDir.placeholder': '.jindexer/reports',
       'm2.reportsDir.error': '报告目录必须是项目内的相对路径，且不能包含 .. 或使用绝对路径。',
+      'm2.metricsEnabled.title': '本地离线度量',
+      'm2.metricsEnabled.desc': '仅在本机统计会话、工具调用与模式、提示转化、同文件 read 采纳及审计报告使用情况；只保存计数、名称与时间等元数据，不联网、不上传、不保存代码内容或路径。关闭后停止采集且不再写入。',
+      'metrics.title': '本地度量（离线）',
+      'metrics.localBadge': '仅本机',
+      'metrics.desc': '只统计工具调用次数、模式、提示转化、同文件 read 采纳与审计报告使用情况；不联网、不上传，不保存代码内容、文件路径或原始会话 ID。',
+      'metrics.loading': '正在读取本机统计…',
+      'metrics.unavailable': '暂无统计快照。',
+      'metrics.disabled': '本地度量已关闭：不再采集新数据，也不再写入统计文件。',
+      'metrics.sessions': '会话',
+      'metrics.sessionsSub': 'eager {eager} · on-demand {onDemand}',
+      'metrics.jcodeCalls': 'jcode 工具调用',
+      'metrics.callsSub': 'eager {eager} · on-demand {onDemand}',
+      'metrics.native': '原生 grep / read',
+      'metrics.nativeSub': '与 jcode 调用对比',
+      'metrics.hints': '提示展示 → 转化',
+      'metrics.hintsSub': '3 轮内调用对应 facade',
+      'metrics.adoption': '结果 → 同文件 read 采纳',
+      'metrics.adoptionSub': '3 轮内读取证据文件',
+      'metrics.audits': '审计报告 生成 / 打开',
+      'metrics.auditsSub': '完成 {completed} · 失败 {failed}',
+      'metrics.byTool': 'jcode 工具分布',
+      'metrics.byToolEmpty': '尚无 jcode 工具调用',
+      'metrics.export': '导出 JSON',
+      'metrics.refresh': '刷新统计',
+      'metrics.footnote': '数据仅保存在本机 DSH 数据目录（最多保留 {sessions} 个会话，滚动淘汰最旧会话）；生成于 {time}。',
       'audit.title': '一键审计',
       'audit.desc': '在后台运行核心 audit CLI，生成 Markdown 与 JSON 报告到项目的 .jindexer/reports/ 目录；无需模型会话。',
       'audit.kind.dead-code': '死代码审计',
@@ -576,6 +601,31 @@ window.__ModuleLoader__.load({
       'm2.reportsDir.desc': 'Directory relative to the project root; defaults to .jindexer/reports and is added to .gitignore when the project is a Git repository.',
       'm2.reportsDir.placeholder': '.jindexer/reports',
       'm2.reportsDir.error': 'The report directory must be a relative path inside the project and must not contain .. segments.',
+      'm2.metricsEnabled.title': 'Local offline metrics',
+      'm2.metricsEnabled.desc': 'Counts sessions, tool calls and modes, hint conversions, same-file read adoption and audit report usage on this machine only. Only metadata such as counters, names and timestamps is stored; nothing is sent over the network and no code content or paths are saved. Turning this off stops collection and further writes.',
+      'metrics.title': 'Local metrics (offline)',
+      'metrics.localBadge': 'On this device',
+      'metrics.desc': 'Counts only tool calls, modes, hint conversions, same-file read adoption and audit report usage. No network, no upload, and no code content, file paths or raw session IDs are stored.',
+      'metrics.loading': 'Reading local metrics…',
+      'metrics.unavailable': 'No metrics snapshot yet.',
+      'metrics.disabled': 'Local metrics are off: no new data is collected and the metrics file is not written.',
+      'metrics.sessions': 'Sessions',
+      'metrics.sessionsSub': 'eager {eager} · on-demand {onDemand}',
+      'metrics.jcodeCalls': 'JCodeIndex tool calls',
+      'metrics.callsSub': 'eager {eager} · on-demand {onDemand}',
+      'metrics.native': 'Native grep / read',
+      'metrics.nativeSub': 'Compared with JCodeIndex calls',
+      'metrics.hints': 'Hints shown → converted',
+      'metrics.hintsSub': 'Facade called within 3 rounds',
+      'metrics.adoption': 'Result → same-file read adopted',
+      'metrics.adoptionSub': 'Evidence file read within 3 rounds',
+      'metrics.audits': 'Audit reports generated / opened',
+      'metrics.auditsSub': '{completed} completed · {failed} failed',
+      'metrics.byTool': 'JCodeIndex tool breakdown',
+      'metrics.byToolEmpty': 'No JCodeIndex tool calls yet',
+      'metrics.export': 'Export JSON',
+      'metrics.refresh': 'Refresh metrics',
+      'metrics.footnote': 'Stored only in the local DSH data directory (up to {sessions} sessions, oldest evicted first); generated at {time}.',
       'audit.title': 'One-click audit',
       'audit.desc': 'Runs the core audit CLI in the background and writes Markdown and JSON reports to the project’s .jindexer/reports/ directory, without a model session.',
       'audit.kind.dead-code': 'Dead-code audit',
@@ -648,6 +698,7 @@ window.__ModuleLoader__.load({
         autoIndex: v.autoIndex !== false,
         proactiveHints: v.proactiveHints !== false,
         promptGuidance: v.promptGuidance !== false,
+        metricsEnabled: v.metricsEnabled !== false,
         reportsDir: str(v.reportsDir),
         startup: formatSeconds(v.startupTimeoutMs === undefined ? 60_000 : v.startupTimeoutMs),
         toolCall: formatSeconds(v.toolCallTimeoutMs === undefined ? 600_000 : v.toolCallTimeoutMs),
@@ -662,6 +713,7 @@ window.__ModuleLoader__.load({
         || a.runtimeMode !== b.runtimeMode
         || a.jarPath !== b.jarPath || a.toolProfile !== b.toolProfile || a.toolLoading !== b.toolLoading || a.startup !== b.startup
         || a.autoIndex !== b.autoIndex || a.proactiveHints !== b.proactiveHints || a.promptGuidance !== b.promptGuidance
+        || a.metricsEnabled !== b.metricsEnabled
         || a.reportsDir !== b.reportsDir
         || a.toolCall !== b.toolCall || a.envText !== b.envText || a.projects.length !== b.projects.length
       ) return false
@@ -783,6 +835,7 @@ window.__ModuleLoader__.load({
         autoIndex: v.autoIndex !== false,
         proactiveHints: v.proactiveHints !== false,
         promptGuidance: v.promptGuidance !== false,
+        metricsEnabled: v.metricsEnabled !== false,
         reportsDir: str(v.reportsDir).trim() || '.jindexer/reports',
         startupTimeoutMs: typeof v.startupTimeoutMs === 'number' ? v.startupTimeoutMs : 60_000,
         toolCallTimeoutMs: typeof v.toolCallTimeoutMs === 'number' ? v.toolCallTimeoutMs : 600_000,
@@ -795,6 +848,7 @@ window.__ModuleLoader__.load({
         && a.runtimeMode === b.runtimeMode && a.jarPath === b.jarPath
         && a.toolProfile === b.toolProfile && a.toolLoading === b.toolLoading && a.startupTimeoutMs === b.startupTimeoutMs
         && a.autoIndex === b.autoIndex && a.proactiveHints === b.proactiveHints && a.promptGuidance === b.promptGuidance
+        && a.metricsEnabled === b.metricsEnabled
         && a.reportsDir === b.reportsDir
         && a.toolCallTimeoutMs === b.toolCallTimeoutMs && JSON.stringify(a.projects) === JSON.stringify(b.projects)
         && JSON.stringify(a.env) === JSON.stringify(b.env)
@@ -815,6 +869,7 @@ window.__ModuleLoader__.load({
         autoIndex: draft.autoIndex !== false,
         proactiveHints: draft.proactiveHints !== false,
         promptGuidance: draft.promptGuidance !== false,
+        metricsEnabled: draft.metricsEnabled !== false,
         reportsDir: str(draft.reportsDir).trim() || '.jindexer/reports',
         startupTimeoutMs: parsed.startupMs,
         toolCallTimeoutMs: parsed.toolCallMs,
@@ -839,6 +894,7 @@ window.__ModuleLoader__.load({
       if (base.autoIndex !== desired.autoIndex) ops.push({ op: 'set', path: ['autoIndex'], value: desired.autoIndex })
       if (base.proactiveHints !== desired.proactiveHints) ops.push({ op: 'set', path: ['proactiveHints'], value: desired.proactiveHints })
       if (base.promptGuidance !== desired.promptGuidance) ops.push({ op: 'set', path: ['promptGuidance'], value: desired.promptGuidance })
+      if (base.metricsEnabled !== desired.metricsEnabled) ops.push({ op: 'set', path: ['metricsEnabled'], value: desired.metricsEnabled })
       if (base.reportsDir !== desired.reportsDir) ops.push({ op: 'set', path: ['reportsDir'], value: desired.reportsDir })
       if (base.startupTimeoutMs !== desired.startupTimeoutMs) ops.push({ op: 'set', path: ['startupTimeoutMs'], value: desired.startupTimeoutMs })
       if (base.toolCallTimeoutMs !== desired.toolCallTimeoutMs) ops.push({ op: 'set', path: ['toolCallTimeoutMs'], value: desired.toolCallTimeoutMs })
@@ -989,6 +1045,23 @@ window.__ModuleLoader__.load({
         }
       }
       return out
+    }
+
+    // —— 1.1.0 本地度量：纯展示派生（只读计数器与元数据快照） ——
+    function formatMetricsRate(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '—'
+      const pct = Math.max(0, Math.min(100, value * 100))
+      return `${Math.round(pct * 10) / 10}%`
+    }
+
+    function metricsExportLink(metrics) {
+      const safe = metrics && typeof metrics === 'object' && !Array.isArray(metrics) ? metrics : {}
+      const stamp = typeof safe.generated_at === 'string'
+        ? safe.generated_at.replace(/[^0-9A-Za-z-]/g, '').slice(0, 32)
+        : ''
+      const fileName = `jcodeindex-metrics-${stamp || 'export'}.json`
+      const json = `${JSON.stringify(safe, null, 2)}\n`
+      return { fileName, json, href: `data:application/json;charset=utf-8,${encodeURIComponent(json)}` }
     }
 
     // —— 样式：只用 --dsw-alias-* / --dsw-focus-ring-color 主题 token，适配明暗 ——
@@ -1171,6 +1244,19 @@ window.__ModuleLoader__.load({
 .jci-index-notice-error { color: var(--dsw-alias-state-error-primary); border-color: var(--dsw-alias-state-error-primary); }
 .jci-index-notice-warning { color: var(--dsw-alias-state-warn-primary); border-color: var(--dsw-alias-state-warn-primary); }
 .jci-index-spin { display: inline-block; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; opacity: .8; }
+.jci-metrics { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; }
+.jci-metrics-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.jci-metrics-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jci-metrics-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.jci-metrics-badge { padding: 0 6px; border-radius: 999px; background: var(--dsw-alias-interactive-bg-hover-accent); color: var(--dsw-alias-state-business-primary); font-size: 11px; line-height: 1.7; }
+.jci-metrics-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jci-link-button { text-decoration: none; }
+.jci-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.jci-metric { display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; }
+.jci-metric-label { font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+.jci-metric-value { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.jci-metric-sub { font-size: 11px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+.jci-metrics-tools { margin: 0; font-size: 12px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 ` 
 
     // —— 翻译与表单订阅（与 dsh-language-guard 相同的官方客户端模式）——
@@ -1680,6 +1766,70 @@ window.__ModuleLoader__.load({
           )
         : null
 
+      // —— 1.1.0 设置页统计面板：只读本机元数据快照，支持离线 JSON 导出 ——
+      const metricsSnap = remote && remote.metrics && typeof remote.metrics === 'object' ? remote.metrics : null
+      const metricsTotals = metricsSnap && metricsSnap.totals && typeof metricsSnap.totals === 'object' ? metricsSnap.totals : null
+      const metricsLink = metricsTotals ? metricsExportLink(metricsSnap) : null
+      const metricsEager = metricsTotals && metricsTotals.byMode && metricsTotals.byMode.eager ? metricsTotals.byMode.eager : { sessions: 0, jcodeCalls: 0 }
+      const metricsOnDemand = metricsTotals && metricsTotals.byMode && metricsTotals.byMode['on-demand'] ? metricsTotals.byMode['on-demand'] : { sessions: 0, jcodeCalls: 0 }
+      const metricsNative = metricsTotals && metricsTotals.native ? metricsTotals.native : { grep: 0, read: 0 }
+      const metricsAudits = metricsSnap && metricsSnap.audits ? metricsSnap.audits : { reportsGenerated: 0, reportsOpened: 0, auditsCompleted: 0, auditsFailed: 0 }
+      const metricTile = (key, label, value, sub) => h(
+        'div',
+        { className: 'jci-metric', key },
+        h('span', { className: 'jci-metric-label' }, label),
+        h('span', { className: 'jci-metric-value' }, value),
+        sub ? h('span', { className: 'jci-metric-sub' }, sub) : null,
+      )
+      const metricsTools = metricsTotals && metricsTotals.jcodeByTool && typeof metricsTotals.jcodeByTool === 'object'
+        ? Object.keys(metricsTotals.jcodeByTool).sort().map((name) => `${name}: ${metricsTotals.jcodeByTool[name]}`).join(' · ')
+        : ''
+      const metricsTime = metricsSnap && metricsSnap.generated_at ? formatIndexTime(Date.parse(metricsSnap.generated_at)) : '—'
+      const metricsNode = h(
+        'section',
+        { className: 'jci-metrics', 'aria-labelledby': 'jci-metrics-heading' },
+        h(
+          'div',
+          { className: 'jci-metrics-head' },
+          h(
+            'div',
+            { className: 'jci-metrics-title-row' },
+            h('h4', { className: 'jci-metrics-title', id: 'jci-metrics-heading' }, t('metrics.title')),
+            h('span', { className: 'jci-metrics-badge' }, t('metrics.localBadge')),
+          ),
+          h(
+            'div',
+            { className: 'jci-metrics-actions' },
+            h('button', { type: 'button', className: 'jci-button jci-button-small', disabled: refreshing || !remote || Boolean(pendingAction), onClick: handleRefreshControl }, refreshing ? t('runtime.checking') : t('metrics.refresh')),
+            metricsLink
+              ? h('a', { className: 'jci-button jci-button-small jci-link-button', href: metricsLink.href, download: metricsLink.fileName, title: metricsLink.fileName }, t('metrics.export'))
+              : null,
+          ),
+        ),
+        h('p', { className: 'jci-hint' }, t('metrics.desc')),
+        !remote
+          ? h('p', { className: 'jci-hint' }, t('metrics.loading'))
+          : metricsTotals
+            ? h(
+                'div',
+                null,
+                metricsSnap.enabled === false ? h('p', { className: 'jci-banner jci-banner-warn', role: 'status' }, t('metrics.disabled')) : null,
+                h(
+                  'div',
+                  { className: 'jci-metrics-grid' },
+                  metricTile('sessions', t('metrics.sessions'), String(metricsTotals.sessions || 0), t('metrics.sessionsSub', { eager: metricsEager.sessions || 0, onDemand: metricsOnDemand.sessions || 0 })),
+                  metricTile('jcode', t('metrics.jcodeCalls'), String(metricsTotals.jcodeCalls || 0), t('metrics.callsSub', { eager: metricsEager.jcodeCalls || 0, onDemand: metricsOnDemand.jcodeCalls || 0 })),
+                  metricTile('native', t('metrics.native'), `${metricsNative.grep || 0} / ${metricsNative.read || 0}`, t('metrics.nativeSub')),
+                  metricTile('hints', t('metrics.hints'), `${metricsTotals.hintsConverted || 0} / ${metricsTotals.hintsShown || 0}`, `${t('metrics.hintsSub')} · ${formatMetricsRate(metricsTotals.hintConversionRate)}`),
+                  metricTile('adoption', t('metrics.adoption'), `${metricsTotals.adoptionAdopted || 0} / ${metricsTotals.adoptionEligible || 0}`, `${t('metrics.adoptionSub')} · ${formatMetricsRate(metricsTotals.adoptionRate)}`),
+                  metricTile('audits', t('metrics.audits'), `${metricsAudits.reportsGenerated || 0} / ${metricsAudits.reportsOpened || 0}`, t('metrics.auditsSub', { completed: metricsAudits.auditsCompleted || 0, failed: metricsAudits.auditsFailed || 0 })),
+                ),
+                h('p', { className: 'jci-metrics-tools' }, `${t('metrics.byTool')}: ${metricsTools || t('metrics.byToolEmpty')}`),
+                h('p', { className: 'jci-hint' }, t('metrics.footnote', { sessions: metricsSnap.retention && metricsSnap.retention.max_sessions ? metricsSnap.retention.max_sessions : 200, time: metricsTime || '—' })),
+              )
+            : h('p', { className: 'jci-hint' }, t('metrics.unavailable')),
+      )
+
       return h(
         'section',
         { className: 'jci-card', 'aria-labelledby': 'jci-heading' },
@@ -1849,6 +1999,7 @@ window.__ModuleLoader__.load({
               ['autoIndex', 'm2.autoIndex'],
               ['proactiveHints', 'm2.proactiveHints'],
               ['promptGuidance', 'm2.promptGuidance'],
+              ['metricsEnabled', 'm2.metricsEnabled'],
             ].map(([field, prefix]) => h(
               'label',
               { key: field, className: `jci-option${draft[field] === false ? '' : ' jci-option-on'}${locked ? ' jci-option-disabled' : ''}` },
@@ -2091,6 +2242,8 @@ window.__ModuleLoader__.load({
               )
             : null,
         ),
+
+        metricsNode,
 
         h(
           'details',
@@ -3325,7 +3478,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, JCodeIndexFacadeView },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
     }
   },
 })

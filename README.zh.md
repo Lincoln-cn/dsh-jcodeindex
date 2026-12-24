@@ -18,7 +18,7 @@
 - **理解 Spring 配置**：从 YAML、properties 或环境文件追踪配置键的绑定和读取点；也可以审计整棵配置树，找出未绑定或从未被读取的配置。
 - **带证据的审计**：死代码结果只是**候选**，不是结论。可以让助手筛选未使用的公有 API、只被测试调用的入口、可疑的读写不对称，以及框架/反射用到的成员，并给出代码位置和置信线索。
 - **看得见的索引状态**：独立的「代码索引」侧栏面板按项目展示新鲜度、占用、符号/文件数、真实索引阶段、实时日志和 WAL 存储明细。后台重建可以离开页面继续运行。
-- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.1.0**，当前插件版本为 **1.0.0**。
+- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.2.0**，当前插件版本为 **1.1.0**。
 - **默认本地运行**：解析、索引与查询都在本机完成，不调用大模型、不需要账号；只有你主动查询的结果会交给助手。
 
 ## 环境要求
@@ -26,10 +26,10 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上 |
-| **Java** | Java 21+（供随包 JCodeIndex 3.1.0 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
+| **Java** | Java 21+（供随包 JCodeIndex 3.2.0 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件是可选方案。可在高级设置中通过 `nativePath` 指定兼容版本；Java 21+ 开箱即用、功能完整，推荐默认使用。
+原生 GraalVM 可执行文件是可选方案，可在高级设置中通过 `nativePath` 指定兼容版本；Java 21+ 开箱即用、功能完整，推荐默认使用。本插件 1.1.0 的托管原生下载仍保持禁用：官方 3.2.0 Release 虽包含 darwin-arm64 等官方原生归档，但这些可执行文件尚未在本插件中接入与校验，请继续使用 Java 21+ 或显式指定兼容的 `nativePath`。
 
 ## 安装
 
@@ -72,6 +72,12 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 
 **代码索引**面板还提供一键审计：死代码审计（dead-code）、半接线组件（half-wired）、配置审计（config）或全部（all）。它在后台运行内置 CLI，展示实时进度，并在 `.jindexer/reports`（可用 `reportsDir` 修改，报告目录会写入项目的 `.gitignore`）下列出可打开的 MD/JSON 报告。报告中的发现只是待核实线索，不是自动结论。
 
+### 本地采用度量与对比实验（1.1.0）
+
+设置卡片新增 **本地采用度量** 面板与 **导出 JSON**（`metricsEnabled`，默认开，可关闭）。计数只存本机 `DSH_HOME/jcodeindex/metrics.json`（有界、离线：最多 200 个会话，待匹配窗口有上限）。按会话统计 JCodeIndex 工具调用与名称（core facade 与 full 工具都计入）、eager/on-demand 模式、提示后 3 轮内匹配 facade 调用转化、jcode 证据 3 轮内同文件原生 `read` 采纳、受跟踪 Java 目标上的原生 `grep`/`read` 对比，以及审计报告生成/打开与审计完成/失败。仅保存哈希会话键、工具名、计数与时间，不存源码、提示词、路径、查询或参数；关闭后停止采集和写入。
+
+`node scripts/benchmark/run.mjs` 在 10 个固定任务上离线比较 `core+eager` 与 `full+on-demand`：实测 MCP schema 体积、记录标注为人工计划的调用数，并通过真实度量/提示管线回放固定事件。真实模型成功率与真实用户采纳率**未测**；数字、局限与默认值依据见 [docs/benchmark-report.md](docs/benchmark-report.md)（维持 `core+eager`、提示冷却 3 轮与 ≤4000 字符技能）。
+
 ## 配置
 
 打开 **DSH → 插件 → JCodeIndex**，设置卡片包含项目、运行时、工具加载和高级选项。
@@ -86,9 +92,12 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 | `projects` | 多项目模式的 `{ name, root }` 列表；非空时优先于 `projectRoot`。 |
 | `runtimeMode` | `auto`（默认）、`java` 或 `native`。自动模式优先 Java 21+，不可用时尝试兼容的原生运行时。 |
 | `javaPath` / `nativePath` | 指定首选 Java 可执行文件或已有的原生可执行文件，按需填写。 |
-| `toolProfile` | `core`（默认）：6 个任务 facade；`full`：全部底层工具。自定义 jar 须兼容 `3.1.x` 契约。 |
+| `toolProfile` | `core`（默认）：6 个任务 facade；`full`：全部底层工具。自定义 jar 须兼容 `3.2.x` 契约。 |
 | `toolLoading` | `on-demand` 或 `eager`。留空时跟随档位默认值（`core` → `eager`，`full` → `on-demand`）；显式填写会覆盖档位默认。 |
 | `jarPath` | 可选：覆盖随包的 JCodeIndex 核心，一般留空即可。 |
+| `metricsEnabled` | 默认 `true`：仅本机、有界的采用度量，设置页有统计面板与 JSON 导出；`false` 停止采集和写入，从不记录源码内容。 |
+| `autoIndex` / `promptGuidance` / `proactiveHints` | 默认 `true`：Java 工作区后台预热、core 档路由规则、原生工具后置一行提示；`hintCooldownTurns` 默认 3。 |
+| `reportsDir` | 相对项目根目录的报告目录，默认 `.jindexer/reports`。 |
 
 插件按 `toolProfile` 向核心传递 `JINDEX_TOOL_PROFILE=core|full`。高级设置可调整启动与工具调用超时、运行时路径以及额外环境变量。在卡片中勾选工作区会自动维护 `projects` 与 DSH 工作区的同步。从插件中移除工作区只会停止跟踪，不会删除源码或它的 `.jindexer/` 索引。
 

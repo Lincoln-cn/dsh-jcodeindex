@@ -14,11 +14,11 @@
 ## What you get
 
 - **Navigate code, not just text.** Find definitions and references, trace callers and callees, inspect implementations and overrides, map API routes, follow bean dependencies and locate related tests.
-- **Cheap by default, deep on demand.** The bundled core starts eagerly in the `core` tool profile with **6 task facades** — `jcode_impact`, `jcode_routes`, `jcode_beans`, `jcode_config`, `jcode_audit`, `jcode_index` — that answer with a compact brief envelope: `answer`, cited `evidence[]`, `next.cursor`, an index stamp and report counts. Switch `toolProfile` to `full` for the complete field-level toolset.
+- **Cheap by default, deep on demand.** The bundled core runs eagerly in `core` mode with **6 task facades** — `jcode_impact`, `jcode_routes`, `jcode_beans`, `jcode_config`, `jcode_audit`, `jcode_index` — returning a brief `answer`, cited `evidence[]`, `next.cursor` and `report` counts. Switch `toolProfile` to `full` for all 32/34 raw tools.
 - **Understand Spring configuration.** Trace a configuration key from YAML, properties or environment files to its bindings and readers, or audit the configuration tree for keys that are unused or never read.
 - **Audit with evidence.** Dead-code results are *candidates*, not verdicts. Ask for unused public APIs, test-only callers, suspicious read/write asymmetry or framework/reflection usage, with source locations and confidence signals.
 - **See what the index is doing.** The standalone **Code Index** sidebar panel shows per-project freshness, size, symbol/file counts, real indexing phases, live logs and WAL storage details. Rebuild in the background and leave the page without losing the job.
-- **Built for real projects.** Keep one index per project, switch between single- and multi-project routing, and query Maven, Gradle and Ant/Ivy dependencies. The bundled core is **JCodeIndex 3.1.0**; this plugin release is **1.0.0**.
+- **Built for real projects.** Keep one index per project, switch between single- and multi-project routing, and query Maven, Gradle and Ant/Ivy dependencies. The bundled core is **JCodeIndex 3.2.0**; this plugin release is **1.1.0**.
 - **Local by default.** Parsing, indexing and queries run on your machine. No model is called and no account is needed; only the results you ask for are returned to the assistant.
 
 ## Requirements
@@ -26,10 +26,10 @@
 | | |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` or newer |
-| **Java** | Java 21+ (used by the bundled JCodeIndex 3.1.0 core). If your default JDK is older, set `javaPath` in the plugin settings. |
+| **Java** | Java 21+ (used by the bundled JCodeIndex 3.2.0 core). If your default JDK is older, set `javaPath` in the plugin settings. |
 | **OS** | Verified on Windows; other DSH desktops have not been verified end-to-end. |
 
-A native GraalVM executable is optional. A compatible executable can be supplied through `nativePath` in the advanced settings; Java 21+ is fully supported and recommended out of the box.
+A native GraalVM executable is optional via `nativePath`; Java 21+ is fully supported and recommended. Managed native downloads stay disabled in 1.1.0 (official 3.2.0 native archives unverified here).
 
 ## Install
 
@@ -61,16 +61,22 @@ The bundled `jcodeindex` skill is a short guide (under 4,000 characters) to choo
 
 | `toolProfile` | Tool loading when `toolLoading` is omitted | Tools exposed |
 | --- | --- | --- |
-| `core` (default) | `eager`: directly callable, no `load_tools` step | 6 facades: `jcode_impact` (references / implementations / overrides / tests), `jcode_routes`, `jcode_beans` (dependencies / dependents / conditional / by_annotation), `jcode_config` (trace / bindings / audit), `jcode_audit` (dead_code / half_wired / all), `jcode_index` (status / reindex) |
+| `core` (default) | `eager`: directly callable, no `load_tools` step | 6 facades: `jcode_impact`, `jcode_routes`, `jcode_beans`, `jcode_config`, `jcode_audit`, `jcode_index` |
 | `full` | `on-demand`: preload with `mcp__jcodeindex__load_tools`, or explicitly set `toolLoading: "eager"` | all 32 single-project tools, 34 with multi-project routing |
 
-Core facades return a brief envelope: `answer` (a readable conclusion), `evidence[]` (up to five `file:line` items), `next.cursor` when more results exist, `index` (state / commit / head / refreshing), `truncated`, and `report` (full counts and pagination). To fetch the next page, pass `next.cursor` back unchanged to the same facade with the same query arguments — never build, decode or reuse a cursor across tools. Add `verbose: true` (or `detail: "full"`) to receive the complete flat shaped result alongside the envelope. DSH renders each facade result as a card with the answer, evidence, index freshness, truncation notice and the next-cursor hint. Invalid arguments return a JSON-RPC top-level `error` whose `error.message` names the offending parameter.
+Core facades return a brief envelope: `answer`, `evidence[]` (≤5 `file:line` items), `next.cursor` if more exist, `index` (state/commit/head/refreshing), `truncated`, and `report` (counts/pagination). Pass `next.cursor` back unchanged to the same facade and query; never build or reuse it across tools. `verbose: true` (or `detail:"full"`) adds complete flat fields.
 
 ### Auto-refresh, proactive help and audit reports (1.0.0)
 
-Core 3.1.0 enables `auto_refresh` by default: stale or empty indexes refresh in the background, and the response carries `index.refreshing` plus an optional `index_notice`. Treat that as “possibly stale”, not as failure. For Java/Spring workspaces the plugin warms the index in the background (`autoIndex`), injects a short routing rule only in core mode (`promptGuidance`), and can append a single `[JCodeIndex] ...` hint line after native `grep`/`read` results that match `*.java`, Spring `application*` config or `pom.xml` (`proactiveHints`, at most once per `hintCooldownTurns` rounds, default 3; the original result is untouched). Non-Java workspaces receive none of these.
+Core 3.1.0+ enables `auto_refresh` by default: stale or empty indexes refresh in the background; responses carry `index.refreshing` and optional `index_notice`. For Java/Spring workspaces the plugin warms the index (`autoIndex`), injects a short routing rule only in core mode (`promptGuidance`), and may append one `[JCodeIndex] ...` line after native `grep`/`read` results matching `*.java`, Spring `application*` config or `pom.xml` (`proactiveHints`, at most once per `hintCooldownTurns` rounds, default 3; original result untouched). Non-Java workspaces get none.
 
-The **Code Index** panel also offers one-click audits — dead-code, half-wired components, config, or all — which run the bundled CLI in the background, show progress and list openable MD/JSON reports under `.jindexer/reports` (configurable with `reportsDir`; the report folder is added to the project's `.gitignore`). Audit findings remain evidence for review, not automatic verdicts.
+The **Code Index** panel also offers one-click audits — dead-code, half-wired, config or all — running the bundled CLI in the background with progress and openable MD/JSON reports under `.jindexer/reports` (`reportsDir`; added to `.gitignore`). Findings are review evidence, not verdicts.
+
+### Local metrics and comparison experiment (1.1.0)
+
+The settings card shows **local adoption metrics** and a **Download JSON** export (`metricsEnabled`, default on). Counts stay locally in `DSH_HOME/jcodeindex/metrics.json` (bounded, offline; 200 sessions). It counts per-session JCodeIndex calls (core and full), eager/on-demand mode, hint→facade and evidence→same-file `read` adoption within 3 turns, native `grep`/`read` on tracked Java targets, and audit reports generated/opened with completion/failure. Only hashed session keys, tool names, counters and timestamps are stored — never source, prompts, paths, queries or arguments. Disabled: no collection or writes.
+
+`node scripts/benchmark/run.mjs` runs an offline comparison of `core+eager` vs `full+on-demand` on 10 fixed tasks: real MCP schema size, a labelled scripted call plan, and fixed events replayed through the real metrics/hint pipeline. Real-model success and real adoption are **not measured**. See [docs/benchmark-report.md](docs/benchmark-report.md) for numbers, limits and kept defaults.
 
 ## Configuration
 
@@ -86,11 +92,14 @@ Open **DSH → Plugins → JCodeIndex**. The settings card covers projects, runt
 | `projects` | List of `{ name, root }` projects for multi-project mode. When non-empty, it takes precedence over `projectRoot`. |
 | `runtimeMode` | `auto` (default), `java`, or `native`. Auto prefers Java 21+ and then a compatible native runtime. |
 | `javaPath` / `nativePath` | Preferred Java executable or existing native executable, when needed. |
-| `toolProfile` | `core` (default): 6 task facades. `full`: all underlying tools. Custom jars must remain `3.1.x`-compatible. |
+| `toolProfile` | `core` (default): 6 task facades. `full`: all underlying tools. Custom jars must remain `3.2.x`-compatible. |
 | `toolLoading` | `on-demand` or `eager`. Leave empty to follow the profile default (`core` → `eager`, `full` → `on-demand`); an explicit value overrides it. |
 | `jarPath` | Optional override for the bundled JCodeIndex core. Usually leave empty. |
+| `metricsEnabled` | Default `true`: offline, bounded local counters with a settings panel and JSON export; `false` stops all collection and writing. |
+| `autoIndex` / `promptGuidance` / `proactiveHints` | Default `true`: background warm-up of Java workspaces, core-profile routing rules, and one-line post-tool hints. `hintCooldownTurns` defaults to 3. |
+| `reportsDir` | Report directory relative to the project root; defaults to `.jindexer/reports`. |
 
-The plugin passes `JINDEX_TOOL_PROFILE=core|full` to the core to match `toolProfile`. Advanced settings expose startup and tool-call timeouts, runtime paths and extra environment variables. Selecting workspaces in the card keeps `projects` in sync with DSH. Removing a workspace from the plugin only stops tracking it; source files and its `.jindexer/` index are left untouched.
+The plugin passes `JINDEX_TOOL_PROFILE=core|full` to match `toolProfile`. Advanced settings expose timeouts, runtime paths and extra environment variables. Selecting workspaces keeps `projects` in sync with DSH; removing one only stops tracking — source files and `.jindexer/` are untouched.
 
 ## Accuracy and privacy
 
@@ -98,14 +107,14 @@ The plugin passes `JINDEX_TOOL_PROFILE=core|full` to the core to match `toolProf
 - **Ready means usable.** The panel counts a project as ready only when the index is fresh and required AST usage evidence is complete. Stale indexes, incomplete evidence and configuration errors are shown explicitly; rebuild after major refactors or branch switches when needed.
 - **No invented progress.** Background jobs report the core's real phase, processed/total counts, elapsed time and logs. A task can continue after you leave the panel, and an already running job for the same project is reused.
 - **WAL space is measurable.** The panel shows database, WAL and shared-memory storage. **Merge WAL** checkpoints and truncates releasable WAL frames and returns an actual reclamation receipt; it does not delete files or promise to shrink the main database.
-- **Results are clues, not truth.** `jcode_audit` (underlying `detect_dead_code`) output requires human verification for reflection, generated code, configuration wiring and framework callbacks; `uncertain[]` items are not dead-code candidates. The included audit playbook covers these checks and the limits of each tool.
+- **Results are clues, not truth.** `jcode_audit` (underlying `detect_dead_code`) findings need human verification for reflection, generated code, wiring and callbacks; `uncertain[]` items are not dead-code candidates. The audit playbook covers these limits.
 
 ## Troubleshooting
 
 - **No projects yet:** add a workspace from the panel or context menu. The skill is still available; the MCP server stays stopped until a project is configured.
 - **Project is stale:** click **Rebuild index** in its card. For large refactors or suspicious freshness, prefer a full rebuild over incremental indexing.
 - **Java runtime not found:** install Java 21+ or set `javaPath` in the plugin settings, then refresh the panel.
-- **Facades or raw tools are missing:** check `toolProfile` and `toolLoading` in the settings. Core exposes only the 6 `jcode_*` facades; calling a raw tool there returns `tool_not_available_in_core_profile`. Switch to `full` (then load raw tools with `mcp__jcodeindex__load_tools`, or force `toolLoading: "eager"`) to use them. In `full`, the facades are unavailable (`tool_not_available_in_full_profile`); within `core`, use `verbose: true` for the complete flat fields.
+- **Facades or raw tools are missing:** check `toolProfile` and `toolLoading`. Core exposes only the 6 `jcode_*` facades; a raw call returns `tool_not_available_in_core_profile`. In `full`, load raw tools via `mcp__jcodeindex__load_tools` (or set `toolLoading: "eager"`); facades then return `tool_not_available_in_full_profile`. Within `core`, `verbose: true` returns the complete flat fields.
 - **UI looks outdated after an upgrade:** press DSH's top-right refresh button once.
 
 ## Development and links
@@ -116,4 +125,4 @@ node scripts/check-package.mjs # package, assets, docs and self-check gates
 npm run smoke                  # real MCP smoke test; needs Java 21+ and the bundled jar
 ```
 
-See [CHANGELOG.md](CHANGELOG.md) for behavior changes and verification records, [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md) for the slim facade guide, [docs/SKILL-REFERENCE.md](docs/SKILL-REFERENCE.md) for the full underlying-tool playbook and audit methodology, and [LICENSE](LICENSE) for licensing.
+See [CHANGELOG.md](CHANGELOG.md) for changes and verification records, [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md) for the slim facade guide, [docs/SKILL-REFERENCE.md](docs/SKILL-REFERENCE.md) for the full playbook and [LICENSE](LICENSE) for licensing.

@@ -2,7 +2,7 @@
 name: jcodeindex
 description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：通过 6 个任务型 facade 查影响面、路由、Bean、配置、误删审计与索引状态；优先读 answer、evidence 与 next.cursor。
 ---
-# JCodeIndex（核心 3.1.0 · 6 个 facade）
+# JCodeIndex（核心 3.2.0 · 6 个 facade）
 
 默认 `tool_profile=core`：只暴露 6 个 `mcp__jcodeindex__jcode_*` 工具，直接可用，无需 `load_tools`。返回 answer-first 的 brief 信封：`answer`（结论句）、`evidence[]`（最多 5 条 `{file,line,symbol,kind,note?}`）、`next.cursor`（还有下一页）或 `null`、`index`（`state/commit/head/committed_line/refreshing`）、可选 `index_notice`（`state/indexing/message`）、`truncated`、`report`（完整计数与分页）。先读 answer 与 evidence；不够时翻页或设 `verbose:true`（等同 `detail:"full"`）取底层完整平铺字段。`fields` 可精简字段，`max_result_bytes` 控制体积。
 
@@ -36,4 +36,5 @@ description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：通过 6 个
 - 翻页：把下一页要用的 `next.cursor` 原样传回同一工具、同一查询参数；不要解析、构造或跨工具复用。末页 `next` 为 `null`，不要继续请求。只改 `limit`/`fields`/`verbose`/`detail` 不影响游标；改查询参数后复用会报错，去掉 cursor 重新查。
 - 需要原始字段或调用 all 32/34 底层工具：用户在设置中把 `toolProfile` 切到 `full`（工具加载会回到 on-demand，先调 `mcp__jcodeindex__load_tools` 按需加载）。core 档可用 `verbose:true` 取得底层的完整平铺字段。
 - 非法参数（如 `limit<=0`、`dep_type` 非法、`invalid_fields`、游标不匹配）返回 JSON-RPC 顶层 `error`；读 `error.message` 修正参数，不要当作没有结果。
+- 采用度量完全本地：设置页 `metricsEnabled` 可关，只记工具名、计数、时间与哈希会话键，不存源码或参数；默认值（core+eager、提示冷却 3 轮、本技能 ≤4000 字符）与实验依据见 `docs/benchmark-report.md`，真实模型效果未测。
 - 完整参考（全部底层工具、证据强度、语义边界与专项审计流程）见 [`docs/SKILL-REFERENCE.md`](../../../docs/SKILL-REFERENCE.md)。

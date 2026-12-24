@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -172,7 +172,7 @@ function fixture({ java = true, extraConfig = {}, overviewHandler } = {}) {
   }
   const calls = { overview: 0, reindex: 0 }
   let overview = overviewHandler || (async () => ({
-    version: '3.1.0',
+      version: '3.2.0',
     default_project: 'demo',
     projects: [{ name: 'demo', root, state: 'fresh', head_commit: 'abcdef1234567890' }],
   }))
@@ -331,6 +331,123 @@ test('M2 自动预热：就绪时注入一行状态 notice；关闭 autoIndex �
   }
 })
 
+test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化、证据文件被 read 采纳；关闭统计后不落盘', { skip: skipNoJava }, async () => {
+  const f = fixture({ extraConfig: { hintCooldownTurns: 1 } })
+  try {
+    apply(f.ctx, f.rawConfig, f.options)
+    const { agent, injected } = makeAgent(f.root)
+    agent.session.id = 'session-hook-metrics'
+    emit(f.state, 'agent/created', { agent })
+    await waitUntil(() => injected.length >= 1)
+    const post = listenersOf(f.state, 'tools/post-execute')[0]
+    const metricsFile = join(f.dir, 'dsh-home', 'jcodeindex', 'metrics.json')
+    const grepResult = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' }] }, isError: false }
+    // 第 1 轮：原生 grep 命中 Java → 追加 hint，并计原生调用与展示 1 次。
+    const r1 = await post(
+      { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'mm-1', rootCallId: 'mm-1', toolStep: {} },
+      { value: grepResult.value },
+      async () => grepResult,
+    )
+    assert.equal(r1.value, grepResult.value)
+    assert.equal(r1.additionalContexts.length, 1)
+    let raw = JSON.parse(readFileSync(metricsFile, 'utf8'))
+    assert.equal(raw.sessions.length, 1)
+    assert.equal(raw.sessions[0].toolProfile, 'core')
+    assert.equal(raw.sessions[0].toolLoading, 'eager')
+    assert.equal(raw.sessions[0].native.grep, 1)
+    assert.equal(raw.sessions[0].hintsShown, 1)
+    assert.equal(raw.sessions[0].hintsConverted, 0)
+    // 第 2 轮：调用目标 facade → 转化 1 次；带 evidence 的 impact 结果产生采纳机会。
+    const facadeDownstream = { value: { answer: 'ok', evidence: [{ file: 'src/main/java/demo/OrderService.java', line: 2, symbol: 'OrderService' }], next: null }, isError: false }
+    const r2 = await post(
+      { agent, name: 'mcp__jcodeindex__jcode_impact', arguments: { name: 'OrderService' }, callId: 'mm-2', rootCallId: 'mm-2', toolStep: {} },
+      { value: facadeDownstream.value },
+      async () => facadeDownstream,
+    )
+    assert.equal(r2, facadeDownstream)
+    raw = JSON.parse(readFileSync(metricsFile, 'utf8'))
+    assert.equal(raw.sessions[0].jcodeCalls, 1)
+    assert.equal(raw.sessions[0].jcodeTools.jcode_impact, 1)
+    assert.equal(raw.sessions[0].hintsConverted, 1)
+    assert.equal(raw.sessions[0].adoptionEligible, 1)
+    assert.equal(raw.sessions[0].adoptionAdopted, 0)
+    // 第 3 轮：原生 read 读取同一文件 → 采纳 +1；读 Java 文件也会追加 hint（第 2 次展示）。
+    const readDownstream = { value: { path: join(f.root, 'src', 'main', 'java', 'demo', 'OrderService.java'), offset: 1, lines: [{ number: 1, text: 'package demo;' }], totalLines: 2 }, isError: false }
+    const r3 = await post(
+      { agent, name: 'read', arguments: { file_path: join(f.root, 'src', 'main', 'java', 'demo', 'OrderService.java') }, callId: 'mm-3', rootCallId: 'mm-3', toolStep: {} },
+      { value: readDownstream.value },
+      async () => readDownstream,
+    )
+    assert.equal(r3.value, readDownstream.value)
+    assert.equal(r3.additionalContexts.length, 1)
+    // 嵌套调用（parent）不计入任何度量。
+    const nestedDownstream = { value: { matches: [] }, isError: false }
+    await post(
+      { agent, name: 'grep', arguments: { pattern: 'x' }, callId: 'mm-4', rootCallId: 'mm-4', parent: { callId: 'outer' }, toolStep: {} },
+      { value: nestedDownstream.value },
+      async () => nestedDownstream,
+    )
+    raw = JSON.parse(readFileSync(metricsFile, 'utf8'))
+    assert.equal(raw.sessions[0].native.grep, 1)
+    assert.equal(raw.sessions[0].native.read, 1)
+    assert.equal(raw.sessions[0].hintsShown, 2)
+    assert.equal(raw.sessions[0].hintsConverted, 1)
+    assert.equal(raw.sessions[0].adoptionEligible, 1)
+    assert.equal(raw.sessions[0].adoptionAdopted, 1)
+    assert.equal(raw.sessions[0].jcodeCalls, 1)
+    assert.equal(JSON.stringify(raw).includes('session-hook-metrics'), false)
+    assert.equal(JSON.stringify(raw).includes('class OrderService'), false)
+    assert.equal(JSON.stringify(raw).includes(f.root.replace(/\\/g, '\\\\')), false)
+  } finally {
+    f.cleanup()
+  }
+
+  // proactiveHints 关闭时仍记录调用（core/full 均适用），但不展示提示、不计转化。
+  const off = fixture({ java: true, extraConfig: { autoIndex: false, proactiveHints: false, toolProfile: 'full' } })
+  try {
+    apply(off.ctx, off.rawConfig, off.options)
+    const { agent } = makeAgent(off.root)
+    agent.session.id = 'session-full-off'
+    emit(off.state, 'agent/created', { agent })
+    const post = listenersOf(off.state, 'tools/post-execute')[0]
+    const downstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2 }] }, isError: false }
+    const out = await post(
+      { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'mf-1', rootCallId: 'mf-1', toolStep: {} },
+      { value: downstream.value },
+      async () => downstream,
+    )
+    assert.equal(out, downstream)
+    const raw = JSON.parse(readFileSync(join(off.dir, 'dsh-home', 'jcodeindex', 'metrics.json'), 'utf8'))
+    assert.equal(raw.sessions.length, 1)
+    assert.equal(raw.sessions[0].toolProfile, 'full')
+    assert.equal(raw.sessions[0].toolLoading, 'on-demand')
+    assert.equal(raw.sessions[0].native.grep, 1)
+    assert.equal(raw.sessions[0].hintsShown, 0)
+  } finally {
+    off.cleanup()
+  }
+
+  // 关闭统计后不建会话、不计数、不写文件；非 Java/非跟踪工作区的原生调用不进入统计。
+  const disabled = fixture({ extraConfig: { autoIndex: false, metricsEnabled: false } })
+  try {
+    apply(disabled.ctx, disabled.rawConfig, disabled.options)
+    const { agent } = makeAgent(disabled.root)
+    emit(disabled.state, 'agent/created', { agent })
+    const post = listenersOf(disabled.state, 'tools/post-execute')[0]
+    const downstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2 }] }, isError: false }
+    const out = await post(
+      { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'md-1', rootCallId: 'md-1', toolStep: {} },
+      { value: downstream.value },
+      async () => downstream,
+    )
+    assert.equal(out.value, downstream.value)
+    assert.equal(out.additionalContexts.length, 1, '统计关闭不影响主动提示')
+    assert.equal(existsSync(join(disabled.dir, 'dsh-home', 'jcodeindex', 'metrics.json')), false)
+  } finally {
+    disabled.cleanup()
+  }
+})
+
 test('M2 自动预热：重建中先注入提示，就绪后再次注入；控制面失败注入失败原因', { skip: skipNoJava }, async () => {
   const f = fixture({ extraConfig: { hintCooldownTurns: 3 } })
   try {
@@ -341,7 +458,7 @@ test('M2 自动预热：重建中先注入提示，就绪后再次注入；控�
       warmupCalls += 1
       const state = warmupCalls === 1 ? 'empty' : 'fresh'
       return {
-        version: '3.1.0',
+      version: '3.2.0',
         projects: [{ name: 'demo', root: f.root, state, head_commit: 'abcdef1234567890' }],
       }
     })

@@ -23,11 +23,11 @@ const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: '
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
 const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('3.1.0 managed native downloads are not fabricated or confused with older compatible binaries', () => {
-  assert.equal(JCODEINDEX_VERSION, '3.1.0')
+test('3.2.0 managed native downloads are not fabricated or confused with older compatible binaries', () => {
+  assert.equal(JCODEINDEX_VERSION, '3.2.0')
   assert.deepEqual(Object.keys(NATIVE_TARGETS), [])
   assert.equal(nativeTarget('win32', 'x64'), null)
-  assert.equal(nativeAssetUrl({ archive: 'future.zip' }), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.1.0/future.zip')
+  assert.equal(nativeAssetUrl({ archive: 'future.zip' }), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/future.zip')
   assert.equal(nativeTarget('freebsd', 'x64'), null)
 })
 
@@ -40,7 +40,7 @@ test('resolveDshHome stays stable and managedNativeInfo reports disabled managed
   assert.equal(info.published, false)
   assert.equal(info.installed, false)
   assert.equal(info.path, undefined)
-  assert.match(info.reason, /3\.1\.0.*未接入本插件的已校验下载/)
+  assert.match(info.reason, /3\.2\.0.*未接入本插件的已校验下载/)
   assert.match(info.reason, /2\.2\.0\+/)
   const unsupported = managedNativeInfo(dir, 'win32', 'arm64')
   assert.equal(unsupported.supported, false)
@@ -67,7 +67,7 @@ test('resolveNative accepts explicit 2.2+ binaries and rejects legacy native bin
   assert.equal(calls, 1)
 
   assert.throws(() => resolveNative({ nativePath: join(dir, 'missing.exe') }, { ...unix, dshHome: dir }), /nativePath 指向的原生可执行文件不存在/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /3\.1\.0 原生版未接入本插件的已校验下载/)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /3\.2\.0 原生版未接入本插件的已校验下载/)
   assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /未接入本插件的已校验下载，或不支持 win32-arm64/)
   assert.throws(
     () => resolveNative({ nativePath: explicit }, { ...unix, dshHome: dir, probeNative: () => ({ ok: true, version: 'java-code-indexer v2.1.1', reason: '' }) }),
@@ -281,9 +281,9 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
     platform: 'win32', arch: 'x64', dshHome: dir, target, probeNative: () => nativeOk,
     fetchImpl: async (url, init) => {
       requests += 1
-  assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.1.0/fake-native.zip')
+  assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.0.0')
+  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.1.0')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })
