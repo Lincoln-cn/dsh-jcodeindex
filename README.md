@@ -16,7 +16,7 @@
 - **Understand Spring configuration.** Trace a key from YAML, properties or env files to bindings and readers; audit unused or never-read keys.
 - **Audit with evidence.** Dead-code results are *candidates*, not verdicts: unused APIs, test-only callers, read/write asymmetry and framework/reflection usage, with locations and confidence.
 - **See what the index is doing.** The **Code Index** panel shows per-project freshness, size, symbol/file counts, phases, logs and WAL storage; rebuild in the background and leave safely.
-- **Built for real projects.** Keep one index per project, route single- or multi-project queries, and inspect Maven, Gradle and Ant/Ivy dependencies. Bundled core: **JCodeIndex 3.4.0**; plugin release: **1.5.0**.
+- **Built for real projects.** Keep one index per project, route single- or multi-project queries, and inspect Maven, Gradle and Ant/Ivy dependencies. Bundled core: **JCodeIndex 3.4.1**; plugin release: **1.5.1**.
 - **Local by default.** Parsing, indexing and queries run on your machine. No model or account is needed; only results you ask for reach the assistant.
 
 ## Requirements
@@ -24,10 +24,10 @@
 | | |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` or newer |
-| **Java** | Java 21+ (bundled JCodeIndex 3.4.0 core). Set `javaPath` if your default JDK is older. |
+| **Java** | Java 21+ (bundled JCodeIndex 3.4.1 core). Set `javaPath` if your default JDK is older. |
 | **OS** | Verified on Windows; other DSH desktops are unverified. |
 
-A native GraalVM executable is optional via `nativePath` (Java 21+ recommended). Settings offer **Download native runtime**: SHA-256-pinned official 3.2.0 archives (native stays 3.2.0; bundled core is 3.4.0).
+A native GraalVM executable is optional via `nativePath` (Java 21+ recommended). Settings offer **Download native runtime**: SHA-256-pinned official 3.2.0 archives (native stays 3.2.0; bundled core is 3.4.1).
 
 ## Install
 
@@ -80,7 +80,7 @@ Metrics stay local (`metricsEnabled`, default on; **Download JSON** on the setti
 
 ### Token-saving routing and evidence safety (1.3.0)
 
-Core 3.4.0 briefs default to 5 items / 12 KB. For structural questions call a facade first — default brief or `summary_only:true` (`counts`/`answer`) — then drill down with `limit`/`max_result_bytes`/`detail:"full"`. Do not repeat `grep`/`read` for evidence a facade returned; run `verify[]` only when the index is not `fresh`, `total==0` or evidence is insufficient. Literal or single-file searches stay native. Results expose `index.fresh` and `index.negative_claim_safe`; when either is unsafe (or refreshing), zero results and "unused" conclusions are unreliable.
+Core 3.4.1 briefs default to 5 items / 12 KB. For structural questions call a facade first — default brief or `summary_only:true` (`counts`/`answer`) — then drill down with `limit`/`max_result_bytes`/`detail:"full"`. Do not repeat `grep`/`read` for evidence a facade returned; run `verify[]` only when the index is not `fresh`, `total==0` or evidence is insufficient. Literal or single-file searches stay native. Results expose `index.fresh` and `index.negative_claim_safe`; when either is unsafe (or refreshing), zero results and "unused" conclusions are unreliable.
 
 `node scripts/benchmark/run.mjs` compares `core+eager` vs `full+on-demand` offline on 10 fixed tasks (MCP schema size, scripted plan, real metrics/hint replay). Real-model success and adoption are **not measured**. Numbers and defaults: [docs/benchmark-report.md](docs/benchmark-report.md).
 

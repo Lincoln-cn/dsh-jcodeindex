@@ -1,15 +1,15 @@
-# JCodeIndex 完整参考手册（插件 1.4.0 · 核心 3.4.0）
+# JCodeIndex 完整参考手册（插件 1.5.1 · 核心 3.4.1）
 
 > 这是随包技能 `skills/jcodeindex/SKILL.md` 的完整参考，保留全部 32/34 个底层工具的详细用法、证据语义、边界与专项审计流程。
 > 3.0.0 起默认 `tool_profile: core`：只暴露 6 个任务型 facade（`jcode_impact`/`jcode_routes`/`jcode_beans`/`jcode_config`/`jcode_audit`/`jcode_index`），返回 answer-first 的 brief 信封；
 > 上面的精简技能说明了如何选 facade、翻页与读证据。要直接调用本手册中的底层工具（如 `find_symbol`、`audit_config_tree`），需由用户在设置中把 `toolProfile` 切到 `full`（工具加载默认回到 `on-demand`，先调用 `mcp__jcodeindex__load_tools`）。
-> core 档下也可通过 facade 的 `verbose:true` / `detail:"full"` 拿到同等完整平铺字段。facade 的 brief 信封带 `answer`、`evidence`、`verify`、`next`、`index`、`truncated` 与 `report`；`summary_only:true` 只返回 `answer`、`counts`、`verify`、`next`、`index`、`truncated`。翻页时把 `next.cursor` 原样回传同一 facade 且查询参数不变，末页 `next` 为 `null`。索引格式仍为 4，AST 证据版本 `"1"`；core 档 brief 自 3.3.0 起默认 5 条 / 12 KB，并带 `index.fresh` / `index.negative_claim_safe`（见二·十一节）；3.4.0 新增控制面 `/v1/refresh`，刷新策略由核心决定（见二·十二节）。
+> core 档下也可通过 facade 的 `verbose:true` / `detail:"full"` 拿到同等完整平铺字段。facade 的 brief 信封带 `answer`、`evidence`、`verify`、`next`、`index`、`truncated` 与 `report`；`summary_only:true` 只返回 `answer`、`counts`、`verify`、`next`、`index`、`truncated`。翻页时把 `next.cursor` 原样回传同一 facade 且查询参数不变，末页 `next` 为 `null`。索引格式仍为 4，AST 证据版本 `"1"`；core 档 brief 自 3.3.0 起默认 5 条 / 12 KB，并带 `index.fresh` / `index.negative_claim_safe`（见二·十一节）；3.4.0 新增控制面 `/v1/refresh`，刷新策略由核心决定（见二·十二节）；3.4.1 修复并发写锁与刷新状态一致性，见二·十三节。
 
 ---
 
 # JCodeIndex 代码索引使用指南
 
-JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。本参考手册随插件 1.4.0 发布，对应核心 **3.4.0**（内置官方 3.4.0 jar；运行时优先 Java 21+）。`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段需要 2.7.0+）；根级 `metricsEnabled` 与原生下载状态见下文。索引来自本地源码解析，不调用大模型。2.7.0 的新契约：新增 **`audit_config_tree`**（单项目注册 **32** 个工具、多项目 **34** 个；核心自动注入公共输出参数，经 OutputShaper 整形的列表工具 25→26）；`detect_dead_code` 新增 `export` 输出参数，并始终返回 `framework_usage[]` 与 `read_write_asymmetry[]`，提供逐候选 `confidence_reason`/`verify_commands` 与 `evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test`；普通查询工具结果顶层带 `index_commit_line`；`index_status`/`health` 新增工作区摘要字段与 `worktree_changed` 过期判定；默认 `index_non_java_sources=false`、默认排除 `innerdoc/tmp/temp/.tmp`。索引格式仍为 4、AST 证据版本仍为 `"1"`；升级只需替换 JAR，已有格式 4 索引可直接查询，但建议完整 `reindex` 一次以写入新的工作区摘要元数据并按新的默认范围清理已排除文件。**2.8.0 是纯修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 工具 schema、响应字段与配置项均无新增；2.7.0 的格式 4 索引无需重建，只修复了依赖/配置查询语义、分页和参数校验（见二·七节）。**2.9.0 也是修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 公共输出参数、工具 schema、响应字段与配置项均不变；新增 `find_dependencies` 的 `dep_type:"IVY"` 静态解析 Ant/Ivy（`ivy.xml`、`build.xml`）与可选 `notice`，并修复 YAML/`.properties`/`.env` 配置解析（见二·八节）。已有格式 4 索引可直接升级查询，无需迁移；项目使用 Ant/Ivy 或受影响的配置文件时，建议重新 `reindex` 纳入新的依赖与配置解析结果。**3.4.0** 新增控制面 `POST /v1/refresh`，刷新策略归核心；MCP 工具数量、索引格式 4、AST 证据版本 `"1"` 与既有 brief/参数契约均不变，格式 4 索引无需迁移（见二·十二节）。
+JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。本参考手册随插件 1.5.1 发布，对应核心 **3.4.1**（内置官方 3.4.1 jar；运行时优先 Java 21+）。`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段需要 2.7.0+）；根级 `metricsEnabled` 与原生下载状态见下文。索引来自本地源码解析，不调用大模型。2.7.0 的新契约：新增 **`audit_config_tree`**（单项目注册 **32** 个工具、多项目 **34** 个；核心自动注入公共输出参数，经 OutputShaper 整形的列表工具 25→26）；`detect_dead_code` 新增 `export` 输出参数，并始终返回 `framework_usage[]` 与 `read_write_asymmetry[]`，提供逐候选 `confidence_reason`/`verify_commands` 与 `evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test`；普通查询工具结果顶层带 `index_commit_line`；`index_status`/`health` 新增工作区摘要字段与 `worktree_changed` 过期判定；默认 `index_non_java_sources=false`、默认排除 `innerdoc/tmp/temp/.tmp`。索引格式仍为 4、AST 证据版本仍为 `"1"`；升级只需替换 JAR，已有格式 4 索引可直接查询，但建议完整 `reindex` 一次以写入新的工作区摘要元数据并按新的默认范围清理已排除文件。**2.8.0 是纯修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 工具 schema、响应字段与配置项均无新增；2.7.0 的格式 4 索引无需重建，只修复了依赖/配置查询语义、分页和参数校验（见二·七节）。**2.9.0 也是修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 公共输出参数、工具 schema、响应字段与配置项均不变；新增 `find_dependencies` 的 `dep_type:"IVY"` 静态解析 Ant/Ivy（`ivy.xml`、`build.xml`）与可选 `notice`，并修复 YAML/`.properties`/`.env` 配置解析（见二·八节）。已有格式 4 索引可直接升级查询，无需迁移；项目使用 Ant/Ivy 或受影响的配置文件时，建议重新 `reindex` 纳入新的依赖与配置解析结果。**3.4.0** 新增控制面 `POST /v1/refresh`，刷新策略归核心；MCP 工具数量、索引格式 4、AST 证据版本 `"1"` 与既有 brief/参数契约均不变，格式 4 索引无需迁移（见二·十二节）。**3.4.1** 是并发与状态一致性修复版：不新增工具、字段、参数或索引格式，插件侧无需改动代码即可受益（见二·十三节）。
 
 ## 一、先确认工具可用
 
@@ -20,7 +20,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 - **工作区**：推荐用户在左侧「代码索引」面板添加工作区，或在 DSH 工作区目录右键启用，或在设置卡片勾选；无需手动填写 `projectRoot`。DSH 已登记但尚未跟踪的工作区可在面板里勾选，添加会写入插件 `projects` 并自动提交索引。移除只取消跟踪，不删 `.jindexer`。多项目时绝大多数工具接受 `project`，不传用默认项目。
 - **独立面板**：左侧栏「代码索引」展示每个项目真实状态（已就绪/已过期/AST 证据不完整/不可用/未知/索引中/空白/失败）、符号/文件/引用/代码块、上次索引时间、实际阶段、已用时与日志；还展示存储明细（主库、WAL、SHM、物理总占用、空闲页估算）与 WAL 收尾维护记录。只有核心确认新鲜可读的索引计入就绪统计和符号/文件总数；过期/不可用/未知不能当成就绪。**2.6.3 起**，`state:"stale"` 且 `detection` 为 `ast_usage_missing` / `ast_usage_incomplete`（或 `ast_usage_complete:false`）的项目会显示为「AST 证据不完整」，面板明确提示其引用结果与死代码结论不可信、空引用结果不能当作没有引用。索引任务 `succeeded` 但带 `warnings`/`errors` 或 `ast_usage_pending_files` 时，面板仍显示成功态并给出可展开的告警、Java 解析错误与待重试文件明细，**告警不是任务失败**。**2.7.0 起**，面板在就绪信息区还展示核心结果附带的 `index_commit_line`，并在同一 `HEAD` 但工作区脏文件摘要变化（`state:"stale"`、`detection:"worktree_changed"`）时提示已有未提交/未索引改动，同时给出建索引时与当前的脏文件数（`indexed_worktree_dirty_files`/`current_worktree_dirty_files`，非 git 或空索引时为 `null`）。面板可在无核心时显示「服务不可用」；核心可回退旧版 CLI 时显示降级说明。任务离开面板继续，同项目已有任务会复用。
-- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。插件 1.2.0 起支持校验并托管下载三个官方 3.2.0 原生归档（Windows x64、Linux x64、macOS Apple Silicon，安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`）；**原生下载保持固定在 3.2.0，而随包核心已升级到 3.4.0**，二者版本独立。优先让用户使用 Java 21+，或指定已有的兼容 `nativePath`；托管原生仅作为可选下载。
+- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。插件 1.2.0 起支持校验并托管下载三个官方 3.2.0 原生归档（Windows x64、Linux x64、macOS Apple Silicon，安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`）；**原生下载保持固定在 3.2.0，而随包核心已升级到 3.4.1**，二者版本独立。优先让用户使用 Java 21+，或指定已有的兼容 `nativePath`；托管原生仅作为可选下载。
 
 ## 二、推荐工作顺序
 
@@ -108,6 +108,14 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - **返回状态**：`POST /v1/refresh` 返回 `status`：`accepted`（已入队，`job.trigger="control_refresh"`，与入口 `auto_refresh` 共享 single-flight/冷却）、`fresh`（无需刷新）、`already_running`（已有任务在跑）、`cooldown`（冷却中，附 `retry_after_ms`）、`disabled`（`auto_refresh=false`，不排队）、`manual_attention_required`（需人工处理）；并带 `decision`、`mode`（`incremental`/`full`）、`changed_files`、`retry_after_ms`、`job_id`、`job`、`message`。
 - **插件行为**：插件的自动修复（面板、预热、空项目初始化、新增工作区）只调用 `/v1/refresh`，不再自行决定 60s/2 次重试节奏，不强制 `/v1/reindex`，启动核心也不再传 `--no-auto-index-on-start`（`auto_refresh` 由核心默认开启）。`cooldown` 按核心给出的 `retry_after_ms` 等待，不视为失败循环重试；`disabled`/`manual_attention_required` 在 UI 中如实展示。
 - **显式重建**：`POST /v1/reindex` 与 `jcode_index` 的显式重建仍保持强制全量语义，由用户在面板点击「重建索引」或显式调用时触发。
+
+## 二·十三、3.4.1 与插件 1.5.1：并发写与刷新状态一致性修复（#11/#12）
+
+**插件侧代码无需修改**：只需把内置 JAR 升级到官方 3.4.1 并同步版本与文档；工具数量（单项目 32 / 多项目 34，core 档 6 个 facade）、brief 与 `summary_only` 契约、索引格式 4、AST 证据版本 `"1"`、`/v1/refresh` 请求/响应字段全部不变。已有的格式 4 索引无需迁移，也无需因升级强制重建。
+
+- **#11 单连接串行与忙锁重试**：核心对同一 JDBC 连接的访问统一用进程内 `ReentrantLock` 串行化——语句从创建到 `close`、事务从 `BEGIN` 到 `COMMIT`/`ROLLBACK` 全程持锁；嵌套或重入事务会被拒绝。`executeInTransaction` 遇 `SQLITE_BUSY`/`SQLITE_LOCKED` 时回滚并恢复 `autoCommit`，整体最多尝试 3 次（退避 100/200 ms）；非忙错不吞、立即失败。后台索引/审计任务遇忙锁由任务层整体最多重跑 3 次（250/500 ms），期间 `job.status` 仍为 `running`，`phase` 为「等待数据库写锁重试（第 N/3 次）」；次数耗尽或非忙错才进入 `failed`。插件无需在任务运行中重复提交 `reindex`/`refresh`；任务用时可能变长属正常重试窗口。
+- **#12 状态同源与完成判据**：只要数据库在写入或存在排队/运行中的活动索引任务，任何状态接口都不得返回 `state:"fresh"`；`indexing` 与 `refreshing` 取自同一快照并相等。写入/收尾窗口内缓存的 `fresh` 只对本次响应副本降级为 `stale` 且 `detection:"indexing"`（不污染缓存）；任务终态以 `job.status` 为准——`succeeded` 后下一次读取若真实健康才回到 `fresh`，`failed` 后按真实健康度报告且 `indexing`/`refreshing` 均为 `false`。该保证覆盖 `index_status`、`GET /v1/status`、`GET /v1/overview` 的项目条目、`health.project_stats[]`、`list_projects` 与查询返回的 `index` 时间戳。插件与助手应继续轮询 `/v1/refresh`（运行中返回 `already_running`，冷却可能返回 `cooldown`），以 `job.status` 终态判完成；`stale`+`refreshing:true`（或 `detection:"indexing"`）是正常后台刷新/收尾窗口，不是失败，也不应据此判需人工重建。
+- **已知边界**：跨进程并发仍依赖 SQLite 文件锁与 `busy_timeout=5000` ms，外部进程长期持锁可导致任务最终 `failed`，稍后可重新提交；未 `close` 的语句或链接仍可能长期占锁；受保护连接不再支持 `unwrap` 为 `SQLiteConnection`；若事务回调抛 `Error`，本次不保证自动恢复连接状态，后续写操作会明确拒绝直到恢复。
 
 ## 三、工具速查（原始名 → 用途与关键参数）
 

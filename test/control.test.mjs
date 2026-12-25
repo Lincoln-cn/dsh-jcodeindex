@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 
 import { createControlCenter, makeProjectName, normalizeConfig, resolveLaunchPlan } from '../lib/index.js'
 
-/** 最小的 3.4.0 控制面桩：记录 refresh / reindex 调用，裁决和任务由各用例覆盖。 */
+/** 最小的 3.4.1 控制面桩：记录 refresh / reindex 调用，裁决和任务由各用例覆盖。 */
 function controlCore() {
   const state = {
     projects: [],
@@ -20,7 +20,7 @@ function controlCore() {
   const client = {
     async overview() {
       state.overviewCalls += 1
-      return { version: '3.4.0', default_project: 'alpha-service', mode: 'multi', projects: structuredClone(state.projects) }
+      return { version: '3.4.1', default_project: 'alpha-service', mode: 'multi', projects: structuredClone(state.projects) }
     },
     async refresh(dataDir, options = {}) {
       state.refreshCalls.push({ dataDir, ...options })
@@ -133,7 +133,7 @@ test('dispatch status returns runtime, download and workspace list without throw
   const s = setup(t)
   const result = await s.center.dispatch({ action: 'status' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '3.4.0')
+  assert.equal(result.version, '3.4.1')
   assert.equal(result.runtimeMode, 'java')
   assert.equal(result.runtime.active.kind, 'java')
   assert.deepEqual(result.download, { phase: 'idle' })

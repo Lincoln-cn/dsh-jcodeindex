@@ -90,7 +90,7 @@ const required = [
   'docs/SKILL-REFERENCE.md',
   'docs/benchmark-report.md',
   'docs/benchmark-results.json',
-  'vendor/java-code-indexer-3.4.0.jar',
+  'vendor/java-code-indexer-3.4.1.jar',
   'locale/en.json',
   'locale/zh.json',
   'icon.svg',
@@ -105,13 +105,13 @@ for (const file of required) {
 check('发布清单不包含测试、脚本或 node_modules', ![...packed].some((file) => file.startsWith('test/') || file.startsWith('scripts/') || file.includes('node_modules')))
 
 // ---- bundled jar ----
-const JAR = 'vendor/java-code-indexer-3.4.0.jar'
-const EXPECTED_JAR_SHA256 = '3218fe42a572d4b35e424fd4c6cda3c944c3000186659b183e3e293a31a3bc51'
-const EXPECTED_JAR_BYTES = 25705616
+const JAR = 'vendor/java-code-indexer-3.4.1.jar'
+const EXPECTED_JAR_SHA256 = 'e27e83531cbf9b3816b18f79780d3c7e8040035cdada190771066eb431788a46'
+const EXPECTED_JAR_BYTES = 25713936
 if (existsSync(join(ROOT, JAR))) {
   const jarBytes = readFileSync(join(ROOT, JAR))
-  check('内置 jar 的 SHA-256 与已验证的官方 3.4.0 资产一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
-  check('内置 jar 大小与已验证的官方 3.4.0 资产一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
+  check('内置 jar 的 SHA-256 与已验证的官方 3.4.1 资产一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
+  check('内置 jar 大小与已验证的官方 3.4.1 资产一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
   check('内置 jar 是 zip 文件（PK 魔数）', jarBytes[0] === 0x50 && jarBytes[1] === 0x4b)
 }
 const jarNameMatch = /java-code-indexer-([0-9][0-9A-Za-z.+-]*)\.jar$/.exec(pkg.files?.find((f) => f.endsWith('.jar')) ?? '')
@@ -127,10 +127,10 @@ check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
 check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
 const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
-check('运行时模块内置核心 3.4.0、原生运行时锁定 3.2.0、最低兼容 2.2.0，并开启三平台已校验原生下载', runtimeSource.includes("JCODEINDEX_VERSION = '3.4.0'") && runtimeSource.includes("NATIVE_VERSION = '3.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({') && runtimeSource.includes('export const NATIVE_PUBLISHED = true') && ['win32-x64', 'linux-x64', 'darwin-arm64', '60ea845c6574e0a2c5d5bee5f722a8795dfc80b4b84b3eb0523496d4fb7af49b', '217643512dd02d55ef85a70b769513c4f09f4b5df2853092ecd2eb89c29cee1f', 'a0d3b44dee4a944f7be90e981b012ee2370905adcae2aa20a5fe947e2ab1e767'].every((token) => runtimeSource.includes(token)) && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
+check('运行时模块内置核心 3.4.1、原生运行时锁定 3.2.0、最低兼容 2.2.0，并开启三平台已校验原生下载', runtimeSource.includes("JCODEINDEX_VERSION = '3.4.1'") && runtimeSource.includes("NATIVE_VERSION = '3.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({') && runtimeSource.includes('export const NATIVE_PUBLISHED = true') && ['win32-x64', 'linux-x64', 'darwin-arm64', '60ea845c6574e0a2c5d5bee5f722a8795dfc80b4b84b3eb0523496d4fb7af49b', '217643512dd02d55ef85a70b769513c4f09f4b5df2853092ecd2eb89c29cee1f', 'a0d3b44dee4a944f7be90e981b012ee2370905adcae2aa20a5fe947e2ab1e767'].every((token) => runtimeSource.includes(token)) && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
 check('原生运行时只从官方 GitHub Releases v3.2.0 下载，且内置核心与原生版本解耦', runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running') && runtimeSource.includes('java-code-indexer-3.2.0-windows-amd64.zip'))
 const hostSource = readText('lib/index.js')
-check('Host 集成自带核心并通过回环客户端读取控制面，启动策略归核心', pkg.files.includes('lib/core-client.js') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && !hostSource.includes('--no-auto-index-on-start') && pkg.files.includes('vendor/java-code-indexer-3.4.0.jar'))
+check('Host 集成自带核心并通过回环客户端读取控制面，启动策略归核心', pkg.files.includes('lib/core-client.js') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && !hostSource.includes('--no-auto-index-on-start') && pkg.files.includes('vendor/java-code-indexer-3.4.1.jar'))
 check('Host 1.0.0 默认 core 档 + eager 加载，保留 full 覆盖并按 toolProfile 注入 JINDEX_TOOL_PROFILE', [
   "toolProfile: z.union(['core', 'full']).default('core')",
   "const toolProfile = input.toolProfile === undefined ? 'core' : input.toolProfile",
@@ -181,7 +181,7 @@ for (const locale of ['en', 'zh']) {
     const title = data?.meta?.title
     const description = data?.meta?.description
     check(`locale/${locale}.json 的 meta.title 为 JCodeIndex`, title === 'JCodeIndex')
-    check(`locale/${locale}.json 的 meta.description 说明功能、工具档位与 3.4.0/1.4.0 新契约（含刷新策略归核心与本地度量/证据安全）`, typeof description === 'string' && ['Java 21+', 'projectRoot', 'projects', 'GraalVM', 'toolProfile', 'toolLoading', '3.4.0', '/v1/refresh', 'next.cursor', 'auto_refresh', 'index_notice', 'reportsDir', 'metricsEnabled', 'hintCooldownTurns', 'summary_only', 'verify', 'negative_claim_safe', 'jcodeBytes', 'nativeFollowup'].every((token) => description.includes(token)) && (locale === 'en' ? ['audit', 'proactive hints', 'local metrics', 'Bounded'].every((token) => description.includes(token)) : ['一键审计', '后置提示', '本地度量', '有界'].every((token) => description.includes(token))) && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
+    check(`locale/${locale}.json 的 meta.description 说明功能、工具档位与 3.4.1/1.5.1 新契约（含刷新策略归核心与本地度量/证据安全）`, typeof description === 'string' && ['Java 21+', 'projectRoot', 'projects', 'GraalVM', 'toolProfile', 'toolLoading', '3.4.1', '/v1/refresh', 'next.cursor', 'auto_refresh', 'index_notice', 'reportsDir', 'metricsEnabled', 'hintCooldownTurns', 'summary_only', 'verify', 'negative_claim_safe', 'jcodeBytes', 'nativeFollowup'].every((token) => description.includes(token)) && (locale === 'en' ? ['audit', 'proactive hints', 'local metrics', 'Bounded'].every((token) => description.includes(token)) : ['一键审计', '后置提示', '本地度量', '有界'].every((token) => description.includes(token))) && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
   } catch (error) {
     check(`locale/${locale}.json 是合法 JSON`, false, error.message)
   }
@@ -219,7 +219,7 @@ if (skillText) {
     check('SKILL.md 指向完整参考手册 docs/SKILL-REFERENCE.md', body.includes('docs/SKILL-REFERENCE.md'))
     check('SKILL.md 说明 3.1.0 的 auto_refresh/index.refreshing/index_notice 语义', ['auto_refresh', 'index.refreshing', 'index_notice'].every((token) => body.includes(token)))
     check('SKILL.md 说明 3.2.0 / 1.1.0 本地离线度量可关且不存源码，并指向基准报告', ['metricsEnabled', '不存源码', '3 轮', 'docs/benchmark-report.md'].every((token) => body.includes(token)))
-    check('SKILL.md 说明 3.4.0 / 1.4.0 的刷新策略归核心（/v1/refresh）与 brief 省 token 路由（summary_only/counts/verify[]）及证据安全（index.fresh/negative_claim_safe）', ['3.4.0', '/v1/refresh', 'summary_only', 'counts', 'verify[]', 'index.fresh', 'negative_claim_safe'].every((token) => body.includes(token)))
+    check('SKILL.md 说明 3.4.1 / 1.5.1 的刷新策略归核心（/v1/refresh）、并发与刷新状态修复（#11/#12）及 brief 省 token 路由与证据安全', ['3.4.1', '/v1/refresh', 'summary_only', 'counts', 'verify[]', 'index.fresh', 'negative_claim_safe', '#11', '#12', 'job.status'].every((token) => body.includes(token)))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }
@@ -230,13 +230,13 @@ if (referenceText) {
   check('docs/SKILL-REFERENCE.md 覆盖底层工具、审计流程与 core facade 游标/verbose 说明', ['index_status', 'reindex', 'find_symbol', 'get_call_graph', 'find_api_routes', 'find_config_bindings', 'find_related_tests', 'detect_dead_code', 'audit_config_tree', 'framework_usage', 'read_write_asymmetry', 'jcode_impact', 'next.cursor', 'verbose', 'tool_profile'].every((token) => referenceText.includes(token)))
   check('docs/SKILL-REFERENCE.md 覆盖 3.1.0 自动刷新、CLI 审计、报告 schema、gitignore 与插件 1.0.0 主动能力', ['auto_refresh', 'index_notice', 'report_schema_version=1', 'dead-code|config|half-wired|all', 'reportsDir', 'autoIndex', 'promptGuidance', 'proactiveHints'].every((token) => referenceText.includes(token)))
   check('docs/SKILL-REFERENCE.md 已更新为插件 1.1.0 / 核心 3.2.0 并覆盖本地度量、benchmark 与默认值定稿', ['插件 1.1.0', '核心 3.2.0', '## 二·十', 'metricsEnabled', 'metrics.json', 'benchmark-report.md', 'hintCooldownTurns', '不保存代码内容'].every((token) => referenceText.includes(token)))
-  check('docs/SKILL-REFERENCE.md 已更新为插件 1.4.0 / 核心 3.4.0 并覆盖 /v1/refresh 刷新策略、summary_only/verify[]、证据安全与 1.3.0 度量', ['插件 1.4.0', '核心 3.4.0', '## 二·十一', '## 二·十二', '/v1/refresh', 'summary_only', 'negative_claim_safe', 'jcodeBytes', 'nativeFollowup', 'verify[]', 'summaryOnlyCalls'].every((token) => referenceText.includes(token)))
+  check('docs/SKILL-REFERENCE.md 已更新为插件 1.5.1 / 核心 3.4.1 并覆盖 /v1/refresh、#11/#12 并发与刷新状态契约、summary_only/verify[]、证据安全与度量', ['插件 1.5.1', '核心 3.4.1', '## 二·十一', '## 二·十二', '## 二·十三', '/v1/refresh', '#11', '#12', 'job.status', '等待数据库写锁重试', 'summary_only', 'negative_claim_safe', 'jcodeBytes', 'nativeFollowup', 'verify[]', 'summaryOnlyCalls'].every((token) => referenceText.includes(token)))
 }
 
 // ---- license / changelog / readme ----
 const license = existsSync(join(ROOT, 'LICENSE')) ? readText('LICENSE') : ''
 check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && license.includes('Copyright (c) 2026 Lincoln-cn'))
-check('LICENSE 注明内置 3.4.0 jar 的第三方许可来源', license.includes('java-code-indexer-3.4.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer'))
+check('LICENSE 注明内置 3.4.1 jar 的第三方许可来源', license.includes('java-code-indexer-3.4.1.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.4.1'))
 const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
 check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 const resultsPath = 'docs/benchmark-results.json'
@@ -253,15 +253,15 @@ if (benchmark) {
   check('benchmark 结论维持默认值（core+eager、提示冷却 3 轮、SKILL ≤4000）', Array.isArray(benchmark.conclusions) && benchmark.conclusions.length >= 3 && benchmark.simulated_replay?.default_thresholds?.hint_tracker_cooldown_turns === 3 && benchmark.conclusions.some((line) => line.includes('SKILL')) && benchmark.conclusions.some((line) => line.includes('core+eager')) && benchmark.schema_overhead?.core_eager?.schemaBytes > 0)
   if (existsSync(join(ROOT, JAR))) {
     const supportedBytes = readFileSync(join(ROOT, JAR))
-    check('benchmark-results.json 的环境 JAR（SHA-256/字节）与随包 3.4.0 官方 jar 实测一致', benchmark.environment?.jar?.sha256 === createHash('sha256').update(supportedBytes).digest('hex') && benchmark.environment?.jar?.bytes === supportedBytes.length && benchmark.environment?.routing_guidance?.estimated_tokens > 0 && benchmark.environment?.routing_guidance?.estimated_tokens <= 250)
-    check('benchmark-results.json 记录 3.4.0 的 schema、回放文本字节/后续原生调用与 summary_only 字段', benchmark.schema_overhead?.core_eager?.schemaBytes === 10933 && benchmark.schema_overhead?.full_on_demand?.schemaBytes === 46702 && benchmark.simulated_replay?.core_eager?.totals?.jcodeBytes === 1817 && benchmark.simulated_replay?.core_eager?.totals?.summaryOnlyCalls === 0 && benchmark.simulated_replay?.core_eager?.totals?.nativeFollowup?.grep === 4 && benchmark.simulated_replay?.full_on_demand?.totals?.jcodeBytes === 646 && benchmark.simulated_replay?.full_on_demand?.totals?.nativeFollowup?.read === 5)
+    check('benchmark-results.json 的环境 JAR（SHA-256/字节）与随包 3.4.1 官方 jar 实测一致', benchmark.environment?.jar?.sha256 === createHash('sha256').update(supportedBytes).digest('hex') && benchmark.environment?.jar?.bytes === supportedBytes.length && benchmark.environment?.routing_guidance?.estimated_tokens > 0 && benchmark.environment?.routing_guidance?.estimated_tokens <= 250)
+    check('benchmark-results.json 记录 3.4.1 的 schema、回放文本字节/后续原生调用与 summary_only 字段', benchmark.schema_overhead?.core_eager?.schemaBytes === 10933 && benchmark.schema_overhead?.full_on_demand?.schemaBytes === 46702 && benchmark.simulated_replay?.core_eager?.totals?.jcodeBytes === 1817 && benchmark.simulated_replay?.core_eager?.totals?.summaryOnlyCalls === 0 && benchmark.simulated_replay?.core_eager?.totals?.nativeFollowup?.grep === 4 && benchmark.simulated_replay?.full_on_demand?.totals?.jcodeBytes === 646 && benchmark.simulated_replay?.full_on_demand?.totals?.nativeFollowup?.read === 5)
   }
 }
 const reportPath = 'docs/benchmark-report.md'
 if (existsSync(join(ROOT, reportPath))) {
   const report = readText(reportPath)
   check('docs/benchmark-report.md 记录方法、模拟口径、未测项、默认值定稿与复现命令', ['core+eager', 'full+on-demand', '模拟', '未测', '不编造', 'hintCooldownTurns=3', '≤4000', 'benchmark-results.json', 'scripts/benchmark/run.mjs'].every((token) => report.includes(token)))
-  check('docs/benchmark-report.md 已按 3.4.0 brief 口径重测并写明新版默认值依据', ['插件 1.4.0', '内置 JCodeIndex 3.4.0', 'java-code-indexer-3.4.0.jar', '10,933', '3,131', '1/4.27', '249 tokens', '1,817', '646', 'summaryOnlyCalls', 'negative_claim_safe'].every((token) => report.includes(token)))
+  check('docs/benchmark-report.md 已按 3.4.1 brief 口径重测、记录官方 3.4.1 资产哈希并写明默认值依据', ['插件 1.5.1', '内置 JCodeIndex 3.4.1', 'java-code-indexer-3.4.1.jar', '25,713,936', 'e27e83531cbf9b3816b18f79780d3c7e8040035cdada190771066eb431788a46', '10,933', '3,131', '1/4.27', '249 tokens', '1,817', '646', 'summaryOnlyCalls', 'negative_claim_safe'].every((token) => report.includes(token)))
 }
 const DOC_SCREENSHOTS = ['overview.png', 'settings.png', 'workspace-menu.png']
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -278,7 +278,7 @@ for (const readme of ['README.md', 'README.zh.md']) {
     check(`${readme} 覆盖安装、快速开始、核心 3.2.0、core/full 档位与 brief 信封`, ['dsh-jcodeindex', pkg.version, '3.2.0', 'Java 21', 'projectRoot', 'projects', 'runtimeMode', 'toolProfile', 'toolLoading', 'jcode_index', 'jcode_impact', 'next.cursor', 'verbose', 'mcp__jcodeindex__load_tools', 'detect_dead_code', 'CHANGELOG.md', 'skills/jcodeindex/SKILL.md', 'docs/SKILL-REFERENCE.md'].every((token) => text.includes(token)))
     check(`${readme} 说明 1.0.0 的自动刷新、主动引导/提示、一键审计与报告路径/新配置`, ['3.2.0', 'auto_refresh', 'index_notice', 'autoIndex', 'proactiveHints', 'promptGuidance', 'reportsDir', 'audit', 'dead-code', 'half-wired', '.jindexer/reports', 'gitignore'].every((token) => text.includes(token)))
     check(`${readme} 说明 1.1.0 的本地离线度量（可关/有界/不存源码）、10 任务 benchmark 与默认值定稿/未测声明`, ['metricsEnabled', 'metrics.json', '200', 'benchmark', 'docs/benchmark-report.md', 'hintCooldownTurns', 'eager', ...(readme === 'README.md' ? ['within 3 turns', 'calls (core and full)', 'not measured', 'never source'] : ['3 轮', 'core facade 与 full', '未测', '不存源码'])].every((token) => text.includes(token)))
-    check(`${readme} 说明 1.4.0 的刷新策略归核心（/v1/refresh）以及 brief 省 token 路由（summary_only/counts/verify[]）与证据安全/新度量字段`, ['1.4.0', '3.4.0', '/v1/refresh', '3.2.0', 'summary_only', 'verify', 'negative_claim_safe', 'counts', 'jcodeBytes', 'nativeFollowup'].every((token) => text.includes(token)))
+    check(`${readme} 说明当前 1.5.1 / 核心 3.4.1 的刷新策略归核心（/v1/refresh）以及 brief 省 token 路由（summary_only/counts/verify[]）与证据安全/新度量字段`, ['1.5.1', '3.4.1', '/v1/refresh', '3.2.0', 'summary_only', 'verify', 'negative_claim_safe', 'counts', 'jcodeBytes', 'nativeFollowup'].every((token) => text.includes(token)))
     const localImages = [...text.matchAll(/!\[[^\]]*\]\((docs\/screenshots\/[^)]+)\)/g)].map((match) => match[1])
     check(`${readme} 引用全部三张脱敏截图且所有相对图片均存在`, DOC_SCREENSHOTS.every((name) => localImages.includes(`docs/screenshots/${name}`)) && localImages.every((relative) => existsSync(join(ROOT, relative))))
   }
@@ -289,4 +289,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置官方核心 3.4.0；原生下载仍锁定已验证的 3.2.0，覆盖 win32-x64 / linux-x64 / darwin-arm64 三平台）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置官方核心 3.4.1；原生下载仍锁定已验证的 3.2.0，覆盖 win32-x64 / linux-x64 / darwin-arm64 三平台）`)

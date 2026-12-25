@@ -402,12 +402,12 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
     // Cordis Volatile refs are stable objects whose get() reflects committed updates.
     const refs = Object.fromEntries(Object.keys(current).map((key) => [key, { get: () => current[key] }]))
     const emit = () => state.listeners.get('loader/volatile-update')([['projectRoot']])
-    // 3.4.0 控制面桩：自动路径只走 /v1/refresh，显式强制重建不应出现。
+    // 3.4.1 控制面桩：自动路径只走 /v1/refresh，显式强制重建不应出现。
     const refreshCalls = []
     const reindexCalls = []
     const coreClient = {
       overview: async () => ({
-        version: '3.4.0',
+        version: '3.4.1',
         default_project: 'demo-a',
         mode: 'single',
         projects: [{ name: 'demo-a', root: demoA, state: 'fresh', head_commit: 'abc12345' }],
@@ -516,7 +516,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
 })
 
 test('the bundled jar exists next to the package and is a non-trivial jar', () => {
-  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.4\.0\.jar$/)
+  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.4\.1\.jar$/)
   const bytes = readFileSync(BUNDLED_JAR)
   assert.ok(bytes.length > 1_000_000)
   assert.equal(bytes[0], 0x50)

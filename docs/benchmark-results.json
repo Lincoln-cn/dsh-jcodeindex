@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "experiment": "M3 core+eager vs full+on-demand（离线可复现；非真实模型评测）",
-  "generated_at": "2026-12-25T16:26:36.306Z",
+  "generated_at": "2026-12-25T18:19:43.335Z",
   "environment": {
     "node": "v24.11.1",
     "java": {
       "version": "21.0.7",
-      "source": "PATH"
+      "source": "JAVA_HOME"
     },
     "jar": {
-      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.4.0.jar",
-      "bytes": 25705616,
-      "sha256": "3218fe42a572d4b35e424fd4c6cda3c944c3000186659b183e3e293a31a3bc51"
+      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.4.1.jar",
+      "bytes": 25713936,
+      "sha256": "e27e83531cbf9b3816b18f79780d3c7e8040035cdada190771066eb431788a46"
     },
     "routing_guidance": {
       "section": "dsh-jcodeindex-routing",
@@ -322,7 +322,58 @@
             "sessions": 0,
             "jcodeCalls": 0
           }
-        }
+        },
+        "firstSeenAt": 1700000000000,
+        "lastSeenAt": 1700000000000,
+        "avgCallsPerSession": 10,
+        "nativeTotal": 13,
+        "nativeFollowupTotal": 12,
+        "observedToolCalls": 23,
+        "jcodeShare": 0.43478260869565216,
+        "summaryOnlyRate": 0,
+        "nativeFollowupRate": 1.2,
+        "toolUsage": [
+          {
+            "name": "jcode_beans",
+            "calls": 2,
+            "bytes": 408,
+            "callShare": 0.2,
+            "bytesPerCall": 204,
+            "byteShare": 0.22454595487066592
+          },
+          {
+            "name": "jcode_impact",
+            "calls": 2,
+            "bytes": 407,
+            "callShare": 0.2,
+            "bytesPerCall": 203.5,
+            "byteShare": 0.2239955971381398
+          },
+          {
+            "name": "jcode_routes",
+            "calls": 2,
+            "bytes": 403,
+            "callShare": 0.2,
+            "bytesPerCall": 201.5,
+            "byteShare": 0.22179416620803521
+          },
+          {
+            "name": "jcode_config",
+            "calls": 2,
+            "bytes": 363,
+            "callShare": 0.2,
+            "bytesPerCall": 181.5,
+            "byteShare": 0.19977985690698954
+          },
+          {
+            "name": "jcode_audit",
+            "calls": 2,
+            "bytes": 236,
+            "callShare": 0.2,
+            "bytesPerCall": 118,
+            "byteShare": 0.1298844248761695
+          }
+        ]
       },
       "audits": {
         "reportsGenerated": 0,
@@ -463,7 +514,138 @@
             "sessions": 1,
             "jcodeCalls": 17
           }
-        }
+        },
+        "firstSeenAt": 1700000000000,
+        "lastSeenAt": 1700000000000,
+        "avgCallsPerSession": 17,
+        "nativeTotal": 10,
+        "nativeFollowupTotal": 9,
+        "observedToolCalls": 27,
+        "jcodeShare": 0.6296296296296297,
+        "summaryOnlyRate": 0,
+        "nativeFollowupRate": 0.5294117647058824,
+        "toolUsage": [
+          {
+            "name": "find_bean_sources",
+            "calls": 2,
+            "bytes": 76,
+            "callShare": 0.11764705882352941,
+            "bytesPerCall": 38,
+            "byteShare": 0.11764705882352941
+          },
+          {
+            "name": "find_config_bindings",
+            "calls": 2,
+            "bytes": 76,
+            "callShare": 0.11764705882352941,
+            "bytesPerCall": 38,
+            "byteShare": 0.11764705882352941
+          },
+          {
+            "name": "audit_config_tree",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "detect_dead_code",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_api_routes",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_conditional_beans",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_implementations",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_overrides",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_references",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_route",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "find_symbol",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "get_bean_dependencies",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "index_status",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "search_config",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          },
+          {
+            "name": "trace_config_key",
+            "calls": 1,
+            "bytes": 38,
+            "callShare": 0.058823529411764705,
+            "bytesPerCall": 38,
+            "byteShare": 0.058823529411764705
+          }
+        ]
       },
       "audits": {
         "reportsGenerated": 0,

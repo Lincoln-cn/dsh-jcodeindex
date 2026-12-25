@@ -172,7 +172,7 @@ function fixture({ java = true, extraConfig = {}, overviewHandler } = {}) {
   }
   const calls = { overview: 0, reindex: 0, refresh: 0 }
   let overview = overviewHandler || (async () => ({
-      version: '3.4.0',
+      version: '3.4.1',
     default_project: 'demo',
     projects: [{ name: 'demo', root, state: 'fresh', head_commit: 'abcdef1234567890' }],
   }))
@@ -476,7 +476,7 @@ test('M2 自动预热：重建中先注入提示，就绪后再次注入；控�
       warmupCalls += 1
       const state = warmupCalls === 1 ? 'empty' : 'fresh'
       return {
-      version: '3.4.0',
+      version: '3.4.1',
         projects: [{ name: 'demo', root: f.root, state, head_commit: 'abcdef1234567890' }],
       }
     })
@@ -538,7 +538,7 @@ test('M2 自动预热：核心的冷却/关闭/人工处理裁决只提示一次
     const f = fixture({})
     try {
       f.setOverview(async () => ({
-        version: '3.4.0',
+        version: '3.4.1',
         default_project: 'demo',
         projects: [{ name: 'demo', root: f.root, state: 'empty', head_commit: 'abcdef1234567890' }],
       }))

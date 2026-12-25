@@ -14,11 +14,11 @@
 ## 能做什么
 
 - **结构化导航代码**：查找定义与引用，追踪调用方和被调用方，查看实现、重写、API 路由、Bean 依赖、条件装配与相关测试。
-- **默认轻量、按需深入**：随包核心默认以 `core` 工具档位 eager 加载 **6 个任务型 facade** —— `jcode_impact`、`jcode_routes`、`jcode_beans`、`jcode_config`、`jcode_audit`、`jcode_index` —— 返回紧凑的 brief 信封：`answer`、带位置的 `evidence[]`、`next.cursor`、索引时间戳与 `report` 计数。核心 3.4.0 默认每页 5 条 / 12 KB，`summary_only:true` 先取 `counts` 与 `verify[]`；负面结论前检查 `index.fresh` / `negative_claim_safe`。需要完整字段级工具时把 `toolProfile` 切到 `full`（32/34 个底层工具）。
+- **默认轻量、按需深入**：随包核心默认以 `core` 工具档位 eager 加载 **6 个任务型 facade** —— `jcode_impact`、`jcode_routes`、`jcode_beans`、`jcode_config`、`jcode_audit`、`jcode_index` —— 返回紧凑的 brief 信封：`answer`、带位置的 `evidence[]`、`next.cursor`、索引时间戳与 `report` 计数。核心 3.4.1 默认每页 5 条 / 12 KB，`summary_only:true` 先取 `counts` 与 `verify[]`；负面结论前检查 `index.fresh` / `negative_claim_safe`。需要完整字段级工具时把 `toolProfile` 切到 `full`（32/34 个底层工具）。
 - **理解 Spring 配置**：从 YAML、properties 或环境文件追踪配置键的绑定和读取点；也可以审计整棵配置树，找出未绑定或从未被读取的配置。
 - **带证据的审计**：死代码结果只是**候选**，不是结论。可以让助手筛选未使用的公有 API、只被测试调用的入口、可疑的读写不对称，以及框架/反射用到的成员，并给出代码位置和置信线索。
 - **看得见的索引状态**：独立的「代码索引」侧栏面板按项目展示新鲜度、占用、符号/文件数、真实索引阶段、实时日志和 WAL 存储明细。后台重建可以离开页面继续运行。
-- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.4.0**，当前插件版本为 **1.5.0**。
+- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.4.1**，当前插件版本为 **1.5.1**。
 - **默认本地运行**：解析、索引与查询都在本机完成，不调用大模型、不需要账号；只有你主动查询的结果会交给助手。
 
 ## 环境要求
@@ -26,10 +26,10 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上 |
-| **Java** | Java 21+（供随包 JCodeIndex 3.4.0 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
+| **Java** | Java 21+（供随包 JCodeIndex 3.4.1 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件是可选方案，可在高级设置中通过 `nativePath` 指定；Java 21+ 开箱即用，推荐默认使用。设置卡片或「代码索引」页的运行时选择器提供 **下载原生版**，接入并校验了三个官方 3.2.0 归档（大小与 SHA-256 已核对）：Windows x64、Linux x64 与 macOS Apple Silicon，安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`。原生下载保持固定在 3.2.0，而随包核心是 3.4.0；也可从 [官方 v3.2.0 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.2.0) 获取。
+原生 GraalVM 可执行文件是可选方案，可在高级设置中通过 `nativePath` 指定；Java 21+ 开箱即用，推荐默认使用。设置卡片或「代码索引」页的运行时选择器提供 **下载原生版**，接入并校验了三个官方 3.2.0 归档（大小与 SHA-256 已核对）：Windows x64、Linux x64 与 macOS Apple Silicon，安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`。原生下载保持固定在 3.2.0，而随包核心是 3.4.1；也可从 [官方 v3.2.0 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.2.0) 获取。
 
 ## 安装
 
@@ -76,6 +76,8 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 
 核心 3.4.0 起，过期项目的自愈只调用核心控制面 `POST /v1/refresh`（可带 `{project}`），由核心按 `auto_refresh` 决定增量/全量、single-flight、冷却或需人工处理；插件不再自行安排 60s/2 次重试节奏、不强制全量 `/v1/reindex`，也不再传 `--no-auto-index-on-start`。显式「重建索引」仍请求强制全量重建。
 
+随包核心 3.4.1 修复了 #11（并发 SQLite 事务/忙锁、后台任务忙锁重试与相位提示）与 #12（写入或活动任务期间不再误报 `fresh`，`state`/`indexing`/`refreshing` 与 `job.status` 保持一致）；插件侧无需改动代码，仍以 `job.status` 终态判断完成，`stale` 且 `refreshing:true` 属正常刷新窗口，不应据此判失败或触发重建。
+
 ### 本地采用度量与对比实验（1.1.0）
 
 设置卡片新增 **本地采用度量** 面板与 **导出 JSON**（`metricsEnabled`，默认开，可关闭）。计数只存本机 `DSH_HOME/jcodeindex/metrics.json`（有界、离线：最多 200 个会话，待匹配窗口有上限）。按会话统计 JCodeIndex 工具调用与名称（core facade 与 full 工具都计入）、eager/on-demand 模式、提示后 3 轮内匹配 facade 调用转化、jcode 证据 3 轮内同文件原生 `read` 采纳、受跟踪 Java 目标上的原生 `grep`/`read` 对比，以及审计报告生成/打开与审计完成/失败。仅保存哈希会话键、工具名、计数与时间，不存源码、提示词、路径、查询或参数；关闭后停止采集和写入。「代码索引」页顶部的统计卡片同样显示本机累计的 **工具调用次数** 与 **召回文本字节**（按工具返回文本的原始字节估算，非 tokenizer 计数），读数来自同一份度量快照；关闭度量后仍显示关闭前的历史累计并注明。
@@ -90,7 +92,7 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 
 ### 省 token 路由与证据安全（1.3.0）
 
-核心 3.4.0 的 brief 默认 5 条 / 12 KB。结构性问题先用 facade：默认 brief 或 `summary_only:true` 取 `counts`/`answer`，再按需用 `limit`/`max_result_bytes`/`detail:"full"` 下钻；facade 已返回的证据不要再用 `grep`/`read` 重复读取，`verify[]` 只在索引不新鲜、`total==0` 或证据不足时运行。字面量或单文件搜索仍用原生 `grep`/`read`。结果带有 `index.fresh` 与 `index.negative_claim_safe`：任一不安全或正在刷新时，零结果与“未使用”结论不可靠。本地度量新增 `jcodeBytes`、`jcodeBytesByTool`、`summaryOnlyCalls` 与 `nativeFollowup`（jcode 调用后 3 次工具调用内的原生 `grep`/`read`）。
+核心 3.4.1 的 brief 默认 5 条 / 12 KB。结构性问题先用 facade：默认 brief 或 `summary_only:true` 取 `counts`/`answer`，再按需用 `limit`/`max_result_bytes`/`detail:"full"` 下钻；facade 已返回的证据不要再用 `grep`/`read` 重复读取，`verify[]` 只在索引不新鲜、`total==0` 或证据不足时运行。字面量或单文件搜索仍用原生 `grep`/`read`。结果带有 `index.fresh` 与 `index.negative_claim_safe`：任一不安全或正在刷新时，零结果与“未使用”结论不可靠。本地度量新增 `jcodeBytes`、`jcodeBytesByTool`、`summaryOnlyCalls` 与 `nativeFollowup`（jcode 调用后 3 次工具调用内的原生 `grep`/`read`）。
 
 ## 配置
 
