@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-26
 
 - **代码索引页统计卡片新增使用回馈**：`JCodeIndexPanelPage` 顶部统计卡片在原有工作区/就绪/索引中/过期/符号/文件/占用之外新增「工具调用次数」（`overview.metrics.totals.jcodeCalls`）与「召回文本字节」（`overview.metrics.totals.jcodeBytes`，经 `formatBytes` 展示），使用主色边框与数字突出。数据直接取自插件已在 overview 中返回的本机度量快照，不新增采集、不记录代码内容；`summarizeUsage(overview)` 纯函数在字段缺失或非法时返回 `null`（界面显示 `—`，不伪装成 0）；`metricsEnabled=false` 时插件仍返回历史快照，界面以 tooltip 说明这是关闭前的累计值。zh/en 文案（`panel.stat.usageCalls`/`usageBytes`/`usageHint`/`usageDisabledHint`）与 `test/client.test.mjs` 单测同步；README/README.zh.md 同步说明。
+- **代码索引页改为两个视图：项目与索引（默认）/ AI 使用统计**：原统计卡、项目筛选与列表/日志/维护按钮保持原样；新视图为 answer-first 采用度看板——顶部四张 KPI（工具调用次数、召回文本字节、摘要先行 `summary_only` 占比、结果采用率，各附会话/均次/证据采纳支撑说明），三张证据卡：JCodeIndex 调用 vs 原生 `grep`/`read` 份额堆叠条与精确图例（含原生跟随次数与分母范围脚注）、工具调用分布 Top 列表（次数、均字节、总字节、份额横条，其余见导出）、提示与路由（提示转化率、eager/on-demand 会话与调用分布、审计报告生成/打开）。页脚显示统计窗口与更新时间并提供导出 JSON；`metricsEnabled:false` 时明确标注为关闭前历史累计；无数据、旧快照、字段非法分别显示空态/`—`/原始计数兜底，不伪造 0。新增纯函数 `summarizeUsageDashboard(overview)` 并导出到 `__test`；CSS 全部使用 `--dsw-alias-*` 语义 token，保持不新增客户端依赖、不直接操作 DOM、不使用 `@media`。设计、指标口径与兼容性说明见 `docs/statistics-dashboard-design.md`。
+- **度量派生层（`lib/metrics.js`）**：在保留全部原有 `totals` 字段的前提下新增 `firstSeenAt`/`lastSeenAt`（会话首次/最近活跃时间）、`nativeTotal`、`nativeFollowupTotal`、`observedToolCalls`、`avgCallsPerSession`、`jcodeShare`、`summaryOnlyRate`、`nativeFollowupRate`、`toolUsage[]`（`{name, calls, bytes, callShare, bytesPerCall, byteShare}`，按调用次数降序）。均为已有计数器的纯派生，不新增采集字段、不记录代码/路径/查询/参数，存储结构不变，旧快照可直接读取；`jcodeShare` 的分母仅为已观测 JCodeIndex 调用 + 受跟踪 Java 工作区原生 `grep`/`read`，不是全局市场份额。
+- **版本、文档与门禁**：`package.json` 升至 1.5.0 并更新 description；`lib/runtime.js` 的 `NATIVE_USER_AGENT='dsh-jcodeindex/1.5.0'`（内置核心与原生托管版本仍分别为 3.4.0 / 3.2.0，不变）；`scripts/smoke.mjs` 客户端标识同步 1.5.0；`README.md`（保持 ≤12000 字符，更新 1.5.0 版本与 AI adoption dashboard 小节）、`README.zh.md`（新增「AI 采用度看板（1.5.0）」）、`docs/statistics-dashboard-design.md`（新增）与 `test/metrics.test.mjs`、`test/client.test.mjs`（新增派生/KPI 断言与渲染源码断言）同步；`test/runtime.test.mjs` 的 user-agent 期望同步。
+- **验证**：`npm test` **138** 项全部通过（`tests 138`、`pass 138`、`fail 0`，exit 0）；`node scripts/check-package.mjs` **152** 项全部通过（exit 0）；真实核心 `node scripts/smoke.mjs` 在 JDK 21.0.7 + 内置 3.4.0 JAR 上 exit 0。未在真实 DSH 桌面 UI 中目测新页签外观，视觉与交互回归以渲染函数、源码断言与完整测试为准。
 
 ## 1.4.0 — 2026-12-26
 

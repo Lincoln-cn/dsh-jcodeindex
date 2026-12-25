@@ -355,6 +355,23 @@ window.__ModuleLoader__.load({
       'panel.stat.usageCalls': '工具调用次数', 'panel.stat.usageBytes': '召回文本字节',
       'panel.stat.usageHint': '本机累计的 JCodeIndex 工具调用次数与工具返回文本字节（按原始文本估算，非 tokenizer 计数）；只统计调用元数据，不记录代码内容，也不上传。',
       'panel.stat.usageDisabledHint': '使用统计已关闭：以下为关闭前的历史累计值。',
+      'panel.tab.projects': '项目与索引', 'panel.tab.usage': 'AI 使用统计',
+      'usage.title': 'AI 采用度概览', 'usage.subtitle': '本机、离线、只统计调用元数据；不记录代码内容，也不上传。',
+      'usage.export': '导出 JSON', 'usage.disabled': '使用统计已关闭：以下为关闭前的历史累计值。',
+      'usage.kpi.calls': '工具调用次数', 'usage.kpi.callsSub': '{sessions} 个会话 · 每会话均 {avg} 次',
+      'usage.kpi.bytes': '召回文本字节', 'usage.kpi.bytesSub': '每次调用均 {perCall}',
+      'usage.kpi.summaryOnly': '摘要先行占比', 'usage.kpi.summaryOnlySub': 'summary_only 调用 {calls} 次',
+      'usage.kpi.adoption': '结果采用率', 'usage.kpi.adoptionSub': '证据文件被后续 read：{adopted} / {eligible}',
+      'usage.share.title': '索引工具 vs 原生检索', 'usage.share.subtitle': '仅统计被追踪工作区内观测到的调用',
+      'usage.share.jcode': 'JCodeIndex 调用', 'usage.share.native': '原生 grep / read', 'usage.share.grep': 'grep {n}', 'usage.share.read': 'read {n}',
+      'usage.share.jcodeShare': 'JCodeIndex 调用份额', 'usage.share.followup': 'JCodeIndex 调用后的原生跟随：grep {grep} · read {read}',
+      'usage.share.footnote': '原生 grep/read 只在被追踪的 Java 工作区计数，其他会话中的原生调用不在分母里；份额仅反映已观测范围。',
+      'usage.tools.title': '工具调用分布', 'usage.tools.empty': '尚无工具调用记录。', 'usage.tools.name': '工具', 'usage.tools.calls': '{n} 次', 'usage.tools.avgBytes': '{n} / 次', 'usage.tools.bytes': '{n}',
+      'usage.tools.more': '其余 {n} 个工具见导出 JSON',
+      'usage.signals.title': '提示与路由', 'usage.signals.hints': '提示转化率', 'usage.signals.hintsSub': '{converted} / {shown} 次提示在窗口内转为对应 facade 调用',
+      'usage.signals.mode': '加载模式分布', 'usage.signals.eager': 'eager 常驻', 'usage.signals.onDemand': 'on-demand 按需', 'usage.signals.sessions': '{n} 会话', 'usage.signals.calls': '{n} 次调用',
+      'usage.signals.audits': '一键审计：生成 {generated} 份报告 · 打开 {opened} 次', 'usage.signals.noAudits': '尚无审计报告记录',
+      'usage.note.retention': '统计窗口：保留最近 {sessions} 个会话 · 数据更新于 {time}', 'usage.unavailable': '尚无可展示的使用统计。',
       'panel.filter.all': '全部 {n}', 'panel.filter.ready': '已就绪 {n}', 'panel.filter.indexing': '索引中 {n}', 'panel.filter.stale': '已过期 {n}', 'panel.filter.unavailable': '不可用 {n}', 'panel.filter.unindexed': '未索引 {n}', 'panel.filter.error': '异常 {n}',
       'panel.filterEmpty': '此筛选下没有项目。',
       'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.stale': '已过期', 'panel.state.staleAst': 'AST 证据不完整', 'panel.state.unavailable': '实时状态不可用', 'panel.state.unknown': '新鲜度未知', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
@@ -420,6 +437,23 @@ window.__ModuleLoader__.load({
       'panel.stat.usageCalls': 'Tool calls', 'panel.stat.usageBytes': 'Recalled text bytes',
       'panel.stat.usageHint': 'Local lifetime JCodeIndex tool calls and tool-returned text bytes (raw text estimate, not a tokenizer count). Only call metadata is counted; no code content is recorded or uploaded.',
       'panel.stat.usageDisabledHint': 'Usage metrics are turned off: these are the historical totals from before they were disabled.',
+      'panel.tab.projects': 'Projects & index', 'panel.tab.usage': 'AI usage',
+      'usage.title': 'AI adoption overview', 'usage.subtitle': 'Local, offline metadata only; no code content is recorded or uploaded.',
+      'usage.export': 'Export JSON', 'usage.disabled': 'Usage metrics are off: these are the historical totals from before they were disabled.',
+      'usage.kpi.calls': 'Tool calls', 'usage.kpi.callsSub': '{sessions} sessions · {avg} per session',
+      'usage.kpi.bytes': 'Recalled text bytes', 'usage.kpi.bytesSub': '{perCall} per call',
+      'usage.kpi.summaryOnly': 'Counts-first share', 'usage.kpi.summaryOnlySub': '{calls} summary_only calls',
+      'usage.kpi.adoption': 'Result adoption', 'usage.kpi.adoptionSub': 'Evidence files read afterwards: {adopted} / {eligible}',
+      'usage.share.title': 'Index tools vs native search', 'usage.share.subtitle': 'Only calls observed in tracked workspaces are counted',
+      'usage.share.jcode': 'JCodeIndex calls', 'usage.share.native': 'Native grep / read', 'usage.share.grep': 'grep {n}', 'usage.share.read': 'read {n}',
+      'usage.share.jcodeShare': 'JCodeIndex share of observed calls', 'usage.share.followup': 'Native calls following JCodeIndex calls: grep {grep} · read {read}',
+      'usage.share.footnote': 'Native grep/read calls are only counted in tracked Java workspaces; native calls elsewhere are outside the denominator.',
+      'usage.tools.title': 'Calls by tool', 'usage.tools.empty': 'No tool calls recorded yet.', 'usage.tools.name': 'Tool', 'usage.tools.calls': '{n} calls', 'usage.tools.avgBytes': '{n} / call', 'usage.tools.bytes': '{n}',
+      'usage.tools.more': '{n} more tools in the JSON export',
+      'usage.signals.title': 'Hints & routing', 'usage.signals.hints': 'Hint conversion', 'usage.signals.hintsSub': '{converted} / {shown} hints turned into a matching facade call within the window',
+      'usage.signals.mode': 'Loading mode', 'usage.signals.eager': 'eager', 'usage.signals.onDemand': 'on-demand', 'usage.signals.sessions': '{n} sessions', 'usage.signals.calls': '{n} calls',
+      'usage.signals.audits': 'One-click audits: {generated} reports generated · {opened} opened', 'usage.signals.noAudits': 'No audit reports recorded yet',
+      'usage.note.retention': 'Window: last {sessions} sessions · updated {time}', 'usage.unavailable': 'No usage statistics to show yet.',
       'panel.filter.all': 'All {n}', 'panel.filter.ready': 'Ready {n}', 'panel.filter.indexing': 'Indexing {n}', 'panel.filter.stale': 'Stale {n}', 'panel.filter.unavailable': 'Unavailable {n}', 'panel.filter.unindexed': 'Not indexed {n}', 'panel.filter.error': 'Issues {n}',
       'panel.filterEmpty': 'No projects match this filter.',
       'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.stale': 'Stale', 'panel.state.staleAst': 'AST evidence incomplete', 'panel.state.unavailable': 'Live status unavailable', 'panel.state.unknown': 'Freshness unknown', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
@@ -1234,6 +1268,49 @@ window.__ModuleLoader__.load({
 .jci-index-stat-value { color: var(--dsw-alias-label-primary); font-size: 20px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
 .jci-index-stat-usage { border-color: var(--dsw-alias-state-business-primary); }
 .jci-index-stat-usage .jci-index-stat-value { color: var(--dsw-alias-state-business-primary); }
+.jci-index-tabs { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 11px; background: var(--dsw-alias-interactive-bg-hover); }
+.jci-index-tab { padding: 6px 14px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.jci-index-tab:hover { color: var(--dsw-alias-label-primary); }
+.jci-index-tab-on { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-settings-card-fill); color: var(--dsw-alias-label-primary); font-weight: 600; }
+.jci-usage { display: flex; flex-direction: column; gap: 14px; }
+.jci-usage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.jci-usage-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.jci-usage-sub { margin: 3px 0 0; color: var(--dsw-alias-label-tertiary); font-size: 12px; }
+.jci-usage-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(208px, 1fr)); gap: 10px; }
+.jci-usage-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-settings-card-fill); }
+.jci-usage-kpi-main { border-top: 2px solid var(--dsw-alias-state-business-primary); }
+.jci-usage-kpi-label { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-usage-kpi-value { color: var(--dsw-alias-label-primary); font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.jci-usage-kpi-main .jci-usage-kpi-value { color: var(--dsw-alias-state-business-primary); }
+.jci-usage-kpi-sub { color: var(--dsw-alias-label-secondary); font-size: 11.5px; line-height: 1.45; }
+.jci-usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; align-items: start; }
+.jci-usage-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-settings-card-fill); }
+.jci-usage-card-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.jci-usage-card-sub { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
+.jci-usage-sharebar { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--dsw-alias-interactive-bg-hover); }
+.jci-usage-sharebar-jcode { height: 100%; background: var(--dsw-alias-state-business-primary); }
+.jci-usage-sharebar-native { height: 100%; background: var(--dsw-alias-label-tertiary); opacity: 0.42; }
+.jci-usage-share-value { font-size: 24px; font-weight: 650; line-height: 1.25; letter-spacing: -0.02em; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.jci-usage-legend { display: flex; flex-wrap: wrap; gap: 5px 16px; margin: 0; padding: 0; list-style: none; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.jci-usage-swatch { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: currentColor; }
+.jci-usage-swatch-jcode { color: var(--dsw-alias-state-business-primary); }
+.jci-usage-swatch-native { color: var(--dsw-alias-label-tertiary); }
+.jci-usage-tools { display: flex; flex-direction: column; gap: 9px; }
+.jci-usage-toolrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; font-size: 12px; }
+.jci-usage-toolname { font-family: var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.jci-usage-toolmeta { color: var(--dsw-alias-label-secondary); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.jci-usage-bar { grid-column: 1 / -1; height: 7px; border-radius: 999px; background: var(--dsw-alias-interactive-bg-hover); overflow: hidden; }
+.jci-usage-bar > span { display: block; height: 100%; min-width: 2px; border-radius: 999px; background: var(--dsw-alias-state-business-primary); }
+.jci-usage-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.jci-usage-mode { display: flex; flex-direction: column; gap: 2px; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; }
+.jci-usage-mode-name { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
+.jci-usage-mode-main { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.jci-usage-mode-sub { font-size: 11.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.jci-usage-divider { height: 1px; margin: 2px 0; background: var(--dsw-alias-border-l1); }
+.jci-usage-signal-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; }
+.jci-usage-signal-label { color: var(--dsw-alias-label-secondary); }
+.jci-usage-signal-value { font-size: 18px; font-weight: 600; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; }
+.jci-usage-signal-sub { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
 .jci-index-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .jci-index-filter { padding: 5px 11px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
 .jci-index-filter:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
@@ -2645,6 +2722,93 @@ window.__ModuleLoader__.load({
         bytes: totals ? count(totals.jcodeBytes) : null,
       }
     }
+    // —— 使用统计页：把本机 metrics.totals 转成纯展示模型；旧版/缺字段一律降级为 null，不伪造 0 ——
+    function summarizeUsageDashboard(overview) {
+      const metrics = overview && typeof overview === 'object' && overview.metrics && typeof overview.metrics === 'object' ? overview.metrics : null
+      const totals = metrics && metrics.totals && typeof metrics.totals === 'object' ? metrics.totals : null
+      const count = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null)
+      const rate = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null)
+      const nonNegative = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
+      const ratio = (a, b) => (a != null && b != null && b > 0 ? a / b : null)
+      const disabled = !!metrics && metrics.enabled === false
+      const empty = {
+        disabled, available: false, calls: null, bytes: null, bytesPerCall: null, sessions: null, avgCallsPerSession: null,
+        summaryOnlyCalls: null, summaryOnlyRate: null,
+        native: { grep: null, read: null }, nativeTotal: null, observedToolCalls: null, jcodeShare: null,
+        nativeFollowup: { grep: null, read: null }, nativeFollowupTotal: null, nativeFollowupRate: null,
+        hintsShown: null, hintsConverted: null, hintConversionRate: null,
+        adoptionEligible: null, adoptionAdopted: null, adoptionRate: null,
+        byMode: null, tools: [], audits: null, retention: null,
+      }
+      if (!totals) return empty
+      const calls = count(totals.jcodeCalls)
+      const bytes = count(totals.jcodeBytes)
+      const sessions = count(totals.sessions)
+      const nativeGrep = count(totals.native && totals.native.grep)
+      const nativeRead = count(totals.native && totals.native.read)
+      const followupGrep = count(totals.nativeFollowup && totals.nativeFollowup.grep)
+      const followupRead = count(totals.nativeFollowup && totals.nativeFollowup.read)
+      const nativeTotal = count(totals.nativeTotal) != null ? count(totals.nativeTotal)
+        : (nativeGrep != null && nativeRead != null ? nativeGrep + nativeRead : null)
+      const followupTotal = count(totals.nativeFollowupTotal) != null ? count(totals.nativeFollowupTotal)
+        : (followupGrep != null && followupRead != null ? followupGrep + followupRead : null)
+      const observedToolCalls = count(totals.observedToolCalls) != null ? count(totals.observedToolCalls)
+        : (calls != null && nativeTotal != null ? calls + nativeTotal : null)
+      const summaryOnlyCalls = count(totals.summaryOnlyCalls)
+      const hintsShown = count(totals.hintsShown)
+      const hintsConverted = count(totals.hintsConverted)
+      const adoptionEligible = count(totals.adoptionEligible)
+      const adoptionAdopted = count(totals.adoptionAdopted)
+      const rawByTool = totals.jcodeByTool && typeof totals.jcodeByTool === 'object' ? totals.jcodeByTool : null
+      const rawBytesByTool = totals.jcodeBytesByTool && typeof totals.jcodeBytesByTool === 'object' ? totals.jcodeBytesByTool : null
+      const names = new Set()
+      if (Array.isArray(totals.toolUsage)) for (const row of totals.toolUsage) if (row && typeof row.name === 'string' && row.name.trim()) names.add(row.name)
+      if (rawByTool) for (const name of Object.keys(rawByTool)) names.add(name)
+      const tools = [...names].map((name) => {
+        const listed = Array.isArray(totals.toolUsage) ? totals.toolUsage.find((row) => row && row.name === name) : null
+        const callCount = count(listed && listed.calls) != null ? count(listed.calls) : count(rawByTool && rawByTool[name])
+        const byteCount = count(listed && listed.bytes) != null ? count(listed.bytes) : count(rawBytesByTool && rawBytesByTool[name])
+        return {
+          name,
+          calls: callCount,
+          bytes: byteCount == null ? (callCount != null ? 0 : null) : byteCount,
+          share: ratio(callCount, calls),
+          bytesPerCall: ratio(byteCount, callCount),
+        }
+      }).filter((row) => row.calls != null && row.calls > 0).sort((a, b) => b.calls - a.calls || (b.bytes || 0) - (a.bytes || 0) || a.name.localeCompare(b.name))
+      const modeOf = (name, fallbackKey) => {
+        const raw = totals.byMode && typeof totals.byMode === 'object' ? totals.byMode[name] : null
+        return {
+          sessions: count(raw && raw.sessions),
+          calls: count(raw && raw[fallbackKey]),
+        }
+      }
+      const byMode = totals.byMode && typeof totals.byMode === 'object'
+        ? { eager: modeOf('eager', 'jcodeCalls'), onDemand: modeOf('on-demand', 'jcodeCalls') }
+        : null
+      const rawAudits = metrics.audits && typeof metrics.audits === 'object' ? metrics.audits : null
+      const audits = rawAudits && ['reportsGenerated', 'reportsOpened', 'auditsCompleted', 'auditsFailed'].some((key) => count(rawAudits[key]) != null)
+        ? {
+            reportsGenerated: count(rawAudits.reportsGenerated), reportsOpened: count(rawAudits.reportsOpened),
+            auditsCompleted: count(rawAudits.auditsCompleted), auditsFailed: count(rawAudits.auditsFailed),
+          } : null
+      return {
+        disabled, available: true, calls, bytes, bytesPerCall: nonNegative(totals.jcodeBytesPerCall) != null ? nonNegative(totals.jcodeBytesPerCall) : ratio(bytes, calls),
+        sessions, avgCallsPerSession: nonNegative(totals.avgCallsPerSession) != null ? nonNegative(totals.avgCallsPerSession) : ratio(calls, sessions),
+        summaryOnlyCalls, summaryOnlyRate: rate(totals.summaryOnlyRate) != null ? rate(totals.summaryOnlyRate) : ratio(summaryOnlyCalls, calls),
+        native: { grep: nativeGrep, read: nativeRead }, nativeTotal, observedToolCalls,
+        jcodeShare: rate(totals.jcodeShare) != null ? rate(totals.jcodeShare) : ratio(calls, observedToolCalls),
+        nativeFollowup: { grep: followupGrep, read: followupRead }, nativeFollowupTotal: followupTotal,
+        nativeFollowupRate: rate(totals.nativeFollowupRate) != null ? rate(totals.nativeFollowupRate) : ratio(followupTotal, calls),
+        hintsShown, hintsConverted, hintConversionRate: rate(totals.hintConversionRate) != null ? rate(totals.hintConversionRate) : ratio(hintsConverted, hintsShown),
+        adoptionEligible, adoptionAdopted, adoptionRate: rate(totals.adoptionRate) != null ? rate(totals.adoptionRate) : ratio(adoptionAdopted, adoptionEligible),
+        byMode, tools, audits,
+        retention: {
+          maxSessions: count(metrics.retention && metrics.retention.max_sessions),
+          generatedAt: typeof metrics.generated_at === 'string' ? metrics.generated_at : '',
+        },
+      }
+    }
     function filterOverviewProjects(projects, filter) {
       const list = Array.isArray(projects) ? projects.filter(Boolean) : []
       if (filter === 'ready') return list.filter((p) => p && p.state === 'ready')
@@ -2788,6 +2952,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState('')
       const [notice, setNotice] = React.useState(null)
       const [filter, setFilter] = React.useState('all')
+      const [view, setView] = React.useState('projects')
       const [addOpen, setAddOpen] = React.useState(false)
       const [confirmRemove, setConfirmRemove] = React.useState(null)
       const [report, setReport] = React.useState(null)
@@ -2986,6 +3151,77 @@ window.__ModuleLoader__.load({
         ['panel.stat.usageCalls', usage.calls == null ? t('panel.unknown') : String(usage.calls)],
         ['panel.stat.usageBytes', usage.bytes == null ? t('panel.unknown') : formatBytes(usage.bytes)],
       ].map(([key, value]) => h('div', { key, className: `jci-index-stat${key.startsWith('panel.stat.usage') ? ' jci-index-stat-usage' : ''}`, title: key.startsWith('panel.stat.usage') ? usageTitle : undefined }, h('span', { className: 'jci-index-stat-label' }, t(key)), h('span', { className: 'jci-index-stat-value' }, value)))) : null
+
+      // —— AI 使用统计页：四个结论 KPI 在上，索引对比 / 工具分布 / 提示与路由三张证据卡在下 ——
+      const usageDashboard = summarizeUsageDashboard(overview)
+      const usageExport = overview && overview.metrics ? metricsExportLink(overview.metrics) : null
+      const unknown = t('panel.unknown')
+      const dashCount = (value) => (value == null ? unknown : String(value))
+      const dashRate = (value) => (value == null ? unknown : formatMetricsRate(value))
+      const dashAvg = (value) => (value == null ? unknown : (Math.round(value * 10) / 10).toFixed(1))
+      const perCallBytes = (value) => (value == null ? unknown : formatBytes(Math.round(value)))
+      const tabsNode = overview ? h('div', { className: 'jci-index-tabs', role: 'tablist', 'aria-label': t('panel.title') },
+        h('button', { type: 'button', role: 'tab', 'aria-selected': view === 'projects', className: `jci-index-tab${view === 'projects' ? ' jci-index-tab-on' : ''}`, onClick: () => setView('projects') }, t('panel.tab.projects')),
+        h('button', { type: 'button', role: 'tab', 'aria-selected': view === 'usage', className: `jci-index-tab${view === 'usage' ? ' jci-index-tab-on' : ''}`, onClick: () => setView('usage') }, t('panel.tab.usage')),
+      ) : null
+      let usageNode = null
+      if (overview) {
+        const ud = usageDashboard
+        const kpi = (key, value, sub, main) => h('div', { key, className: `jci-usage-kpi${main ? ' jci-usage-kpi-main' : ''}` },
+          h('span', { className: 'jci-usage-kpi-label' }, t(key)),
+          h('span', { className: 'jci-usage-kpi-value' }, value),
+          h('span', { className: 'jci-usage-kpi-sub' }, sub))
+        const kpis = h('div', { className: 'jci-usage-kpis' },
+          kpi('usage.kpi.calls', dashCount(ud.calls), t('usage.kpi.callsSub', { sessions: dashCount(ud.sessions), avg: dashAvg(ud.avgCallsPerSession) }), true),
+          kpi('usage.kpi.bytes', ud.bytes == null ? unknown : formatBytes(ud.bytes), t('usage.kpi.bytesSub', { perCall: perCallBytes(ud.bytesPerCall) }), false),
+          kpi('usage.kpi.summaryOnly', dashRate(ud.summaryOnlyRate), t('usage.kpi.summaryOnlySub', { calls: dashCount(ud.summaryOnlyCalls) }), false),
+          kpi('usage.kpi.adoption', dashRate(ud.adoptionRate), t('usage.kpi.adoptionSub', { adopted: dashCount(ud.adoptionAdopted), eligible: dashCount(ud.adoptionEligible) }), false))
+        const sharePct = ud.jcodeShare == null ? 0 : Math.max(0, Math.min(100, ud.jcodeShare * 100))
+        const shareCard = h('section', { className: 'jci-usage-card' },
+          h('div', null, h('h3', { className: 'jci-usage-card-title' }, t('usage.share.title')), h('p', { className: 'jci-usage-card-sub' }, t('usage.share.subtitle'))),
+          h('span', { className: 'jci-usage-share-value' }, dashRate(ud.jcodeShare)),
+          h('span', { className: 'jci-usage-card-sub' }, t('usage.share.jcodeShare')),
+          h('div', { className: 'jci-usage-sharebar', role: 'img', 'aria-label': `${t('usage.share.jcodeShare')} ${dashRate(ud.jcodeShare)}` },
+            h('span', { className: 'jci-usage-sharebar-jcode', style: { width: `${sharePct}%` } }),
+            h('span', { className: 'jci-usage-sharebar-native', style: { width: `${100 - sharePct}%` } })),
+          h('ul', { className: 'jci-usage-legend' },
+            h('li', null, h('span', { className: 'jci-usage-swatch jci-usage-swatch-jcode' }), `${t('usage.share.jcode')} ${dashCount(ud.calls)}`),
+            h('li', null, h('span', { className: 'jci-usage-swatch jci-usage-swatch-native' }), `${t('usage.share.native')} ${dashCount(ud.nativeTotal)}（${t('usage.share.grep', { n: dashCount(ud.native.grep) })} · ${t('usage.share.read', { n: dashCount(ud.native.read) })}）`)),
+          h('p', { className: 'jci-usage-card-sub' }, t('usage.share.followup', { grep: dashCount(ud.nativeFollowup.grep), read: dashCount(ud.nativeFollowup.read) })),
+          h('p', { className: 'jci-index-note' }, t('usage.share.footnote')))
+        const topTools = ud.tools.slice(0, 10)
+        const maxCalls = topTools.reduce((max, row) => Math.max(max, row.calls || 0), 1)
+        const toolsCard = h('section', { className: 'jci-usage-card' },
+          h('div', null, h('h3', { className: 'jci-usage-card-title' }, t('usage.tools.title')), h('p', { className: 'jci-usage-card-sub' }, `${t('usage.tools.name')} · ${dashCount(ud.tools.length)}`)),
+          topTools.length === 0 ? h('p', { className: 'jci-index-note' }, t('usage.tools.empty')) : h('div', { className: 'jci-usage-tools' }, ...topTools.map((row) => h('div', { key: row.name, className: 'jci-usage-toolrow' },
+            h('span', { className: 'jci-usage-toolname' }, row.name),
+            h('span', { className: 'jci-usage-toolmeta' }, `${t('usage.tools.calls', { n: row.calls })} · ${t('usage.tools.avgBytes', { n: perCallBytes(row.bytesPerCall) })} · ${t('usage.tools.bytes', { n: row.bytes == null ? unknown : formatBytes(row.bytes) })}`),
+            h('div', { className: 'jci-usage-bar', title: dashRate(row.share) }, h('span', { style: { width: `${Math.max(2, Math.round((row.calls / maxCalls) * 100))}%` } })),
+          ))),
+          ud.tools.length > topTools.length ? h('p', { className: 'jci-index-note' }, t('usage.tools.more', { n: ud.tools.length - topTools.length })) : null)
+        const modeBox = (key, value) => h('div', { key, className: 'jci-usage-mode' },
+          h('span', { className: 'jci-usage-mode-name' }, t(key)),
+          h('span', { className: 'jci-usage-mode-main' }, t('usage.signals.calls', { n: dashCount(value && value.calls) })),
+          h('span', { className: 'jci-usage-mode-sub' }, t('usage.signals.sessions', { n: dashCount(value && value.sessions) })))
+        const signalsCard = h('section', { className: 'jci-usage-card' },
+          h('h3', { className: 'jci-usage-card-title' }, t('usage.signals.title')),
+          h('div', { className: 'jci-usage-signal-row' }, h('span', { className: 'jci-usage-signal-label' }, t('usage.signals.hints')), h('span', { className: 'jci-usage-signal-value' }, dashRate(ud.hintConversionRate))),
+          h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.hintsSub', { converted: dashCount(ud.hintsConverted), shown: dashCount(ud.hintsShown) })),
+          h('div', { className: 'jci-usage-divider' }),
+          h('p', { className: 'jci-usage-card-sub' }, ud.audits ? t('usage.signals.audits', { generated: dashCount(ud.audits.reportsGenerated), opened: dashCount(ud.audits.reportsOpened) }) : t('usage.signals.noAudits')),
+          h('div', { className: 'jci-usage-divider' }),
+          h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.mode')),
+          h('div', { className: 'jci-usage-modes' }, ud.byMode ? [modeBox('usage.signals.eager', ud.byMode.eager), modeBox('usage.signals.onDemand', ud.byMode.onDemand)] : h('span', { className: 'jci-usage-signal-sub' }, unknown)))
+        usageNode = h('section', { className: 'jci-usage', 'aria-label': t('usage.title') },
+          ud.disabled ? h('div', { className: 'jci-index-banner jci-index-banner-warn', role: 'status' }, t('usage.disabled')) : null,
+          h('div', { className: 'jci-usage-head' },
+            h('div', null, h('h2', { className: 'jci-usage-title' }, t('usage.title')), h('p', { className: 'jci-usage-sub' }, t('usage.subtitle'))),
+            usageExport ? h('a', { className: 'jci-button jci-button-small jci-link-button', href: usageExport.href, download: usageExport.fileName, title: usageExport.fileName }, t('usage.export')) : null),
+          !ud.available
+            ? h('p', { className: 'jci-index-note' }, t('usage.unavailable'))
+            : h(React.Fragment, null, kpis, h('div', { className: 'jci-usage-grid' }, shareCard, toolsCard, signalsCard),
+                h('p', { className: 'jci-index-note' }, t('usage.note.retention', { sessions: dashCount(ud.retention && ud.retention.maxSessions), time: ud.retention && ud.retention.generatedAt ? (formatIndexTime(Date.parse(ud.retention.generatedAt)) || ud.retention.generatedAt) : unknown }))))
+      }
 
       const filterRow = projects.length > 0 ? h('div', { className: 'jci-index-filters', role: 'tablist', 'aria-label': t('panel.title') }, ...filterNames.map((name) => {
         const count = name === 'all' ? summary.total : summary[name]
@@ -3223,7 +3459,9 @@ window.__ModuleLoader__.load({
         serviceNode,
         error ? h('p', { className: 'jci-index-notice jci-index-notice-error', role: 'alert' }, t('panel.loadFailed', { message: error })) : null,
         notice ? h('p', { className: `jci-index-notice jci-index-notice-${notice.kind}`, role: notice.kind === 'error' ? 'alert' : 'status' }, notice.text) : null,
-        statsRow, body,
+        tabsNode,
+        view === 'usage' ? usageNode : statsRow,
+        view === 'usage' ? null : body,
         h('p', { className: 'jci-index-note' }, t('panel.footnote')),
         addDialog, removeDialog, reportDialog,
       )
@@ -3590,7 +3828,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, summarizeUsage, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
+    __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, summarizeUsage, summarizeUsageDashboard, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
     }
   },
 })

@@ -1190,3 +1190,82 @@ test('M4 facade：summary_only counts/verify 与 index.fresh/negative_claim_safe
   assert.equal(legacy.index.negativeClaimSafe, null)
   assert.equal(legacy.verbose, false)
 })
+
+test('使用统计页派生模型：采用度 KPI、索引份额与工具分布只由已有计数器推导', () => {
+  const { summarizeUsageDashboard, formatMetricsRate } = loadClient().mod.__test
+  const empty = summarizeUsageDashboard(null)
+  assert.equal(empty.available, false)
+  assert.equal(empty.calls, null)
+  assert.equal(empty.jcodeShare, null)
+  assert.deepEqual(empty.tools, [])
+  assert.equal(empty.byMode, null)
+
+  const dash = summarizeUsageDashboard({
+    metrics: {
+      enabled: true, generated_at: '2026-12-26T00:00:00Z',
+      retention: { max_sessions: 200 },
+      audits: { reportsGenerated: 2, reportsOpened: 1, auditsCompleted: 1, auditsFailed: 0 },
+      totals: {
+        sessions: 2, jcodeCalls: 10, jcodeBytes: 1000, jcodeBytesPerCall: 100, summaryOnlyCalls: 2,
+        hintsShown: 4, hintsConverted: 1, hintConversionRate: 0.25,
+        adoptionEligible: 4, adoptionAdopted: 1, adoptionRate: 0.25,
+        native: { grep: 2, read: 3 }, nativeFollowup: { grep: 1, read: 2 },
+        jcodeByTool: { jcode_impact: 6, jcode_routes: 4 }, jcodeBytesByTool: { jcode_impact: 700, jcode_routes: 300 },
+        byMode: { eager: { sessions: 1, jcodeCalls: 7 }, 'on-demand': { sessions: 1, jcodeCalls: 3 } },
+      },
+    },
+  })
+  assert.equal(dash.available, true)
+  assert.equal(dash.calls, 10)
+  assert.equal(dash.bytes, 1000)
+  assert.equal(dash.bytesPerCall, 100)
+  assert.equal(dash.avgCallsPerSession, 5)
+  assert.equal(dash.summaryOnlyCalls, 2)
+  assert.equal(dash.summaryOnlyRate, 0.2)
+  assert.equal(dash.nativeTotal, 5)
+  assert.equal(dash.observedToolCalls, 15)
+  assert.equal(dash.jcodeShare, 10 / 15)
+  assert.equal(dash.nativeFollowupTotal, 3)
+  assert.equal(dash.nativeFollowupRate, 0.3)
+  assert.equal(dash.hintConversionRate, 0.25)
+  assert.equal(dash.adoptionEligible, 4)
+  assert.equal(dash.adoptionAdopted, 1)
+  assert.equal(dash.adoptionRate, 0.25)
+  assert.deepEqual(dash.byMode, { eager: { sessions: 1, calls: 7 }, onDemand: { sessions: 1, calls: 3 } })
+  assert.equal(dash.tools.length, 2)
+  assert.equal(dash.tools[0].name, 'jcode_impact')
+  assert.equal(dash.tools[0].calls, 6)
+  assert.equal(dash.tools[0].share, 0.6)
+  assert.equal(dash.tools[0].bytes, 700)
+  assert.equal(dash.tools[0].bytesPerCall, 700 / 6)
+  assert.equal(dash.retention.maxSessions, 200)
+  assert.equal(dash.audits.reportsGenerated, 2)
+  assert.equal(dash.disabled, false)
+
+  // 旧版 totals（没有新派生字段）也能算出来；未知的保持 null，不伪造 0。
+  const legacy = summarizeUsageDashboard({ metrics: { enabled: false, totals: { sessions: 1, jcodeCalls: 2, jcodeBytes: 40, jcodeByTool: { jcode_audit: 2 }, native: { grep: 1, read: 1 } } } })
+  assert.equal(legacy.available, true)
+  assert.equal(legacy.disabled, true)
+  assert.equal(legacy.bytesPerCall, 20)
+  assert.equal(legacy.jcodeShare, 0.5)
+  assert.equal(legacy.nativeTotal, 2)
+  assert.equal(legacy.tools[0].name, 'jcode_audit')
+  assert.equal(legacy.tools[0].share, 1)
+  assert.equal(legacy.adoptionRate, null)
+  assert.equal(legacy.summaryOnlyRate, null)
+  assert.equal(legacy.nativeFollowupRate, null)
+  // 非法值不得变成貌似可信的数字。
+  const bad = summarizeUsageDashboard({ metrics: { totals: { jcodeCalls: '12', jcodeBytes: -1, jcodeByTool: { x: '3' } } } })
+  assert.equal(bad.calls, null)
+  assert.equal(bad.bytes, null)
+  assert.deepEqual(bad.tools, [])
+  assert.equal(bad.jcodeShare, null)
+  // 格式化：0.256→26%，非有限值为破折号。
+  assert.equal(formatMetricsRate(0.256), '25.6%')
+  assert.equal(formatMetricsRate(null), '—')
+
+  // 页面确实接入两个视图与以下渲染节点（防止只加模型不渲染）。
+  for (const needle of ['summarizeUsageDashboard(overview)', 'usage.title', 'usage.kpi.calls', 'usage.kpi.adoption', 'usage.share.jcode', "view === 'usage' ? usageNode : statsRow", 'jci-index-tabs', 'jci-usage-kpis']) {
+    assert.equal(SOURCE.includes(needle), true, `client.js 应包含 ${needle}`)
+  }
+})

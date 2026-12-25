@@ -157,7 +157,7 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.4.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.5.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
@@ -1188,7 +1188,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.4.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.5.0' },
       }, 8000)
     } catch (error) {
       startError = error

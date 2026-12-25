@@ -82,6 +82,20 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     assert.equal(snap.totals.adoptionAdopted, 0)
     assert.equal(snap.totals.adoptionRate, 0)
     assert.deepEqual(snap.totals.byMode, { eager: { sessions: 1, jcodeCalls: 5 }, 'on-demand': { sessions: 1, jcodeCalls: 3 } })
+    // —— 采用度派生视图：只由已有计数器推导 ——
+    assert.equal(snap.totals.nativeTotal, 2)
+    assert.equal(snap.totals.observedToolCalls, 10)
+    assert.equal(snap.totals.jcodeShare, 0.8)
+    assert.equal(snap.totals.avgCallsPerSession, 4)
+    assert.equal(snap.totals.summaryOnlyRate, 0)
+    assert.equal(snap.totals.nativeFollowupTotal, 2)
+    assert.equal(snap.totals.nativeFollowupRate, 2 / 8)
+    assert.equal(snap.totals.toolUsage[0].name, 'jcode_impact')
+    assert.equal(snap.totals.toolUsage[0].calls, 3)
+    assert.equal(snap.totals.toolUsage[0].callShare, 3 / 8)
+    assert.equal(snap.totals.toolUsage[0].bytesPerCall, snap.totals.jcodeBytesByTool.jcode_impact / 3)
+    assert.equal(typeof snap.totals.firstSeenAt, 'number')
+    assert.equal(typeof snap.totals.lastSeenAt, 'number')
     assert.deepEqual(snap.audits, { reportsGenerated: 2, reportsOpened: 1, auditsCompleted: 1, auditsFailed: 1 })
 
     // 会话以哈希键出现，原始 session id、仓库根路径、代码内容均不出现在导出与磁盘文件中。
