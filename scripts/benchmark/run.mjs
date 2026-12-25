@@ -74,7 +74,7 @@ async function listTools(profile, javaPath, tempRoot) {
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
   })
   try {
-    await request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'jcodeindex-m3-benchmark', version: '1.1.0' } })
+      await request('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'jcodeindex-benchmark', version: '1.3.0' } })
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
     const response = await request('tools/list', {})
     if (!response.result || !Array.isArray(response.result.tools)) throw new Error(`tools/list failed (${profile}): ${JSON.stringify(response.error ?? response)}`)

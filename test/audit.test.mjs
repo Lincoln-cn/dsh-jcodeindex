@@ -43,7 +43,7 @@ function setup(t, options = {}) {
     env: {}, cwd: dir, platform: process.platform, arch: process.arch, homeDir: dir, dshHome: join(dir, '.dsh'),
     probe: () => ({ ok: true, version: '21.0.8', major: 21, reason: '' }),
     spawn, runtimeManager: { snapshot: () => ({ phase: 'idle' }), cancel: () => {} },
-    coreClient: { overview: async () => ({ version: '3.2.0', projects: [] }) },
+    coreClient: { overview: async () => ({ version: '3.3.0', projects: [] }) },
     controlReadyTimeoutMs: 50,
     ...options.centerOptions,
   })
@@ -99,7 +99,7 @@ test('audit starts the core CLI in the background with both formats, parses its 
   const jsonContent = JSON.stringify({
     report_schema_version: 1,
     kind: 'dead-code',
-    metadata: { tool_version: '3.2.0', index: { state: 'fresh', detection: 'git_commit_and_mtime' } },
+    metadata: { tool_version: '3.3.0', index: { state: 'fresh', detection: 'git_commit_and_mtime' } },
     summary: { findings_total: 3, by_type: { dead_code: 2, dead_code_uncertain: 1 } },
   })
   writeFileSync(join(reportDir, jsonName), jsonContent)

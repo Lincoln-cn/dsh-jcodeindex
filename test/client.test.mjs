@@ -1096,3 +1096,74 @@ test('M3 配置字段与本地度量导出：metricsEnabled 默认值/显式关�
   const emptyLink = metricsExportLink(null)
   assert.equal(emptyLink.fileName, 'jcodeindex-metrics-export.json')
 })
+
+test('M4 facade：summary_only counts/verify 与 index.fresh/negative_claim_safe 安全标记', () => {
+  const recordingReact = {
+    ...fakeReact,
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+  }
+  const { mod } = loadClient(recordingReact)
+  const { parseFacadePayload, summarizeFacadeCounts, JCodeIndexFacadeView: View } = mod.__test
+  const wire = 'mcp__jcodeindex__jcode_impact'
+  const hasClass = (node, cls) => {
+    if (!node || typeof node !== 'object') return false
+    if (Array.isArray(node)) return node.some((item) => hasClass(item, cls))
+    if (node.props && typeof node.props.className === 'string' && node.props.className.split(/\s+/).includes(cls)) return true
+    return hasClass(node.children, cls)
+  }
+  const t = (key) => ({
+    'view.title': 'JCodeIndex', 'view.counts': '计数', 'view.verify': '建议核实', 'view.negativeUnsafe': '零结果与未使用结论不可靠，请核实。',
+    'view.indexNoticeStale': '索引已过期提示', 'view.index': '索引', 'view.report': '摘要', 'view.raw': '原始 JSON',
+  }[key] || key)
+  const counts = {
+    total: 15, returned: 5, has_more: true,
+    summary: { exact_count: 12, ambiguous_count: 3, uncertain_total: 'n/a' },
+    pagination: { total: 15, returned: 5, offset: 0, limit: 5, has_more: true, next_offset: 5 },
+  }
+  const summaryOnly = {
+    answer: '找到 15 条引用（用 next.cursor 继续）。',
+    counts,
+    verify: ["git grep -n -F 'helper'", 'read src/main/java/com/example/Demo.java:12'],
+    next: { cursor: 'cursor-page-2' },
+    index: { state: 'stale', refreshing: true, fresh: false, negative_claim_safe: false, committed_line: '索引对应提交 abc（过期）' },
+    truncated: true,
+  }
+  const parsed = parseFacadePayload(JSON.stringify(summaryOnly))
+  assert.equal(parsed.kind, 'envelope')
+  assert.equal(parsed.verbose, false, '3.3 brief 的 counts/verify 不应当被误判为 verbose 平铺字段')
+  assert.equal(parsed.report, undefined)
+  assert.deepEqual(parsed.evidence, [])
+  assert.equal(parsed.counts.total, 15)
+  assert.equal(parsed.counts.returned, 5)
+  assert.equal(parsed.counts.hasMore, true)
+  assert.equal(parsed.counts.summary.exact_count, 12)
+  assert.deepEqual(parsed.verify, summaryOnly.verify)
+  assert.equal(parsed.nextCursor, 'cursor-page-2')
+  assert.equal(parsed.index.fresh, false)
+  assert.equal(parsed.index.negativeClaimSafe, false)
+  assert.deepEqual(summarizeFacadeCounts(parsed.counts), [
+    { label: 'total', value: '15' }, { label: 'returned', value: '5' }, { label: 'offset', value: '0' }, { label: 'limit', value: '5' },
+    { label: 'next_offset', value: '5' }, { label: 'has_more', value: 'true' }, { label: 'exact_count', value: '12' }, { label: 'ambiguous_count', value: '3' }, { label: 'uncertain_total', value: 'n/a' },
+  ])
+  const tree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(summaryOnly) }] } })
+  const json = JSON.stringify(tree)
+  for (const token of [summaryOnly.answer, '计数', 'total=15', 'returned=5', 'has_more=true', 'exact_count=12', 'ambiguous_count=3', '建议核实', "git grep -n -F 'helper'", 'read src/main/java/com/example/Demo.java:12', 'cursor-page-2', '零结果与未使用结论不可靠']) {
+    assert.ok(json.includes(token), `summary_only 卡片应包含 ${token}`)
+  }
+  assert.equal(hasClass(tree, 'jci-fv-notice'), true)
+
+  const fresh = { ...summaryOnly, verify: [], next: null, truncated: false, index: { state: 'fresh', refreshing: false, fresh: true, negative_claim_safe: true, committed_line: '一致' } }
+  const freshParsed = parseFacadePayload(JSON.stringify(fresh))
+  assert.equal(freshParsed.index.fresh, true)
+  assert.equal(freshParsed.index.negativeClaimSafe, true)
+  assert.deepEqual(freshParsed.verify, [])
+  const freshTree = View({ phase: 'result', toolName: wire, t, block: { kind: 'tool-result', content: [{ type: 'text', text: JSON.stringify(fresh) }] } })
+  assert.equal(hasClass(freshTree, 'jci-fv-notice'), false)
+  assert.equal(JSON.stringify(freshTree).includes('零结果与未使用结论不可靠'), false)
+  assert.equal(JSON.stringify(freshTree).includes('建议核实'), false)
+  // 3.2 旧 brief 没有新布尔时保持未知（null），不误报否定性告警。
+  const legacy = parseFacadePayload(JSON.stringify({ answer: 'x', evidence: [], next: null, index: { state: 'fresh', refreshing: false }, truncated: false, report: {} }))
+  assert.equal(legacy.index.fresh, null)
+  assert.equal(legacy.index.negativeClaimSafe, null)
+  assert.equal(legacy.verbose, false)
+})

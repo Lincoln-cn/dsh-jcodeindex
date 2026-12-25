@@ -103,8 +103,9 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     assert.equal(alpha.hintsConverted, 1)
     assert.equal(snap.sessions[0].session, sessionMetricKey('secret-session-alpha')) // 最近一次提示后 alpha 的 lastSeenAt 最新
     assert.deepEqual(Object.keys(snap.sessions[0]).sort(), [
-      'adoptionAdopted', 'adoptionEligible', 'firstSeenAt', 'hintsConverted', 'hintsShown', 'jcodeCalls',
-      'jcodeTools', 'lastSeenAt', 'native', 'session', 'toolLoading', 'toolProfile',
+      'adoptionAdopted', 'adoptionEligible', 'firstSeenAt', 'hintsConverted', 'hintsShown', 'jcodeBytes',
+      'jcodeBytesByTool', 'jcodeCalls', 'jcodeTools', 'lastSeenAt', 'native', 'nativeFollowup',
+      'session', 'summaryOnlyCalls', 'toolLoading', 'toolProfile',
     ])
 
     // 新实例从磁盘恢复同样的聚合。
@@ -112,6 +113,66 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     assert.deepEqual(reloaded.totals, snap.totals)
     assert.deepEqual(reloaded.audits, snap.audits)
     assert.equal(reloaded.sessions.length, 2)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('metrics：结果体积按 UTF-8 字节计数、summary_only 与最近 3 次调用内的原生跟进；只落盘计数不含正文', () => {
+  const dir = freshDir()
+  const file = join(dir, 'metrics.json')
+  try {
+    let now = 1_760_000_000_000
+    const store = createMetricsStore({ filePath: file, now: () => now })
+    const a = makeAgent('bytes-followup-session')
+    const text = '结果：引用 3 条\nsecret-token-绝不可落盘'
+    const bytes = Buffer.byteLength(text, 'utf8')
+    const g1 = {}
+    store.observe(step(a, FACADE('jcode_impact'), { name: 'secret-symbol' }, g1), { content: [{ type: 'text', text }] }, { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' })
+    store.observe(step(a, FACADE('jcode_impact'), { name: 'x' }, g1), { content: [{ type: 'text', text: 'ab' }, { type: 'text', text: '中文' }] }, { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' })
+    const r = (n, extra = {}) => ({ callId: `c-${n}`, rootCallId: `c-${n}`, name: 'read', arguments: { file_path: 'src/Foo.java' }, agent: a, toolStep: {}, ...extra })
+    // 原生 read 紧跟 2 次 jcode 调用（窗口内）：计 1 次跟进。
+    store.observe(r(1), { value: { lines: [] } }, { tracked: true, root: ROOT })
+    // 紧接着的 read：最近 3 次（含两条 jcode）仍有 jcode：再计 1。
+    store.observe(r(2), { value: { lines: [] } }, { tracked: true, root: ROOT })
+    // 再一条 grep：窗口仍含 jcode（jcode, read, read）：计 grep 跟进 1。
+    store.observe({ ...r(3), name: 'grep', arguments: { pattern: 'x' } }, { value: { matches: [] } }, { tracked: true, root: ROOT })
+    // 再过 3 次 native 后 jcode 已滑出窗口：不跟进。
+    store.observe(r(4), { value: {} }, { tracked: true, root: ROOT })
+    store.observe(r(5), { value: {} }, { tracked: true, root: ROOT })
+    store.observe(r(6), { value: {} }, { tracked: true, root: ROOT })
+    store.observe(r(7), { value: {} }, { tracked: true, root: ROOT })
+    assert.equal(store.observe(r(8), { value: {} }, { tracked: false, root: ROOT }), null) // 非目标仓不计
+    // summary_only:true（对象/JSON 字符串两种入参）计入 summaryOnlyCalls；full 底层工具也计体积。
+    store.observe(step(a, FACADE('jcode_audit'), { mode: 'all', summary_only: true }), { content: [{ type: 'text', text: 'x' }] }, { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' })
+    store.observe(step(a, FACADE('jcode_routes'), { summary_only: true }), { content: [{ type: 'text', text: 'y' }] }, { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' })
+    store.observe(step(a, 'mcp__jcodeindex__find_symbol', '{"name":"z","summary_only":true}'), { content: [{ type: 'text', text: 'z' }] }, { tracked: true, root: ROOT, toolProfile: 'full', toolLoading: 'full' })
+    store.observe(step(a, FACADE('jcode_impact'), { summary_only: false }), { content: [{ type: 'text', text: 'zz' }] }, { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' })
+    const snap = store.snapshot()
+    const s = snap.sessions.find((row) => row.session === sessionMetricKey('bytes-followup-session'))
+    assert.equal(s.jcodeBytes, bytes + Buffer.byteLength('ab\n中文') + 1 + 1 + 1 + 2)
+    assert.deepEqual(s.jcodeBytesByTool, {
+      jcode_impact: bytes + Buffer.byteLength('ab\n中文') + 2,
+      jcode_audit: 1,
+      jcode_routes: 1,
+      find_symbol: 1,
+    })
+    assert.equal(s.summaryOnlyCalls, 3)
+    assert.equal(s.jcodeCalls, 6)
+    assert.deepEqual(s.native, { grep: 1, read: 6 })
+    assert.deepEqual(s.nativeFollowup, { grep: 1, read: 2 })
+    assert.deepEqual(snap.totals.nativeFollowup, { grep: 1, read: 2 })
+    assert.equal(snap.totals.jcodeBytes, s.jcodeBytes)
+    assert.equal(snap.totals.jcodeBytesPerCall, s.jcodeBytes / 6)
+    assert.deepEqual(snap.totals.jcodeBytesByTool, s.jcodeBytesByTool)
+    assert.equal(snap.totals.summaryOnlyCalls, 3)
+    const persisted = readFileSync(file, 'utf8')
+    for (const leaked of ['secret-token-绝不可落盘', 'secret-symbol', 'bytes-followup-session', 'src/Foo.java']) {
+      assert.equal(persisted.includes(leaked), false)
+      assert.equal(JSON.stringify(snap).includes(leaked), false)
+    }
+    // 重新加载后一致。
+    assert.deepEqual(createMetricsStore({ filePath: file, now: () => now }).snapshot().totals, snap.totals)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

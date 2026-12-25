@@ -1,15 +1,15 @@
-# JCodeIndex 完整参考手册（插件 1.1.0 · 核心 3.2.0）
+# JCodeIndex 完整参考手册（插件 1.3.0 · 核心 3.3.0）
 
 > 这是随包技能 `skills/jcodeindex/SKILL.md` 的完整参考，保留全部 32/34 个底层工具的详细用法、证据语义、边界与专项审计流程。
 > 3.0.0 起默认 `tool_profile: core`：只暴露 6 个任务型 facade（`jcode_impact`/`jcode_routes`/`jcode_beans`/`jcode_config`/`jcode_audit`/`jcode_index`），返回 answer-first 的 brief 信封；
 > 上面的精简技能说明了如何选 facade、翻页与读证据。要直接调用本手册中的底层工具（如 `find_symbol`、`audit_config_tree`），需由用户在设置中把 `toolProfile` 切到 `full`（工具加载默认回到 `on-demand`，先调用 `mcp__jcodeindex__load_tools`）。
-> core 档下也可通过 facade 的 `verbose:true` / `detail:"full"` 拿到同等完整平铺字段。facade 的 brief 信封带 `answer`、`evidence`、`next`、`index`、`truncated` 与 `report`；翻页时把 `next.cursor` 原样回传同一 facade 且查询参数不变，末页 `next` 为 `null`。索引格式仍为 4，AST 证据版本 `"1"`，底层工具契约与 2.9.0 一致。
+> core 档下也可通过 facade 的 `verbose:true` / `detail:"full"` 拿到同等完整平铺字段。facade 的 brief 信封带 `answer`、`evidence`、`verify`、`next`、`index`、`truncated` 与 `report`；`summary_only:true` 只返回 `answer`、`counts`、`verify`、`next`、`index`、`truncated`。翻页时把 `next.cursor` 原样回传同一 facade 且查询参数不变，末页 `next` 为 `null`。索引格式仍为 4，AST 证据版本 `"1"`；3.3.0 的 core 档 brief 默认 5 条 / 12 KB，并带 `index.fresh` / `index.negative_claim_safe`（见二·十一节）。
 
 ---
 
 # JCodeIndex 代码索引使用指南
 
-JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。本参考手册随插件 1.1.0 发布，对应核心 **3.2.0**（内置官方 3.2.0 jar；运行时优先 Java 21+）；`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段需要 2.7.0+；本插件未接入官方原生包的已校验托管下载，用 Java）。索引来自本地源码解析，不调用大模型。2.7.0 的新契约：新增 **`audit_config_tree`**（单项目注册 **32** 个工具、多项目 **34** 个；核心自动注入公共输出参数，经 OutputShaper 整形的列表工具 25→26）；`detect_dead_code` 新增 `export` 输出参数，并始终返回 `framework_usage[]` 与 `read_write_asymmetry[]`，提供逐候选 `confidence_reason`/`verify_commands` 与 `evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test`；普通查询工具结果顶层带 `index_commit_line`；`index_status`/`health` 新增工作区摘要字段与 `worktree_changed` 过期判定；默认 `index_non_java_sources=false`、默认排除 `innerdoc/tmp/temp/.tmp`。索引格式仍为 4、AST 证据版本仍为 `"1"`；升级只需替换 JAR，已有格式 4 索引可直接查询，但建议完整 `reindex` 一次以写入新的工作区摘要元数据并按新的默认范围清理已排除文件。**2.8.0 是纯修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 工具 schema、响应字段与配置项均无新增；2.7.0 的格式 4 索引无需重建，只修复了依赖/配置查询语义、分页和参数校验（见二·七节）。**2.9.0 也是修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 公共输出参数、工具 schema、响应字段与配置项均不变；新增 `find_dependencies` 的 `dep_type:"IVY"` 静态解析 Ant/Ivy（`ivy.xml`、`build.xml`）与可选 `notice`，并修复 YAML/`.properties`/`.env` 配置解析（见二·八节）。已有格式 4 索引可直接升级查询，无需迁移；项目使用 Ant/Ivy 或受影响的配置文件时，建议重新 `reindex` 纳入新的依赖与配置解析结果。
+JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置 MCP 服务器 `jcodeindex` 的形式提供。本参考手册随插件 1.3.0 发布，对应核心 **3.3.0**（内置官方 3.3.0 jar；运行时优先 Java 21+）。`runtimeMode`: `auto` / `java` / `native`，GraalVM 原生需 2.2.0+ 的可执行文件（完整新字段需要 2.7.0+）；根级 `metricsEnabled` 与原生下载状态见下文。索引来自本地源码解析，不调用大模型。2.7.0 的新契约：新增 **`audit_config_tree`**（单项目注册 **32** 个工具、多项目 **34** 个；核心自动注入公共输出参数，经 OutputShaper 整形的列表工具 25→26）；`detect_dead_code` 新增 `export` 输出参数，并始终返回 `framework_usage[]` 与 `read_write_asymmetry[]`，提供逐候选 `confidence_reason`/`verify_commands` 与 `evidence.prod_refs`/`evidence.test_refs`/`evidence.last_test`；普通查询工具结果顶层带 `index_commit_line`；`index_status`/`health` 新增工作区摘要字段与 `worktree_changed` 过期判定；默认 `index_non_java_sources=false`、默认排除 `innerdoc/tmp/temp/.tmp`。索引格式仍为 4、AST 证据版本仍为 `"1"`；升级只需替换 JAR，已有格式 4 索引可直接查询，但建议完整 `reindex` 一次以写入新的工作区摘要元数据并按新的默认范围清理已排除文件。**2.8.0 是纯修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 工具 schema、响应字段与配置项均无新增；2.7.0 的格式 4 索引无需重建，只修复了依赖/配置查询语义、分页和参数校验（见二·七节）。**2.9.0 也是修复版**：工具仍为单项目 32 个、多项目 34 个（经 OutputShaper 整形的列表工具 26 个），索引格式仍为 4、AST 证据版本仍为 `"1"`，MCP 公共输出参数、工具 schema、响应字段与配置项均不变；新增 `find_dependencies` 的 `dep_type:"IVY"` 静态解析 Ant/Ivy（`ivy.xml`、`build.xml`）与可选 `notice`，并修复 YAML/`.properties`/`.env` 配置解析（见二·八节）。已有格式 4 索引可直接升级查询，无需迁移；项目使用 Ant/Ivy 或受影响的配置文件时，建议重新 `reindex` 纳入新的依赖与配置解析结果。
 
 ## 一、先确认工具可用
 
@@ -20,7 +20,7 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 
 - **工作区**：推荐用户在左侧「代码索引」面板添加工作区，或在 DSH 工作区目录右键启用，或在设置卡片勾选；无需手动填写 `projectRoot`。DSH 已登记但尚未跟踪的工作区可在面板里勾选，添加会写入插件 `projects` 并自动提交索引。移除只取消跟踪，不删 `.jindexer`。多项目时绝大多数工具接受 `project`，不传用默认项目。
 - **独立面板**：左侧栏「代码索引」展示每个项目真实状态（已就绪/已过期/AST 证据不完整/不可用/未知/索引中/空白/失败）、符号/文件/引用/代码块、上次索引时间、实际阶段、已用时与日志；还展示存储明细（主库、WAL、SHM、物理总占用、空闲页估算）与 WAL 收尾维护记录。只有核心确认新鲜可读的索引计入就绪统计和符号/文件总数；过期/不可用/未知不能当成就绪。**2.6.3 起**，`state:"stale"` 且 `detection` 为 `ast_usage_missing` / `ast_usage_incomplete`（或 `ast_usage_complete:false`）的项目会显示为「AST 证据不完整」，面板明确提示其引用结果与死代码结论不可信、空引用结果不能当作没有引用。索引任务 `succeeded` 但带 `warnings`/`errors` 或 `ast_usage_pending_files` 时，面板仍显示成功态并给出可展开的告警、Java 解析错误与待重试文件明细，**告警不是任务失败**。**2.7.0 起**，面板在就绪信息区还展示核心结果附带的 `index_commit_line`，并在同一 `HEAD` 但工作区脏文件摘要变化（`state:"stale"`、`detection:"worktree_changed"`）时提示已有未提交/未索引改动，同时给出建索引时与当前的脏文件数（`indexed_worktree_dirty_files`/`current_worktree_dirty_files`，非 git 或空索引时为 `null`）。面板可在无核心时显示「服务不可用」；核心可回退旧版 CLI 时显示降级说明。任务离开面板继续，同项目已有任务会复用。
-- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。上游 v3.1.0 Release 已发布且官方 fat-jar 已随插件 1.0.0 内置，但本插件版本仍未接入原生可执行文件的校验值与托管下载，设置里的下载按钮呈禁用说明，不要声称已下载或可用；优先让用户安装/指定 Java 21+，或指定已有的兼容 `nativePath`。
+- **运行时**：`runtimeMode` 默认 `auto`（先 Java 21+，再兼容原生）；`java`/`native` 只用对应项。`nativePath` 需是可执行且版本 ≥ 2.2.0 的原生 `jindexer`；2.1.1 原生版没有控制面，会被拒绝。插件 1.2.0 起支持校验并托管下载三个官方 3.2.0 原生归档（Windows x64、Linux x64、macOS Apple Silicon，安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`）；**原生下载保持固定在 3.2.0，而随包核心已升级到 3.3.0**，二者版本独立。优先让用户使用 Java 21+，或指定已有的兼容 `nativePath`；托管原生仅作为可选下载。
 
 ## 二、推荐工作顺序
 
@@ -89,6 +89,17 @@ JCodeIndex 是本地 Java 代码索引器，由 `dsh-jcodeindex` 插件以内置
 - **默认值不变**：`toolProfile: core` + `toolLoading: eager`、`promptGuidance/proactiveHints: true`、`hintCooldownTurns: 3`、`metricsEnabled: true`，精简技能 ≤4000 字符。full 档继续保留 32/34 个底层工具与按需加载；索引格式仍为 4，既有 3.1.0 索引可复用。
 - **可信度优先**：核心 3.2.0 新增的索引/健康/审计可信度字段仍以实际响应为准；AST 证据不完整、索引 stale/empty/refreshing 时，空引用与死代码结论不可信，不要用度量数字替代证据判断。
 - **3.2.0 规则校准（核心行为，接口/字段不变）**：`framework_usage` 新增 reason `logback_xml_class`、`jackson_annotated_field`（需 `include_fields:true`）、`string_literal_mention`（归 `uncertain`，不再是死代码候选）；audit `dead-code`/`all` 报告的 `summary.by_type` 可能出现 `framework_usage`，并有 `summary.framework_usage_total` 与 `findings[].type="framework_usage"`。它们是框架/反射的正向使用证据，**不是死代码候选**，不计入 `dead_code` 或 high/medium 统计；`findings_total` 包含它们，若只数死代码请用 `summary.dead_code.*` 或 `by_type.dead_code*`。半接线只把写动词前缀方法归 WRITE，带框架注解的 owner 整类跳过；配置 unbound 对容器/嵌套 POJO 键前缀放宽、带 Lombok 注解 owner 的 bound_but_unread 跳过。候选变少是“宁少勿滥”的规则校准，结论仍需人工按 `verify_commands` 复核。
+
+## 二·十一、3.3.0 与插件 1.3.0：省 token 路由、summary_only 与证据安全
+
+3.3.0 只变更 core 档 6 个 facade 的 brief 输出契约，工具数量、full 档底层工具（单项目 32 / 多项目 34）、索引格式 4、AST 证据版本 `"1"` 与配置项均不变；已有 3.2.x 索引无需迁移。
+
+- **默认更省的 brief**：core brief 的默认 `limit` 为 5（上限 200），默认输出字节预算为服务端默认的 12 KB（`12288`，实际取服务端与配置的较小值）；显式传 `max_result_bytes` 或 `detail:"full"`/`verbose:true` 会放宽预算并返回底层完整平铺字段。`jcode_index` 不透传 `summary_only`/`verbose` 改造原结果，直接按原始 status/reindex 字段读取。
+- **`summary_only:true` 的信封**：返回 `{answer, counts, verify[], next, index, truncated}`，不含 `evidence`、`report` 或底层列表。`counts` 含 `total`、`returned`、`has_more`、`summary`（底层计数字段，如精确/歧义/uncertain 计数）以及可选的 `pagination`；`next` 为 `null` 或 `{cursor}`（翻页仍把 `cursor` 原样回传同一 facade 与同一查询参数）；`verify[]` 最多 2 条可直接运行的复核命令（如 `git grep -n -F 'helper'`、`read src/main/java/.../Demo.java:12`）。要证据/列表时再传 `verbose:true` 或 `fields` 按需取字段。
+- **`verify[]` 的用法**：它只是下一步复核命令，不是必须全部执行的步骤。索引 `fresh` 且结果非零、证据足够时不要再重复调用原生 `grep`/`read`；仅在 `index.fresh:false`、结果 `total==0`、`truncated`/证据不足或负面结论（“未使用”“缺失”）时才运行 `verify[]` 或读源码。已知单点符号、字面量、单文件文本检索仍直接用原生 `grep`/`read`，不要绕到 facade。
+- **新的索引字段 `index.fresh` 与 `index.negative_claim_safe`**：`index.fresh` 仅在 `state==="fresh"` 且未在索引/刷新时为 true；`index.negative_claim_safe` 只在索引新鲜且可支撑负面结论时为 true，`stale`/`empty`/`refreshing`/AST 证据不完整或未知时为 false。非 fresh 的 answer 会追加“索引不可靠、零结果与未使用结论不可信”的提醒；fresh 且零引用时也会提示证据模式/ambiguous/unresolved 限制，要求用 `verify[]` 或 `jcode_index status` 复核。不要仅凭 `next:null`、`total==0` 或 `dead_code:[]` 写“没有引用/确定未使用”；`dead_code[]` 仍只是候选，`uncertain[]` 绝不是死代码候选。
+- **验证建议**：默认先用 `summary_only` 或默认 brief 看 `counts`/`answer`，再按 `limit`/`detail:"full"`/`next.cursor` 下钻；需要全部底层工具时由用户把 `toolProfile` 切到 `full`（仍为 on-demand + `mcp__jcodeindex__load_tools`）。`jcode_index` 的 `index.refreshing`/`index_notice`/`auto_refresh` 与 3.1.0 语义一致：`auto_refresh` 默认 true，过期/空白索引后台刷新，响应可能基于旧索引。
+- **本地度量的新字段**：`metrics.json` 新增 `jcodeBytes`、`jcodeBytesByTool`、`summaryOnlyCalls`、`nativeFollowup`（按会话，汇总在 totals）。字节按工具返回的文本内容 UTF-8 计数（元数据，不含参数）；`summaryOnlyCalls` 统计带 `summary_only:true` 的 core facade 调用；`nativeFollowup` 统计 jcode 调用后 3 次工具调用内的原生 `grep`/`read`。仍完全离线本地、有界（最多 200 会话）、`metricsEnabled:false` 时不采集不写盘，不保存代码内容、提示词、路径、查询或参数。默认值维持 `core+eager`、`hintCooldownTurns=3`、SKILL ≤4000 字符，依据见 `docs/benchmark-report.md`。
 
 ## 三、工具速查（原始名 → 用途与关键参数）
 

@@ -9,7 +9,7 @@ import { PassThrough, Readable } from 'node:stream'
 
 import { inspectRuntimes, resolveLaunchPlan, resolveRuntime } from '../lib/index.js'
 import {
-  JCODEINDEX_VERSION, NATIVE_TARGETS, createRuntimeManager, extractFromTarGz, extractFromZip,
+  JCODEINDEX_VERSION, NATIVE_TARGETS, NATIVE_VERSION, createRuntimeManager, extractFromTarGz, extractFromZip,
   extractNativeArchive, managedNativeInfo, nativeAssetUrl, nativeTarget, resolveDshHome, resolveNative,
 } from '../lib/runtime.js'
 
@@ -23,8 +23,9 @@ const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: '
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
 const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('3.2.0 managed native downloads are pinned to the three verified official archives', () => {
-  assert.equal(JCODEINDEX_VERSION, '3.2.0')
+test('bundled 3.3.0 core is decoupled from 3.2.0 managed native downloads pinned to three verified official archives', () => {
+  assert.equal(JCODEINDEX_VERSION, '3.3.0')
+  assert.equal(NATIVE_VERSION, '3.2.0')
   assert.deepEqual(Object.keys(NATIVE_TARGETS), ['win32-x64', 'linux-x64', 'darwin-arm64'])
   assert.deepEqual(
     Object.values(NATIVE_TARGETS).map(({ key, archive, format, executable, size, sha256 }) => ({ key, archive, format, executable, size, sha256 })),
@@ -298,7 +299,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
       requests += 1
   assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-      assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.2.0')
+  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.3.0')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })

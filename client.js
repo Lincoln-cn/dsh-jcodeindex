@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.2.0',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.3.0',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.2.0',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.3.0',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -474,7 +474,7 @@ window.__ModuleLoader__.load({
     // verbose:true 时信封与底层平铺字段同时存在，原始 JSON 收进可展开的 details。
     const FACADE_TOOL_NAMES = Object.freeze(['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index'])
     const FACADE_WIRE_NAMES = Object.freeze(FACADE_TOOL_NAMES.map((name) => `mcp__jcodeindex__${name}`))
-    const FACADE_ENVELOPE_KEYS = Object.freeze(['answer', 'evidence', 'next', 'index', 'index_notice', 'truncated', 'report'])
+    const FACADE_ENVELOPE_KEYS = Object.freeze(['answer', 'evidence', 'counts', 'verify', 'next', 'index', 'index_notice', 'truncated', 'report'])
     const viewZh = {
       'view.title': 'JCodeIndex',
       'view.preparing': '正在准备 JCodeIndex 查询…',
@@ -489,6 +489,9 @@ window.__ModuleLoader__.load({
       'view.indexNoticeStale': '索引已过期：结果基于旧索引；后台自动刷新中，可能不含刚发生的变更。',
       'view.indexNoticeEmpty': '索引为空或尚未构建：后台正在准备索引，当前结果可能不完整。',
       'view.indexNoticeGeneric': '索引未就绪：结果可能不完整或已过期，请稍后用 jcode_index status 查看。',
+      'view.negativeUnsafe': '索引未就绪、正在刷新或引用证据可能不完整：零结果与“未使用”类结论不可靠，请用 verify[] 或 jcode_index status 复核后再下结论。',
+      'view.counts': '计数',
+      'view.verify': '建议核实',
       'view.report': '统计',
       'view.raw': '查看原始 JSON',
       'view.errorTitle': 'JCodeIndex 调用失败',
@@ -514,6 +517,9 @@ window.__ModuleLoader__.load({
       'view.indexNoticeStale': 'Index is stale: this result uses the old index while a background refresh is running and may miss recent changes.',
       'view.indexNoticeEmpty': 'The index is empty or not built yet: a background index is being prepared and these results may be incomplete.',
       'view.indexNoticeGeneric': 'The index is not ready: results may be incomplete or out of date. Check jcode_index status shortly.',
+      'view.negativeUnsafe': 'The index is not ready, is refreshing, or reference evidence may be incomplete: zero results and "not used" conclusions are unreliable. Verify with verify[] or jcode_index status before concluding.',
+      'view.counts': 'Counts',
+      'view.verify': 'Verify',
       'view.report': 'Report',
       'view.raw': 'Show raw JSON',
       'view.errorTitle': 'JCodeIndex call failed',
@@ -560,6 +566,10 @@ window.__ModuleLoader__.load({
       'metrics.adoptionSub': '3 轮内读取证据文件',
       'metrics.audits': '审计报告 生成 / 打开',
       'metrics.auditsSub': '完成 {completed} · 失败 {failed}',
+      'metrics.jcodeBytes': 'jcode 结果文本字节',
+      'metrics.jcodeBytesSub': '按返回文本估算的原始字节量（非 tokenizer）',
+      'metrics.summaryOnly': 'summary-only 调用',
+      'metrics.summaryOnlySub': '仅 count/verify · 之后 3 次原生调用 grep {grep} / read {read}',
       'metrics.byTool': 'jcode 工具分布',
       'metrics.byToolEmpty': '尚无 jcode 工具调用',
       'metrics.export': '导出 JSON',
@@ -621,6 +631,10 @@ window.__ModuleLoader__.load({
       'metrics.adoptionSub': 'Evidence file read within 3 rounds',
       'metrics.audits': 'Audit reports generated / opened',
       'metrics.auditsSub': '{completed} completed · {failed} failed',
+      'metrics.jcodeBytes': 'JCodeIndex result text bytes',
+      'metrics.jcodeBytesSub': 'Raw returned text bytes, not a tokenizer count',
+      'metrics.summaryOnly': 'summary-only calls',
+      'metrics.summaryOnlySub': 'counts/verify only · native `grep` {grep} / `read` {read} in the next 3 calls',
       'metrics.byTool': 'JCodeIndex tool breakdown',
       'metrics.byToolEmpty': 'No JCodeIndex tool calls yet',
       'metrics.export': 'Export JSON',
@@ -926,7 +940,8 @@ window.__ModuleLoader__.load({
 
     /**
      * Classify a facade's text result:
-     * - envelope: the brief contract {answer, evidence, next, index, truncated, report}
+     * - envelope: the brief contract {answer, [evidence], [counts], [verify], next, index, truncated, [report]}
+     *   (summary_only=true returns counts/verify without evidence/report)
      * - error: JSON-RPC top-level {error:{code,message}} or a plugin-side rpcError
      * - raw / empty: anything unparseable (the view renders it as-is)
      */
@@ -954,8 +969,9 @@ window.__ModuleLoader__.load({
           && (typeof data.message === 'string' || typeof data.message === 'number')) {
           return { kind: 'error', raw, code: data.code, message: String(data.message) }
         }
-        if (typeof data.answer === 'string' && Object.prototype.hasOwnProperty.call(data, 'evidence')
-          && data.report && typeof data.report === 'object'
+        const hasReport = Boolean(data.report && typeof data.report === 'object')
+        const hasCounts = Boolean(data.counts && typeof data.counts === 'object' && !Array.isArray(data.counts))
+        if (typeof data.answer === 'string' && (hasReport || hasCounts)
           && Object.prototype.hasOwnProperty.call(data, 'next')
           && Object.prototype.hasOwnProperty.call(data, 'index')) {
           const evidence = Array.isArray(data.evidence)
@@ -972,6 +988,16 @@ window.__ModuleLoader__.load({
             : null
           const idx = data.index && typeof data.index === 'object' ? data.index : {}
           const notice = data.index_notice && typeof data.index_notice === 'object' ? data.index_notice : null
+          const counts = hasCounts ? {
+            total: typeof data.counts.total === 'number' ? data.counts.total : null,
+            returned: typeof data.counts.returned === 'number' ? data.counts.returned : null,
+            hasMore: data.counts.has_more === true,
+            summary: data.counts.summary && typeof data.counts.summary === 'object' && !Array.isArray(data.counts.summary) ? data.counts.summary : {},
+            pagination: data.counts.pagination && typeof data.counts.pagination === 'object' && !Array.isArray(data.counts.pagination) ? data.counts.pagination : null,
+          } : null
+          const verify = Array.isArray(data.verify)
+            ? data.verify.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim())
+            : []
           const flatExtraKeys = Object.keys(data).filter((key) => FACADE_ENVELOPE_KEYS.indexOf(key) === -1)
           return {
             kind: 'envelope',
@@ -986,6 +1012,8 @@ window.__ModuleLoader__.load({
               head: str(idx.head),
               committedLine: str(idx.committed_line),
               refreshing: idx.refreshing === true,
+              fresh: typeof idx.fresh === 'boolean' ? idx.fresh : null,
+              negativeClaimSafe: typeof idx.negative_claim_safe === 'boolean' ? idx.negative_claim_safe : null,
             },
             indexNotice: notice ? {
               state: str(notice.state),
@@ -994,6 +1022,8 @@ window.__ModuleLoader__.load({
               message: str(notice.message),
               commitLine: str(notice.index_commit_line),
             } : null,
+            counts,
+            verify,
             report: data.report,
             // verbose:true / detail:"full" 会在信封之外附上底层完整平铺字段。
             verbose: flatExtraKeys.length > 0,
@@ -1042,6 +1072,38 @@ window.__ModuleLoader__.load({
       if (summary) {
         for (const key of ['total_candidates', 'uncertain_total', 'framework_usage_total', 'read_write_asymmetry_total', 'usage_status']) {
           if (summary[key] !== undefined && summary[key] !== null) push(key, summary[key])
+        }
+      }
+      return out
+    }
+
+    /** Compact facts for summary_only counts (total/returned/has_more/summary/pagination). */
+    function summarizeFacadeCounts(counts) {
+      const out = []
+      if (!counts || typeof counts !== 'object') return out
+      const push = (label, value) => {
+        if (value === null || value === undefined || value === '') return
+        if (out.some((item) => item.label === label)) return
+        out.push({ label, value: String(value) })
+      }
+      const pages = counts.pagination && typeof counts.pagination === 'object' ? counts.pagination : null
+      if (pages) {
+        if (typeof pages.total === 'number') push('total', pages.total)
+        if (typeof pages.returned === 'number') push('returned', pages.returned)
+        if (typeof pages.offset === 'number') push('offset', pages.offset)
+        if (typeof pages.limit === 'number') push('limit', pages.limit)
+        if (typeof pages.next_offset === 'number') push('next_offset', pages.next_offset)
+        if (typeof pages.has_more === 'boolean') push('has_more', String(pages.has_more))
+      }
+      if (typeof counts.total === 'number') push('total', counts.total)
+      if (typeof counts.returned === 'number') push('returned', counts.returned)
+      if (counts.hasMore === true) push('has_more', 'true')
+      const summary = counts.summary && typeof counts.summary === 'object' ? counts.summary : null
+      if (summary) {
+        for (const key of Object.keys(summary)) {
+          const value = summary[key]
+          if (value === null || value === undefined || typeof value === 'object') continue
+          push(key, value)
         }
       }
       return out
@@ -1773,6 +1835,7 @@ window.__ModuleLoader__.load({
       const metricsEager = metricsTotals && metricsTotals.byMode && metricsTotals.byMode.eager ? metricsTotals.byMode.eager : { sessions: 0, jcodeCalls: 0 }
       const metricsOnDemand = metricsTotals && metricsTotals.byMode && metricsTotals.byMode['on-demand'] ? metricsTotals.byMode['on-demand'] : { sessions: 0, jcodeCalls: 0 }
       const metricsNative = metricsTotals && metricsTotals.native ? metricsTotals.native : { grep: 0, read: 0 }
+      const metricsFollowup = metricsTotals && metricsTotals.nativeFollowup ? metricsTotals.nativeFollowup : { grep: 0, read: 0 }
       const metricsAudits = metricsSnap && metricsSnap.audits ? metricsSnap.audits : { reportsGenerated: 0, reportsOpened: 0, auditsCompleted: 0, auditsFailed: 0 }
       const metricTile = (key, label, value, sub) => h(
         'div',
@@ -1823,6 +1886,8 @@ window.__ModuleLoader__.load({
                   metricTile('hints', t('metrics.hints'), `${metricsTotals.hintsConverted || 0} / ${metricsTotals.hintsShown || 0}`, `${t('metrics.hintsSub')} · ${formatMetricsRate(metricsTotals.hintConversionRate)}`),
                   metricTile('adoption', t('metrics.adoption'), `${metricsTotals.adoptionAdopted || 0} / ${metricsTotals.adoptionEligible || 0}`, `${t('metrics.adoptionSub')} · ${formatMetricsRate(metricsTotals.adoptionRate)}`),
                   metricTile('audits', t('metrics.audits'), `${metricsAudits.reportsGenerated || 0} / ${metricsAudits.reportsOpened || 0}`, t('metrics.auditsSub', { completed: metricsAudits.auditsCompleted || 0, failed: metricsAudits.auditsFailed || 0 })),
+                  metricTile('bytes', t('metrics.jcodeBytes'), formatBytes(metricsTotals.jcodeBytes || 0), t('metrics.jcodeBytesSub')),
+                  metricTile('summaryOnly', t('metrics.summaryOnly'), String(metricsTotals.summaryOnlyCalls || 0), t('metrics.summaryOnlySub', { grep: metricsFollowup.grep || 0, read: metricsFollowup.read || 0 })),
                 ),
                 h('p', { className: 'jci-metrics-tools' }, `${t('metrics.byTool')}: ${metricsTools || t('metrics.byToolEmpty')}`),
                 h('p', { className: 'jci-hint' }, t('metrics.footnote', { sessions: metricsSnap.retention && metricsSnap.retention.max_sessions ? metricsSnap.retention.max_sessions : 200, time: metricsTime || '—' })),
@@ -3229,7 +3294,27 @@ window.__ModuleLoader__.load({
               h('p', { className: 'jci-fv-hint' }, t(noticeKey)),
             )
           : null
+        const negativeNode = idx.negativeClaimSafe === false
+          ? h('div', { className: 'jci-fv-notice', role: 'status' },
+              h('p', { className: 'jci-fv-hint' }, t('view.negativeUnsafe')),
+            )
+          : null
         const reportBits = summarizeFacadeReport(parsed.report)
+        const countBits = summarizeFacadeCounts(parsed.counts)
+        const countsNode = countBits.length > 0
+          ? h('div', { className: 'jci-fv-metarow' },
+              h('span', { className: 'jci-fv-label' }, t('view.counts')),
+              h('span', null, countBits.map((b) => `${b.label}=${b.value}`).join(' · ')),
+            )
+          : null
+        const verifyNode = parsed.verify.length > 0
+          ? h('div', { className: 'jci-fv-verify' },
+              h('span', { className: 'jci-fv-label' }, t('view.verify')),
+              h('ul', { className: 'jci-fv-list', 'aria-label': t('view.verify') },
+                parsed.verify.map((item, i) => h('li', { className: 'jci-fv-item', key: `verify-${i}` }, h('code', { className: 'jci-fv-loc' }, item))),
+              ),
+            )
+          : null
         const evidenceNode = parsed.evidence.length > 0
           ? h(
               'ul',
@@ -3260,12 +3345,15 @@ window.__ModuleLoader__.load({
           header(parsed.truncated ? t('view.truncated') : null),
           h('p', { className: 'jci-fv-answer' }, parsed.answer),
           noticeNode,
+          negativeNode,
           evidenceNode,
+          verifyNode,
           nextNode,
           h(
             'div',
             { className: 'jci-fv-meta' },
             indexLine ? h('div', { className: 'jci-fv-metarow' }, h('span', { className: 'jci-fv-label' }, t('view.index')), h('span', null, indexLine)) : null,
+            countsNode,
             reportBits.length > 0
               ? h('div', { className: 'jci-fv-metarow' }, h('span', { className: 'jci-fv-label' }, t('view.report')), h('span', null, reportBits.map((b) => `${b.label}=${b.value}`).join(' · ')))
               : null,
@@ -3478,7 +3566,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
     }
   },
 })
