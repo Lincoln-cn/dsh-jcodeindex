@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.3.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.4.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.3.0', 'serverInfo.version 应为随包核心 3.3.0')
+    assert.equal(result.serverInfo.version, '3.4.0', 'serverInfo.version 应为随包核心 3.4.0')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.3.0', 'health.version 应为随包核心 3.3.0')
+    assert.equal(health.version, '3.4.0', 'health.version 应为随包核心 3.4.0')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -1015,10 +1015,10 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.equal(page2.report?.pagination?.has_more, false, '末页 report.pagination.has_more 应为 false')
     console.log(`✓ core 档 jcode_impact 游标翻页通过：next.cursor ${clip(page1.next.cursor, 18)}… 取回第二页（line ${page1.evidence[0].line}→${page2.evidence[0].line}）；末页 next=null，answer="${page2.answer}"`)
 
-    // ── 3.3.0：默认 brief 5 条 / 12 KB、summary_only 仅 counts/verify、新鲜度与证据安全标记 ──
+    // ── brief 契约：默认 brief 5 条 / 12 KB、summary_only 仅 counts/verify、新鲜度与证据安全标记 ──
     assert.equal(page1.index?.fresh, true, `新鲜索引的 index.fresh 应为 true：${clip(JSON.stringify(page1.index))}`)
     assert.equal(page1.index?.negative_claim_safe, true, `新鲜且 AST 完整的索引 negative_claim_safe 应为 true：${clip(JSON.stringify(page1.index))}`)
-    assert.ok(Array.isArray(page1.verify) && page1.verify.every((line) => typeof line === 'string' && line.trim().length > 0), `3.3.0 brief 应携带可读的 verify[]：${clip(JSON.stringify(page1.verify))}`)
+    assert.ok(Array.isArray(page1.verify) && page1.verify.every((line) => typeof line === 'string' && line.trim().length > 0), `brief 应携带可读的 verify[]：${clip(JSON.stringify(page1.verify))}`)
     const defaultBrief = await callTool(client, 'jcode_impact', { name: 'find' })
     assert.equal(defaultBrief.report?.total, 2, `默认 brief total 应为 2：${clip(JSON.stringify(defaultBrief.report))}`)
     assert.equal(defaultBrief.evidence?.length, 2, `默认 brief（无 limit）应一次返回 2 条证据：${clip(JSON.stringify(defaultBrief.evidence))}`)
@@ -1039,7 +1039,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.equal(onlyPage2.counts?.total, 2, 'summary_only 游标第二页 counts.total 仍应为 2')
     assert.equal(onlyPage2.next, null, 'summary_only 游标第二页 next 应为 null')
     assert.equal(onlyPage2.truncated, false, 'summary_only 游标第二页 truncated 应为 false')
-    console.log(`✓ core 档 3.3.0 brief 安全标记与 summary_only 通过：index.fresh=true / negative_claim_safe=true；默认 brief 一次返回 ${defaultBrief.evidence.length} 条证据；summary_only counts.total=${only.counts.total}/returned=${only.counts.returned}/has_more=${only.counts.has_more}，无 evidence/report，verify[]=${only.verify.length} 条，next.cursor 第二页 next=null`)
+    console.log(`✓ core 档 brief 安全标记与 summary_only 通过：index.fresh=true / negative_claim_safe=true；默认 brief 一次返回 ${defaultBrief.evidence.length} 条证据；summary_only counts.total=${only.counts.total}/returned=${only.counts.returned}/has_more=${only.counts.has_more}，无 evidence/report，verify[]=${only.verify.length} 条，next.cursor 第二页 next=null`)
 
     // verbose:true 同时返回 brief 信封与底层完整平铺字段（如顶层 references / total / has_more）。
     const verbose = await callTool(client, 'jcode_impact', { name: 'find', limit: 1, verbose: true })
@@ -1188,7 +1188,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.3.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.4.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1343,7 +1343,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.3.0 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.4.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

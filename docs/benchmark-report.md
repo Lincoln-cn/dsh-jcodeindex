@@ -1,13 +1,13 @@
-# 实验报告：core+eager vs full+on-demand（10 任务，3.3.0 brief 口径）
+# 实验报告：core+eager vs full+on-demand（10 任务，3.4.0 brief 口径）
 
-日期：2026-12-25。本报告对应插件 1.3.0（内置 JCodeIndex 3.3.0），沿用 M3 的 10 任务方法并基于 3.3.0 的 brief 输出重新测量。脚本与原始 JSON 见 [scripts/benchmark/run.mjs](../scripts/benchmark/run.mjs)、[docs/benchmark-results.json](benchmark-results.json)。
+日期：2026-12-25（2026-12-26 以 3.4.0 复测，数值不变）。本报告对应插件 1.4.0（内置 JCodeIndex 3.4.0），沿用 M3 的 10 任务方法并基于 3.4.0 的 brief 输出重新测量。脚本与原始 JSON 见 [scripts/benchmark/run.mjs](../scripts/benchmark/run.mjs)、[docs/benchmark-results.json](benchmark-results.json)。
 
-> 结论先行：**没有真实模型/用户评测条件，不编造成功率或真实转化率，也不据此改变默认行为**。核心 3.3.0 默认 brief 已降到 5 条 / 12 KB、暴露 `index.fresh` / `negative_claim_safe` 并支持 `summary_only:true` 与 `verify[]`；本轮无真实数据表明需要调整 `core+eager`、提示冷却 3 轮（`hintCooldownTurns=3`）或 SKILL ≤4000 字符。下列“实测”只指标为可直接测量的 MCP schema 与回放统计管线；“人工计划/模拟回放”均显式标注。
+> 结论先行：**没有真实模型/用户评测条件，不编造成功率或真实转化率，也不据此改变默认行为**。核心 3.3.0 起默认 brief 为 5 条 / 12 KB、暴露 `index.fresh` / `negative_claim_safe` 并支持 `summary_only:true` 与 `verify[]`，3.4.0 沿用同一 brief 契约（新增的 `/v1/refresh` 控制面不改变工具 schema）；本轮无真实数据表明需要调整 `core+eager`、提示冷却 3 轮（`hintCooldownTurns=3`）或 SKILL ≤4000 字符。下列“实测”只指标为可直接测量的 MCP schema 与回放统计管线；“人工计划/模拟回放”均显式标注。
 
 ## 1. 方法与环境
 
 - 完全离线、可复现：`node scripts/benchmark/run.mjs --out docs/benchmark-results.json`（JDK 21；可设 `JAVA_HOME`，不调用 LLM、不存代码内容、不上传任何数据）。
-- 基准核心：随包官方 `java-code-indexer-3.3.0.jar`（GitHub Release v3.3.0 官方 CI 资产，字节数 25,704,133；SHA-256 `f7ea2dc71327dc5b4740bf0f9ebfa8426c5d78e6794be71efc4fc125da50bec9`，完整路径见 [benchmark-results.json](benchmark-results.json) 的 `environment.jar`；与产物包内 JAR 相同）。
+- 基准核心：随包官方 `java-code-indexer-3.4.0.jar`（GitHub Release v3.4.0 官方 CI 资产，字节数 25,705,616；SHA-256 `3218fe42a572d4b35e424fd4c6cda3c944c3000186659b183e3e293a31a3bc51`，完整路径见 [benchmark-results.json](benchmark-results.json) 的 `environment.jar`；与产物包内 JAR 相同）。
 - 10 个代表性任务（内嵌于脚本）：① 符号引用影响面；② 接口实现与重写；③ 路由冲突排查；④ 单条路由处理函数定位；⑤ Bean 依赖注入关系；⑥ 条件装配评估；⑦ 配置键绑定与读取点；⑧ 配置绑定字段核对；⑨ 死代码候选审计；⑩ 半接线组件审计。
 
 | 对比档位 | 启动策略 | 暴露工具 |
@@ -24,7 +24,7 @@
 | `core+eager` | 6 | 10,933 | 3,131 |
 | `full+on-demand`（完整清单） | 32 | 46,702 | 13,636 |
 
-- 完整清单下，core 档 schema 体积约为 full 档的 **1/4.27**（字节口径；绝对值因 3.3.0 brief 字段与 `summary_only`/`verify` 等说明略增，但 full 档底层工具清单与 3.2.0 相同，因此差距仍超过 4 倍）。
+- 完整清单下，core 档 schema 体积约为 full 档的 **1/4.27**（字节口径；绝对值因 3.3.0 起的 brief 字段与 `summary_only`/`verify` 等说明略增，3.4.0 未再变化，full 档底层工具清单与 3.2.0 相同，因此差距仍超过 4 倍）。
 - `estimateTokens` 来自 `lib/proactive.js`，是粗略启发式而非真实 tokenizer；字节数是精确测量值。
 - 对 `full+on-demand`：DSH 按需加载时初始上下文中的 schema 通常更小；上表衡量的是“若加载全部工具定义”的开销，也是 eager/full 该关心的上限。宿主 `load_tools` 加载器自身提示未计入。
 - 路由规则（`buildRoutingGuidance()`）估算 249 tokens，满足插件 ≤250 tokens 的自守门禁；脚本同时记录其 section 名 `dsh-jcodeindex-routing`。
@@ -47,7 +47,7 @@
 | `core+eager` | 10；文本共 1,817 字节 | grep 5 / read 8 | 5 → 4（模拟 80%） | 4 / 8（模拟 50%） |
 | `full+on-demand` | 17（含 full 底层工具）；文本共 646 字节 | grep 5 / read 5 | 0（无 hint 语义） | 0 / 0（不可同口径比较） |
 
-3.3.0 回放新增：core 会话 `summaryOnlyCalls=0`（脚本仍走默认 brief）、`nativeFollowup` 为 grep 4 / read 8；full 会话为 `nativeFollowup` grep 4 / read 5。`jcodeBytes` 是估量级文本字节数而非真实 tokenizer 计数；由于两档的模拟调用计划与返回内容不同，字节数不能用来推断哪档更省，也不代表真实会话 token 成本。
+自 3.3.0 起回放记录：core 会话 `summaryOnlyCalls=0`（脚本仍走默认 brief）、`nativeFollowup` 为 grep 4 / read 8；full 会话为 `nativeFollowup` grep 4 / read 5；3.4.0 在真实官方 JAR 上复测，全部数值与 3.3.0 一致（`nativeFollowup` 等由固定脚本回放决定，不取自新核心的实时输出）。`jcodeBytes` 是估量级文本字节数而非真实 tokenizer 计数；由于两档的模拟调用计划与返回内容不同，字节数不能用来推断哪档更省，也不代表真实会话 token 成本。
 
 - hints 由真实 tracker 的冷却/窗口逻辑产生（默认冷却 3 轮）；是否转化取决于紧随的 facade 调用是否匹配（例如 Bean 依赖任务的原生探针给出 `jcode_impact` 提示，但下一步调用的是 `jcode_beans`，故不计转化）。**回放数据是构造出来的，不能当作真实采纳率/转化率结论。**
 - 同文件采纳的 4 次包含 3 次脚本显式同文件 read，以及 1 次后续任务的探针 read 恰好落在证据采纳窗口内（展示真实统计器的口径）。
@@ -69,8 +69,8 @@
 
 | 项 | 定稿 | 依据 |
 | --- | --- | --- |
-| 默认档位/加载 | `core` + `eager` | 实测 6 个 facade schema 字节 10,933，远小于 full 完整清单 46,702（4.27×）；人工计划中 core 每任务 1 次调用覆盖 10 类任务；full 保留为显式覆盖。无真实模型数据证明 on-demand 更优，维持 core 默认。3.3.0 保持 brief 默认 5 条 / 12 KB。 |
-| 主动路由提示 | `promptGuidance=true` | 文本估算 249 tokens（≤250）；在 core 档+Java 工作区才注入，可关且注销；3.3.0 路由优先 `summary_only`/默认 brief、已有证据不重读，无真实数据表明需关。 |
+| 默认档位/加载 | `core` + `eager` | 实测 6 个 facade schema 字节 10,933，远小于 full 完整清单 46,702（4.27×）；人工计划中 core 每任务 1 次调用覆盖 10 类任务；full 保留为显式覆盖。无真实模型数据证明 on-demand 更优，维持 core 默认。3.4.0 保持 brief 默认 5 条 / 12 KB。 |
+| 主动路由提示 | `promptGuidance=true` | 文本估算 249 tokens（≤250）；在 core 档+Java 工作区才注入，可关且注销；3.4.0 沿用 brief 路由优先 `summary_only`/默认 brief、已有证据不重读，无真实数据表明需关。 |
 | 原生工具后置 hint | `proactiveHints=true`，每 3 轮最多 1 条（`hintCooldownTurns=3`），转化/采纳窗口各 3 轮 | 回放验证 cooldown 与窗口逻辑按设计工作；缺少真实转化率证据，不改默认频率。 |
 | 本地度量 | `metricsEnabled=true`（仅本机、可关、有界） | 采集为元数据计数/哈希键/时间，无代码内容，不联网；关闭后不记录不写盘。只有积累真实本地数据后才可能调整默认值。 |
 | SKILL | 保持 ≤4000 字符 | 门禁与测试强制；新增路由/度量说明后仍满足上限，无证据需扩长。 |

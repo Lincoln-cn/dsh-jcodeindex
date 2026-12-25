@@ -23,8 +23,8 @@ const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: '
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
 const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('bundled 3.3.0 core is decoupled from 3.2.0 managed native downloads pinned to three verified official archives', () => {
-  assert.equal(JCODEINDEX_VERSION, '3.3.0')
+test('bundled 3.4.0 core is decoupled from 3.2.0 managed native downloads pinned to three verified official archives', () => {
+  assert.equal(JCODEINDEX_VERSION, '3.4.0')
   assert.equal(NATIVE_VERSION, '3.2.0')
   assert.deepEqual(Object.keys(NATIVE_TARGETS), ['win32-x64', 'linux-x64', 'darwin-arm64'])
   assert.deepEqual(
@@ -236,7 +236,7 @@ test('native launch plans omit jarPath and use --project-root directly', (t) => 
   assert.equal(plan.runtimeKind, 'native')
   assert.equal(plan.command, exe)
   assert.equal(plan.jarPath, undefined)
-  assert.deepEqual(plan.args, ['--project-root', project, '--no-auto-index-on-start'])
+  assert.deepEqual(plan.args, ['--project-root', project])
   assert.equal(plan.dataDir, join(project, '.jindexer'))
   assert.equal(plan.cwd, project)
 })
@@ -299,7 +299,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
       requests += 1
   assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.3.0')
+  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.4.0')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })

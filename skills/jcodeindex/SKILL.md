@@ -2,7 +2,7 @@
 name: jcodeindex
 description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：通过 6 个任务型 facade 查影响面、路由、Bean、配置、误删审计与索引状态；优先读 answer、evidence 与 next.cursor。
 ---
-# JCodeIndex（核心 3.3.0 · 6 个 facade）
+# JCodeIndex（核心 3.4.0 · 6 个 facade）
 
 默认 `tool_profile=core`，只暴露 6 个 `mcp__jcodeindex__jcode_*` 工具，直接可调，无需 `load_tools`。先读 `answer`、`evidence[]`（≤5 条 `file:line`）、`verify[]`（≤2 条复核命令）、`next.cursor`、`index`；`report` 保留完整计数/分页，`truncated` 表示还有内容。`summary_only:true` 只返回 `answer`、`counts`、`verify[]`、`next`、`index`，最适合先确认规模。`verbose:true`（等同 `detail:"full"`）才取底层完整平铺字段；`fields` 可精简字段，`max_result_bytes` 控制体积。
 
@@ -20,7 +20,7 @@ description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：通过 6 个
 1. 先确认索引：`jcode_index {}`。`auto_refresh` 默认开启：`index.refreshing:true` 或 `index_notice` 表示后台刷新中，结果可能基于旧索引，稍后复查即可，不要立刻重复调用或 `reindex`。`refreshing:false` 不等于新鲜；`index.fresh:false`、`index.negative_claim_safe:false`、`index.state` 不是 `fresh`、`ast_usage_complete:false` 或有待重试 AST 文件时，空引用与“未使用/死代码”结论不可信。先修复解析错误并按需重建；过期或证据不足不等于没有引用。
 2. 先省后查：结构性问题直接调对应 facade；只要规模时加 `summary_only:true`。默认 brief 每页 5 条 / 12 KB；不够再用 `limit`、`fields` 或沿 `next.cursor` 下钻。facade 已给出的 `evidence` 不要再用 `grep`/`read` 重读；`verify[]` 仅在索引不新鲜、`total==0` 或证据不足时运行，用它核对源码/反射入口/调用方。已知单点符号、字面量或单文件文本搜索直接用原生 `grep`/`read`，不要为它调 facade。
 3. `jcode_audit` 的 `dead_code[]` 只是待核查候选，`uncertain[]` 是证据不足项，绝不是死代码候选，不要写成“确定未使用”。若 `usage_evidence_complete:false` 或 `usage_status` 非 `complete`，响应会带 warning、dead_code 为空，只能报告证据不完整。
-4. 后台重建用 `jcode_index {"mode":"reindex"}`，拿 `job_id` 轮询 status。`succeeded` 但带 warnings/待重试 AST 文件不算失败，但要转述并修复。
+4. 后台重建用 `jcode_index {"mode":"reindex"}`，拿 `job_id` 轮询 status。`succeeded` 但带 warnings/待重试 AST 文件不算失败，但要转述并修复。核心 3.4.0 起，自动刷新策略（增量/全量、single-flight、冷却、是否需人工处理）由核心控制面 `/v1/refresh` 裁决；插件自愈只调用该接口，不再传 `--no-auto-index-on-start`，也不自行安排重试节奏。
 5. 多项目时 facades 接受 `project` 指定项目。需要可分享的报告时，让用户在「代码索引」面板用一键审计（或核心 `audit` CLI）生成 MD/JSON 到 `.jindexer/reports`；报告只读现有索引，索引不可用（exit 3）先重建，报告只是待核实证据。
 
 ## 示例

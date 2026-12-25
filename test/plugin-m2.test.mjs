@@ -170,16 +170,28 @@ function fixture({ java = true, extraConfig = {}, overviewHandler } = {}) {
     hintCooldownTurns: extraConfig.hintCooldownTurns ?? 3,
     ...extraConfig,
   }
-  const calls = { overview: 0, reindex: 0 }
+  const calls = { overview: 0, reindex: 0, refresh: 0 }
   let overview = overviewHandler || (async () => ({
-      version: '3.3.0',
+      version: '3.4.0',
     default_project: 'demo',
     projects: [{ name: 'demo', root, state: 'fresh', head_commit: 'abcdef1234567890' }],
   }))
+  let refresh = async () => ({
+    status: 'accepted',
+    decision: 'full_rebuild',
+    mode: 'full',
+    trigger: 'control_refresh',
+    job_id: 'job-warmup-1',
+    job: { job_id: 'job-warmup-1', project: 'demo', trigger: 'control_refresh', mode: 'full', state: 'running', status: 'running', phase: 'queued' },
+  })
   const coreClient = {
     overview: async (...args) => {
       calls.overview += 1
       return overview(...args)
+    },
+    refresh: async (_dataDir, options = {}) => {
+      calls.refresh += 1
+      return refresh(options)
     },
     reindex: async () => {
       calls.reindex += 1
@@ -202,6 +214,9 @@ function fixture({ java = true, extraConfig = {}, overviewHandler } = {}) {
     dir, root, rawConfig, ctx, state, options, calls,
     setOverview(handler) {
       overview = handler
+    },
+    setRefresh(handler) {
+      refresh = handler
     },
     cleanup() {
       disposeAll(state)
@@ -284,7 +299,8 @@ test('M2 路由规则：promptGuidance:false、full 档、非 Java 工作区都�
       assert.equal(sections.length, 0, `${label} 不应注入路由规则`)
       assert.equal(injected.length, 0, `${label} 不应注入状态消息`)
       if (!java) {
-        assert.equal(f.calls.reindex, 0, '非 Java 工作区不应启动索引')
+        assert.equal(f.calls.refresh, 0, '非 Java 工作区不应申请策略刷新')
+        assert.equal(f.calls.reindex, 0, '非 Java 工作区不应启动强制索引')
         assert.equal(f.calls.overview, before, '非 Java 工作区不应请求控制面')
       }
     } finally {
@@ -311,6 +327,7 @@ test('M2 自动预热：就绪时注入一行状态 notice；关闭 autoIndex �
     assert.equal(Array.isArray(message.content), true)
     assert.equal(message.content[0].type, 'text')
     assert.match(message.content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    assert.equal(f.calls.refresh, 0, '就绪时不应请求策略刷新')
     assert.equal(f.calls.reindex, 0)
   } finally {
     f.cleanup()
@@ -325,6 +342,7 @@ test('M2 自动预热：就绪时注入一行状态 notice；关闭 autoIndex �
     await sleep(80)
     assert.equal(injected.length, 0)
     assert.equal(off.calls.overview, before)
+    assert.equal(off.calls.refresh, 0)
     assert.equal(off.calls.reindex, 0)
   } finally {
     off.cleanup()
@@ -458,7 +476,7 @@ test('M2 自动预热：重建中先注入提示，就绪后再次注入；控�
       warmupCalls += 1
       const state = warmupCalls === 1 ? 'empty' : 'fresh'
       return {
-      version: '3.3.0',
+      version: '3.4.0',
         projects: [{ name: 'demo', root: f.root, state, head_commit: 'abcdef1234567890' }],
       }
     })
@@ -466,7 +484,8 @@ test('M2 自动预热：重建中先注入提示，就绪后再次注入；控�
     emit(f.state, 'agent/created', { agent })
     const ok = await waitUntil(() => injected.length >= 2)
     assert.equal(ok, true, `应注入重建中与就绪两条状态，实际 ${injected.length} 条`)
-    assert.equal(f.calls.reindex, 1)
+    assert.equal(f.calls.refresh, 1, '预热只向核心申请一次策略刷新')
+    assert.equal(f.calls.reindex, 0, '自动预热绝不调用强制全量 /v1/reindex')
     assert.match(injected[0].content[0].text, /索引重建中/)
     assert.match(injected[0].content[0].text, /完成后会再次提示/)
     assert.match(injected[1].content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
@@ -489,10 +508,57 @@ test('M2 自动预热：重建中先注入提示，就绪后再次注入；控�
     assert.match(injected[0].content[0].text, /JCodeIndex 自动索引失败/)
     assert.match(injected[0].content[0].text, /control plane down/)
     assert.equal(injected[0].source.kind, STATUS_SOURCE_KIND)
+    assert.equal(bad.calls.refresh, 0, '控制面不可用时预热不应发出刷新请求')
     assert.equal(bad.calls.reindex, 0)
     emit(bad.state, 'agent/disposed', { agent })
   } finally {
     bad.cleanup()
+  }
+})
+
+test('M2 自动预热：核心的冷却/关闭/人工处理裁决只提示一次，不排队也不自建重试', { skip: skipNoJava }, async () => {
+  const cases = [
+    {
+      name: 'cooldown',
+      reply: { status: 'cooldown', decision: 'cooldown', retry_after_ms: 45000, message: '最近刚刷新过' },
+      expects: [/自动刷新冷却中/, /约 45 秒后由核心策略重试/, /手动重建/],
+    },
+    {
+      name: 'disabled',
+      reply: { status: 'disabled', decision: 'auto_refresh_disabled', message: 'auto_refresh=false' },
+      expects: [/未自动刷新索引/, /auto_refresh=false/, /手动重建/],
+    },
+    {
+      name: 'manual_attention_required',
+      reply: { status: 'manual_attention_required', decision: 'manual_attention_required', message: '索引存储损坏，请检查 jcode_index 后修复' },
+      expects: [/索引需要人工处理/, /索引存储损坏/],
+    },
+  ]
+  for (const item of cases) {
+    const f = fixture({})
+    try {
+      f.setOverview(async () => ({
+        version: '3.4.0',
+        default_project: 'demo',
+        projects: [{ name: 'demo', root: f.root, state: 'empty', head_commit: 'abcdef1234567890' }],
+      }))
+      f.setRefresh(async () => item.reply)
+      apply(f.ctx, f.rawConfig, f.options)
+      await sleep(120) // 启动初始化对 empty 库申请刷新，由核心返回同一裁决
+      const { agent, injected } = makeAgent(f.root)
+      emit(f.state, 'agent/created', { agent })
+      const ok = await waitUntil(() => injected.length >= 1)
+      assert.equal(ok, true, `${item.name}: 应注入核心裁决提示`)
+      const text = injected[0].content[0].text
+      for (const pattern of item.expects) assert.match(text, pattern)
+      await sleep(60)
+      assert.equal(injected.length, 1, `${item.name}: 只注入一次，不进入等待就绪循环`)
+      assert.equal(f.calls.reindex, 0, `${item.name}: 不强制全量重建`)
+      assert.equal(f.calls.refresh, 2, `${item.name}: 启动初始化与预热各问核心一次，插件不自行重试`)
+      emit(f.state, 'agent/disposed', { agent })
+    } finally {
+      f.cleanup()
+    }
   }
 })
 

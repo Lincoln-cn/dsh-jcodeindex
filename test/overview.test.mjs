@@ -57,6 +57,52 @@ test('overview stats: missing, corrupt and real SQLite databases stay read-only 
   })
 })
 
+test('overview asks core /v1/refresh for a stale project and never forces full reindex', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-refresh-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const alpha = join(root, 'alpha')
+  mkdirSync(alpha)
+  const raw = normalizeConfig({ runtimeMode: 'java', javaPath: join(root, 'fake-java.exe'), autoIndex: false, projects: [{ name: 'alpha', root: alpha }] })
+  const calls = []
+  const reindexed = []
+  const coreOverview = {
+    version: '3.4.0', mode: 'single', default_project: 'alpha',
+    projects: [{ name: 'alpha', root: alpha, state: 'stale', detection: 'git_commit_and_mtime', symbols: 3, files: 2, chunks: 1, indexing: false }],
+  }
+  const reply = {
+    status: 'accepted', decision: 'incremental_refresh', mode: 'incremental', trigger: 'control_refresh', changed_files: 1,
+    job: { job_id: 'job-refresh-1', project: 'alpha', trigger: 'control_refresh', mode: 'incremental', status: 'running', phase: 'queued', current: 0, total: 0 },
+    message: '已提交增量刷新任务，索引已在后台更新。',
+  }
+  const options = {
+    env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'),
+    probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }),
+    runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
+    spawn: () => { throw new Error('overview must not spawn a CLI process') },
+    coreClient: {
+      overview: async () => coreOverview,
+      refresh: async (dataDir, requestOptions) => { calls.push([dataDir, requestOptions]); return reply },
+      reindex: async () => { reindexed.push(1); return reply },
+      status: async () => ({}),
+    },
+  }
+  const center = createControlCenter({}, raw, null, options)
+  t.after(() => center.dispose())
+  const view = await center.dispatch({ action: 'overview' })
+  assert.equal(view.ok, true)
+  assert.equal(calls.length, 1, 'stale 项目应且仅应向核心申请一次策略刷新')
+  assert.deepEqual(calls[0][1], { project: 'alpha' })
+  assert.equal(reindexed.length, 0, '插件不得再直接调用强制全量的 reindex')
+  const project = view.projects[0]
+  assert.equal(project.state, 'indexing', JSON.stringify({ state: project.state, job: project.job, autoRepair: project.autoRepair }))
+  assert.equal(project.job.id, 'job-refresh-1')
+  assert.equal(project.job.state, 'running')
+  assert.equal(project.autoRepair.status, 'accepted')
+  assert.equal(project.autoRepair.decision, 'incremental_refresh')
+  assert.equal(project.autoRepair.mode, 'incremental')
+  assert.equal(project.autoRepair.jobId, 'job-refresh-1')
+})
+
 test('deriveProjectState gives running jobs priority and distinguishes empty, broken and missing indexes', () => {
   const ready = { available: true, symbols: 2, files: 1, chunks: 1, references: 1, lastIndexedAt: 10 }
   assert.equal(deriveProjectState({ storage: { exists: true }, stats: ready, job: { state: 'running' } }), 'indexing')
@@ -87,7 +133,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '3.3.0')
+  assert.equal(result.version, '3.4.0')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
@@ -478,4 +524,276 @@ test('2.7.0 的工作区摘要、脏文件计数与核心提交行进入 overvie
   assert.match(health.commitLine, /脏文件 4 个\/摘要 cccc3333.*脏文件 6 个\/摘要 dddd4444/)
   assert.match(health.reason, /工作区有未入索引的改动/)
 
+})
+
+function staleCoreProject(name, root, extra = {}) {
+  return {
+    name, root: join(root, name), state: 'stale', detection: 'git_commit_and_mtime', symbols: 3, files: 2, chunks: 1, indexing: false, ...extra,
+  }
+}
+
+function makeRefreshCenter(t, root, names, { now, refresh, projects }) {
+  const raw = normalizeConfig({
+    runtimeMode: 'java', javaPath: join(root, 'fake-java.exe'), autoIndex: false,
+    projects: names.map((name) => ({ name, root: join(root, name) })),
+  })
+  for (const name of names) mkdirSync(join(root, name), { recursive: true })
+  const calls = []
+  let reindexed = 0
+  const options = {
+    env: {}, cwd: root, platform: process.platform, arch: process.arch, homeDir: root, dshHome: join(root, '.dsh'), now,
+    probe: () => ({ ok: true, version: '21.0.7', major: 21, reason: '' }),
+    runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
+    spawn: () => { throw new Error('overview must not spawn a CLI process') },
+    coreClient: {
+      overview: async () => ({ version: '3.4.0', mode: 'multi', default_project: names[0], projects: typeof projects === 'function' ? projects() : projects }),
+      refresh: async (dataDir, requestOptions) => { calls.push([dataDir, requestOptions]); return refresh(calls.length, requestOptions) },
+      reindex: async () => { reindexed += 1; throw new Error('overview must not force /v1/reindex') },
+      status: async () => ({}),
+    },
+  }
+  const center = createControlCenter({}, raw, null, options)
+  t.after(() => center.dispose())
+  return { center, calls, reindexed: () => reindexed }
+}
+
+test('overview shows core cooldown as a non-error decision and asks again only after retry_after_ms', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-cooldown-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  let clock = 1_000_000
+  let reply = {
+    status: 'cooldown', decision: 'cooldown', trigger: 'control_refresh', retry_after_ms: 15000,
+    message: '刷新冷却中，稍后再试。',
+  }
+  const h = makeRefreshCenter(t, root, ['alpha'], { now: () => clock, refresh: () => reply, projects: () => [staleCoreProject('alpha', root)] })
+
+  let view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1)
+  assert.deepEqual(h.calls[0][1], { project: 'alpha' })
+  let project = view.projects[0]
+  assert.equal(project.state, 'stale')
+  assert.equal(project.job, null)
+  assert.equal(project.autoRepair.status, 'cooldown')
+  assert.equal(project.autoRepair.retryAfterMs, 15000)
+  assert.equal(project.autoRepair.retryAt, clock + 15000)
+  assert.equal(project.autoRepair.decision, 'cooldown')
+  assert.equal(project.autoRepair.trigger, 'control_refresh')
+  assert.equal(project.autoRepair.message, '刷新冷却中，稍后再试。')
+  assert.equal('error' in project.autoRepair, false, 'cooldown 不是失败，不能写成 error 状态')
+  assert.equal(project.error, '')
+
+  // 面板下一次轮询：仍在冷却窗口内，不得再请求核心，也不能把状态改坏。
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1, '冷却期间面板轮询不得再次请求 /v1/refresh')
+  project = view.projects[0]
+  assert.equal(project.state, 'stale')
+  assert.equal(project.job, null)
+  assert.equal(project.autoRepair.status, 'cooldown')
+  assert.equal(project.autoRepair.retryAt, clock + 15000)
+  assert.equal(project.autoRepair.requestedAt, 1_000_000)
+
+  clock += 14999
+  await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1, 'retry_after_ms 未到期前不得重试')
+
+  // 到核心给出的 retry_after_ms 后才再问一次；是否接受仍由核心决定。
+  clock += 1
+  reply = {
+    status: 'accepted', decision: 'incremental_refresh', mode: 'incremental', trigger: 'control_refresh', changed_files: 1,
+    job: { job_id: 'job-after-cooldown', project: 'alpha', trigger: 'control_refresh', status: 'running', phase: 'queued' },
+  }
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 2)
+  project = view.projects[0]
+  assert.equal(project.state, 'indexing')
+  assert.equal(project.job.id, 'job-after-cooldown')
+  assert.equal(project.job.trigger, 'control_refresh')
+  assert.equal(project.autoRepair.status, 'accepted')
+  assert.equal(project.autoRepair.mode, 'incremental')
+  assert.equal(project.autoRepair.changedFiles, 1)
+  assert.equal(project.autoRepair.jobId, 'job-after-cooldown')
+  assert.equal(project.autoRepair.retryAt, null)
+  assert.equal(h.reindexed(), 0)
+})
+
+test('overview shows disabled as a stable non-error decision and hands the project back to core once its state changes', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-disabled-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const oldJob = { job_id: 'job-old', project: 'alpha', trigger: 'auto_reindex', status: 'succeeded', phase: 'done' }
+  let coreProjects = [staleCoreProject('alpha', root, { job: oldJob })]
+  let reply = {
+    status: 'disabled', decision: 'auto_refresh_disabled', trigger: 'control_refresh',
+    message: '核心配置 auto_refresh=false，未排队自动刷新。',
+  }
+  const h = makeRefreshCenter(t, root, ['alpha'], { now: () => 1_000_000, refresh: () => reply, projects: () => coreProjects })
+
+  let view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1)
+  let project = view.projects[0]
+  assert.equal(project.state, 'stale', 'disabled 不得改变核心给出的新鲜度')
+  assert.equal(project.job.id, 'job-old', 'disabled 不得覆盖已有任务')
+  assert.equal(project.job.state, 'success')
+  assert.equal(project.autoRepair.status, 'disabled')
+  assert.equal(project.autoRepair.decision, 'auto_refresh_disabled')
+  assert.equal(project.autoRepair.message, '核心配置 auto_refresh=false，未排队自动刷新。')
+  assert.equal('error' in project.autoRepair, false, 'disabled 是核心策略，不是失败')
+
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1, 'disabled 后不得每个轮询都请求 refresh')
+  project = view.projects[0]
+  assert.equal(project.autoRepair.status, 'disabled')
+  assert.equal(project.state, 'stale')
+  assert.equal(project.job.id, 'job-old')
+
+  // 核心说已经就绪：项目就绪、不再请求，旧的 disabled 裁决被清掉。
+  coreProjects = [staleCoreProject('alpha', root, { state: 'fresh', detection: 'fresh', job: oldJob })]
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(view.projects[0].state, 'ready')
+  assert.equal(h.calls.length, 1, '就绪的项目不请求 refresh')
+  assert.equal(view.projects[0].autoRepair, undefined)
+
+  // 之后再次过期：核心重新成为唯一决策者，插件可以再次申请刷新。
+  coreProjects = [staleCoreProject('alpha', root)]
+  reply = {
+    status: 'accepted', decision: 'incremental_refresh', mode: 'incremental', trigger: 'control_refresh',
+    job: { job_id: 'job-new', project: 'alpha', trigger: 'control_refresh', status: 'running' },
+  }
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 2)
+  assert.equal(view.projects[0].state, 'indexing')
+  assert.equal(view.projects[0].job.id, 'job-new')
+  assert.equal(view.projects[0].autoRepair.status, 'accepted')
+})
+
+test('overview shows manual_attention_required without retrying it, and isolates transport errors from project state and jobs', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-manual-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  let coreProjects = [{
+    name: 'alpha', root: join(root, 'alpha'), state: 'unknown', detection: 'config_error', symbols: 0, files: 0, chunks: 0, indexing: false,
+    message: '扫描范围配置非法',
+  }]
+  let refreshImpl = () => ({
+    status: 'manual_attention_required', decision: 'manual_attention_required', trigger: 'control_refresh',
+    message: '索引健康状态无法自动判定，请人工处理。',
+  })
+  const h = makeRefreshCenter(t, root, ['alpha'], { now: () => 1_000_000, refresh: (attempt) => refreshImpl(attempt), projects: () => coreProjects })
+
+  let view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1)
+  let project = view.projects[0]
+  assert.equal(project.state, 'unknown', 'manual_attention_required 时项目仍是需要人工处理的状态')
+  assert.equal(project.job, null)
+  assert.equal(project.autoRepair.status, 'manual_attention_required')
+  assert.equal(project.autoRepair.message, '索引健康状态无法自动判定，请人工处理。')
+  assert.equal('error' in project.autoRepair, false, '需要人工处理是核心裁决，不应写成传输失败')
+
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 1, 'manual_attention_required 后不得每轮重复请求')
+  assert.equal(view.projects[0].autoRepair.status, 'manual_attention_required')
+  assert.equal(view.projects[0].state, 'unknown')
+
+  // 核心状态变成明确的错误任务（不同 stateBefore）：重新交给核心判断。
+  const failedJob = {
+    job_id: 'job-fail', project: 'alpha', trigger: 'manual', status: 'failed', phase: 'error', started_at: 10, finished_at: 20, error: '索引数据库损坏',
+  }
+  coreProjects = [staleCoreProject('alpha', root, { job: failedJob })]
+  refreshImpl = () => { throw new Error('ECONNREFUSED 127.0.0.1:39217') }
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 2)
+  project = view.projects[0]
+  assert.equal(project.state, 'error', '传输错误不得把项目状态改成别的')
+  assert.equal(project.job.id, 'job-fail')
+  assert.equal(project.job.state, 'error')
+  assert.match(project.autoRepair.error, /ECONNREFUSED/)
+  assert.equal('status' in project.autoRepair, false, '没有核心裁决时不能伪造 status')
+  assert.equal(project.autoRepair.stateBefore, 'error')
+
+  // 传输错误不进入策略抑制：失败后的下一次轮询仍可再次申请；核心给出 manual_attention_required 后停止。
+  refreshImpl = () => ({ status: 'manual_attention_required', decision: 'manual_attention_required', message: '需要人工处理' })
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 3, '上一次请求失败后应允许再次向核心申请')
+  assert.equal(view.projects[0].autoRepair.status, 'manual_attention_required')
+  assert.equal(view.projects[0].state, 'error')
+  assert.equal(view.projects[0].job.id, 'job-fail')
+  await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 3, 'manual_attention_required 后不得重复请求')
+  assert.equal(h.reindexed(), 0)
+})
+
+test('overview applies only explicit core refresh decisions and never mutates state for fresh, already_running-without-job, or malformed replies', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-jcodeindex-overview-decisions-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const replies = [
+    null,
+    { status: 'something_new', decision: 'mystery' },
+    { status: 'fresh', decision: 'fresh', trigger: 'control_refresh', message: '索引已是新鲜的。' },
+    { status: 'already_running', decision: 'already_running', trigger: 'control_refresh' },
+    { status: 'accepted', decision: 'incremental_refresh', mode: 'incremental', trigger: 'control_refresh' },
+    {
+      status: 'already_running', decision: 'already_running', trigger: 'control_refresh',
+      job: { job_id: 'job-running', project: 'alpha', trigger: 'control_refresh', status: 'running', phase: 'incremental' },
+    },
+  ]
+  let coreProjects = [staleCoreProject('alpha', root)]
+  const h = makeRefreshCenter(t, root, ['alpha'], {
+    now: () => 1_000_000, refresh: (attempt) => replies[attempt - 1], projects: () => coreProjects,
+  })
+
+  // 1) 非对象响应、2) 未知 status：不得改状态/任务，只记录错误。
+  for (const [attempt, pattern] of [[1, /无法识别/], [2, /something_new/]]) {
+    const view = await h.center.dispatch({ action: 'overview' })
+    assert.equal(h.calls.length, attempt)
+    const project = view.projects[0]
+    assert.equal(project.state, 'stale', '不明确的响应不得更新项目状态')
+    assert.equal(project.job, null, '不明确的响应不得创建任务')
+    assert.equal('status' in project.autoRepair, false)
+    assert.match(project.autoRepair.error, pattern)
+    assert.equal(project.autoRepair.stateBefore, 'stale')
+  }
+
+  // 3) fresh：不改状态、不建任务；插件当次没有自己的刷新记录，下一次仍由核心裁决。
+  let view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 3)
+  let project = view.projects[0]
+  assert.equal(project.state, 'stale', 'fresh 时不改状态')
+  assert.equal(project.job, null, 'fresh 时不创建任务')
+  assert.equal(project.autoRepair.status, 'fresh')
+  assert.equal('error' in project.autoRepair, false)
+
+  // 4) already_running 但没有 job：不改状态，不伪造任务；记录空 jobId。
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 4)
+  project = view.projects[0]
+  assert.equal(project.state, 'stale')
+  assert.equal(project.job, null)
+  assert.equal(project.autoRepair.status, 'already_running')
+  assert.equal(project.autoRepair.jobId, '')
+
+  // 5) accepted 但核心未带回 job：不崩、不编造任务、不提前宣称 indexing。
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 5)
+  project = view.projects[0]
+  assert.equal(project.state, 'stale')
+  assert.equal(project.job, null)
+  assert.equal(project.autoRepair.status, 'accepted')
+  assert.equal(project.autoRepair.mode, 'incremental')
+
+  // 6) already_running 带回运行中的 control_refresh 任务：关联任务并进入 indexing。
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(h.calls.length, 6)
+  project = view.projects[0]
+  assert.equal(project.state, 'indexing')
+  assert.equal(project.job.id, 'job-running')
+  assert.equal(project.job.state, 'running')
+  assert.equal(project.job.trigger, 'control_refresh')
+  assert.equal(project.autoRepair.status, 'already_running')
+  assert.equal(project.autoRepair.jobId, 'job-running')
+  assert.equal(h.reindexed(), 0)
+
+  // 任务运行中：后续轮询不再申请刷新，只让核心 overview 驱动进度（真实核心会在 overview 带回该任务）。
+  coreProjects = [staleCoreProject('alpha', root, { job: replies[5].job })]
+  view = await h.center.dispatch({ action: 'overview' })
+  assert.equal(view.projects[0].state, 'indexing')
+  assert.equal(view.projects[0].job.id, 'job-running')
+  assert.equal(h.calls.length, 6, '有运行中任务时不得再请求 /v1/refresh')
 })

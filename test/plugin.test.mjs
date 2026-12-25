@@ -232,7 +232,7 @@ test('apply registers a jcodeindex stdio MCP server with defaults and logs the p
     assert.equal('enabled' in entry, false)
     assert.equal(entry.transport, 'stdio')
     assert.equal(entry.command, realJava)
-    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', demo, '--no-auto-index-on-start'])
+    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', demo])
     assert.equal(entry.cwd, demo)
     assert.deepEqual(entry.env, { JINDEX_TOOL_PROFILE: 'core' })
     assert.equal(entry.toolLoading, 'eager')
@@ -334,7 +334,7 @@ test('apply in projects mode writes the workspace YAML under DSH_HOME and regist
       .slice(0, 16)
     const workspace = join(home, 'jcodeindex', 'workspaces', `projects-${fingerprint}`)
     assert.equal(entry.cwd, workspace)
-    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', workspace, '--no-auto-index-on-start'])
+    assert.deepEqual(entry.args, ['-jar', jar, '--project-root', workspace])
     const yaml = readFileSync(join(workspace, '.jindexer', 'config.yaml'), 'utf8')
     assert.match(yaml, /^projects:$/m)
     assert.ok(yaml.includes('  - name: "alpha"'))
@@ -402,10 +402,29 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
     // Cordis Volatile refs are stable objects whose get() reflects committed updates.
     const refs = Object.fromEntries(Object.keys(current).map((key) => [key, { get: () => current[key] }]))
     const emit = () => state.listeners.get('loader/volatile-update')([['projectRoot']])
+    // 3.4.0 控制面桩：自动路径只走 /v1/refresh，显式强制重建不应出现。
+    const refreshCalls = []
+    const reindexCalls = []
+    const coreClient = {
+      overview: async () => ({
+        version: '3.4.0',
+        default_project: 'demo-a',
+        mode: 'single',
+        projects: [{ name: 'demo-a', root: demoA, state: 'fresh', head_commit: 'abc12345' }],
+      }),
+      refresh: async (_dataDir, options = {}) => {
+        refreshCalls.push({ ...options })
+        return { status: 'fresh', decision: 'noop', message: '索引已是最新' }
+      },
+      reindex: async () => {
+        reindexCalls.push(1)
+        return { job: { job_id: 'must-not-be-used', state: 'running' } }
+      },
+    }
 
     const flush = () => new Promise((resolve) => setTimeout(resolve, 15))
     await withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, async () => {
-      apply(ctx, refs, { spawn, ...fastOptions })
+      apply(ctx, refs, { spawn, coreClient, ...fastOptions })
       await flush()
       assert.equal(state.mcp.length, 1)
       assert.equal(state.disposed, 0)
@@ -419,15 +438,15 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.mcp.length, 2)
       assert.equal(state.disposed, 1)
       assert.equal(state.mcp[1].entry.cwd, demoB)
-      assert.deepEqual(state.mcp[1].entry.args, ['-jar', jar, '--project-root', demoB, '--no-auto-index-on-start'])
-      assert.equal(spawnCalls.length, 1, '手动保存切换到新的项目根目录后自动开始后台索引')
-      assert.equal(spawnCalls[0].command, realJava)
-      assert.deepEqual(spawnCalls[0].args, ['-jar', jar, '--project-root', demoB, '--index'])
-      assert.equal(spawnCalls[0].options.cwd, demoB)
+      assert.deepEqual(state.mcp[1].entry.args, ['-jar', jar, '--project-root', demoB])
+      assert.equal(spawnCalls.length, 0, '手动保存切换到新的项目根目录后不再自起 CLI 后台索引')
+      assert.equal(refreshCalls.length, 1, '新增根目录只向核心申请一次策略刷新')
+      assert.deepEqual(refreshCalls[0], {}, '单项目模式不携带 project 字段')
+      assert.equal(reindexCalls.length, 0, '自动路径绝不调用强制全量 /v1/reindex')
+      assert.equal(state.info.some((line) => /自动刷新 .*未排队：核心裁决 fresh/.test(line)), true)
       assert.equal(state.skills.length, 1, 'skill must not be registered again on config updates')
       assert.equal(state.settingsConfigure.length, 1, 'settings presentation configured once')
       assert.ok(state.warn.every((line) => /控制面不可用|启动初始化跳过/.test(line)), 'only explicit legacy CLI fallback warnings are expected')
-      assert.equal(state.info.length, 2)
 
       // The same launch plan does not restart the server.
       emit()
@@ -444,7 +463,8 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.disposed, 2)
       assert.equal(state.mcp[2].entry.toolLoading, 'eager')
       assert.deepEqual(state.mcp[2].entry.env, { INDEXER_THREADS: '2', JINDEX_TOOL_PROFILE: 'core' })
-      assert.equal(spawnCalls.length, 1, '仅修改工具预算或环境变量不会重复触发索引')
+      assert.equal(spawnCalls.length, 0)
+      assert.equal(refreshCalls.length, 1, '仅修改工具预算或环境变量不会重复申请刷新')
 
       // Clearing the project withdraws the server but keeps the skill and plugin active.
       current.projectRoot = ''
@@ -469,8 +489,9 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       assert.equal(state.disposed, 3)
       assert.equal(state.mcp[3].entry.toolLoading, 'on-demand')
       assert.deepEqual(state.mcp[3].entry.env, { JINDEX_TOOL_PROFILE: 'core' })
-      assert.equal(spawnCalls.length, 2, '重新加入曾经移除的项目会再次触发后台索引')
-      assert.equal(spawnCalls[1].options.cwd, demoA)
+      assert.equal(spawnCalls.length, 0)
+      assert.equal(refreshCalls.length, 2, '重新加入曾经移除的项目会再次申请核心策略刷新')
+      assert.equal(reindexCalls.length, 0)
       current.javaPath = join(t.dir, 'missing-java.exe')
       assert.doesNotThrow(emit)
       await flush()
@@ -484,7 +505,8 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
       await flush()
       assert.equal(state.mcp.length, 5)
       assert.equal(state.mcp[4].entry.cwd, demoA)
-      assert.equal(spawnCalls.length, 2, '仅切换到另一个已打开且已见根目录的运行时不会重复索引')
+      assert.equal(spawnCalls.length, 0)
+      assert.equal(refreshCalls.length, 2, '仅切换到另一个已打开且已见根目录的运行时不会重复申请刷新')
     })
     assert.ok(state.effectLabels.includes('dsh-jcodeindex: settings form'))
     assert.ok(state.effectLabels.includes('dsh-jcodeindex: volatile config listener'))
@@ -494,7 +516,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
 })
 
 test('the bundled jar exists next to the package and is a non-trivial jar', () => {
-  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.3\.0\.jar$/)
+  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.4\.0\.jar$/)
   const bytes = readFileSync(BUNDLED_JAR)
   assert.ok(bytes.length > 1_000_000)
   assert.equal(bytes[0], 0x50)
