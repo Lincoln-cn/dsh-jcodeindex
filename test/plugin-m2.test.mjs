@@ -349,6 +349,71 @@ test('M2 自动预热：就绪时注入一行状态 notice；关闭 autoIndex �
   }
 })
 
+test('M3 本地度量钩子：插件热重载后既有会话仍计数，不再依赖 agent/created 与内存态；parent:null 视为根调用', { skip: skipNoJava }, async () => {
+  const f = fixture({ extraConfig: { autoIndex: false } })
+  try {
+    // 第一次 apply 模拟旧插件实例：会话已建立；随后清空事件监听模拟宿主卸载旧插件。
+    apply(f.ctx, f.rawConfig, f.options)
+    const { agent } = makeAgent(f.root)
+    agent.session.id = 'session-before-reload'
+    emit(f.state, 'agent/created', { agent })
+    f.state.listeners.clear()
+
+    // 第二次 apply 模拟插件热重载：宿主不会对既有会话再次触发 agent/created。
+    apply(f.ctx, f.rawConfig, f.options)
+    const post = listenersOf(f.state, 'tools/post-execute')[0]
+    assert.ok(post, '重载后应重新注册 post-execute 钩子')
+    const metricsFile = join(f.dir, 'dsh-home', 'jcodeindex', 'metrics.json')
+    let before = JSON.parse(readFileSync(metricsFile, 'utf8'))
+    assert.equal(before.sessions[0].jcodeCalls, 0)
+
+    const facadeValue = {
+      answer: 'ok',
+      evidence: [{ file: 'src/main/java/demo/OrderService.java', line: 2, symbol: 'OrderService' }],
+      next: null,
+    }
+    const facadeDownstream = { value: facadeValue, isError: false }
+    const facadeResult = await post(
+      { agent, name: 'mcp__jcodeindex__jcode_impact', arguments: { name: 'OrderService', summary_only: true }, callId: 'reload-1', rootCallId: 'reload-1', parent: null, toolStep: {} },
+      { value: facadeDownstream.value },
+      async () => facadeDownstream,
+    )
+    assert.equal(facadeResult, facadeDownstream, '度量不应改动工具结果')
+    assert.equal(facadeResult.additionalContexts, undefined, 'facade 调用本身不注入原生提示')
+
+    let raw = JSON.parse(readFileSync(metricsFile, 'utf8'))
+    assert.equal(raw.sessions.length, 1)
+    assert.equal(raw.sessions[0].jcodeCalls, 1)
+    assert.equal(raw.sessions[0].jcodeTools.jcode_impact, 1)
+    assert.ok(raw.sessions[0].jcodeBytes > 0, 'jcode 结果字节数应被统计')
+    assert.equal(raw.sessions[0].summaryOnlyCalls, 1)
+    assert.equal(raw.sessions[0].hintsShown, 0)
+    assert.equal(JSON.stringify(raw).includes('session-before-reload'), false)
+
+    // parent:null 的根调用（宿主可能用 null 表示无父调用）同样计入原生指标；重载后会话态按需恢复，提示也能继续送达。
+    const grepDownstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2 }] }, isError: false }
+    const grepResult = await post(
+      { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'reload-2', rootCallId: 'reload-2', parent: null, toolStep: {} },
+      { value: grepDownstream.value },
+      async () => grepDownstream,
+    )
+    assert.equal(grepResult.value, grepDownstream.value, '提示只追加 additionalContexts，不改工具结果')
+    assert.equal(grepResult.additionalContexts.length, 1, '重载后首次原生命中应恢复 hint 并计入展示')
+    // 真正的嵌套调用（parent 对象）不计入。
+    await post(
+      { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'reload-3', parent: { callId: 'outer' }, toolStep: {} },
+      { value: grepDownstream.value },
+      async () => grepDownstream,
+    )
+    raw = JSON.parse(readFileSync(metricsFile, 'utf8'))
+    assert.equal(raw.sessions[0].native.grep, 1)
+    assert.equal(raw.sessions[0].native.read, 0)
+    assert.equal(raw.sessions[0].hintsShown, 1)
+  } finally {
+    f.cleanup()
+  }
+})
+
 test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化、证据文件被 read 采纳；关闭统计后不落盘', { skip: skipNoJava }, async () => {
   const f = fixture({ extraConfig: { hintCooldownTurns: 1 } })
   try {
@@ -376,7 +441,10 @@ test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化�
     assert.equal(raw.sessions[0].hintsShown, 1)
     assert.equal(raw.sessions[0].hintsConverted, 0)
     // 第 2 轮：调用目标 facade → 转化 1 次；带 evidence 的 impact 结果产生采纳机会。
-    const facadeDownstream = { value: { answer: 'ok', evidence: [{ file: 'src/main/java/demo/OrderService.java', line: 2, symbol: 'OrderService' }], next: null }, isError: false }
+    // DSH 规范化后的真实 MCP 结果：value 为 { content: [text blocks] }，brief JSON 在 text 里。
+    const facadeBrief = { answer: 'ok', evidence: [{ file: 'src/main/java/demo/OrderService.java', line: 2, symbol: 'OrderService' }], next: null }
+    const facadeText = JSON.stringify(facadeBrief)
+    const facadeDownstream = { value: { content: [{ type: 'text', text: facadeText }] }, content: [{ type: 'text', text: facadeText }], isError: false }
     const r2 = await post(
       { agent, name: 'mcp__jcodeindex__jcode_impact', arguments: { name: 'OrderService' }, callId: 'mm-2', rootCallId: 'mm-2', toolStep: {} },
       { value: facadeDownstream.value },

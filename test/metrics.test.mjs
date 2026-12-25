@@ -288,6 +288,11 @@ test('metrics：jcode 结果 evidence 文件在 3 轮内被原生 read 采纳才
     assert.notEqual(comparableMetricPath('src/Foo.java', ROOT), comparableMetricPath('src/Bar.java', ROOT))
     assert.deepEqual(extractEvidenceFiles('{"evidence":[{"file":"a.java"},{"file":"a.java"},{"file":""}]}'), ['a.java'])
     assert.deepEqual(extractEvidenceFiles('not json'), [])
+    // 真实 DSH MCP 结果形态：value 是 { content: [{ type:'text', text:'<brief json>' }] }，不是直接的 brief envelope。
+    const mcpValue = { content: [{ type: 'text', text: JSON.stringify({ answer: 'ok', evidence: [{ file: 'src/Foo.java', line: 1 }, { file: 'src/Foo.java', line: 2 }], next: null }) }] }
+    assert.deepEqual(extractEvidenceFiles(mcpValue), ['src/Foo.java'])
+    assert.deepEqual(extractEvidenceFiles({ structuredContent: { evidence: [{ file: 'src/Bar.java' }] } }), ['src/Bar.java'])
+    assert.deepEqual(extractEvidenceFiles({ content: [{ type: 'text', text: 'plain guidance' }, { type: 'text', text: '{"answer":"no evidence"}' }] }), [])
     const raw = readFileSync(join(dir, 'm.json'), 'utf8')
     assert.equal(raw.includes('Foo.java'), false)
     assert.equal(raw.includes('secret-note'), false)

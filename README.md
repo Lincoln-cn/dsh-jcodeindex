@@ -16,7 +16,7 @@
 - **Understand Spring configuration.** Trace a key from YAML, properties or env files to bindings and readers; audit unused or never-read keys.
 - **Audit with evidence.** Dead-code results are *candidates*, not verdicts: unused APIs, test-only callers, read/write asymmetry and framework/reflection usage, with locations and confidence.
 - **See what the index is doing.** The **Code Index** panel shows per-project freshness, size, symbol/file counts, phases, logs and WAL storage; rebuild in the background and leave safely.
-- **Built for real projects.** Keep one index per project, route single- or multi-project queries, and inspect Maven, Gradle and Ant/Ivy dependencies. Bundled core: **JCodeIndex 3.4.1**; plugin release: **1.5.1**.
+- **Built for real projects.** Keep one index per project, route single- or multi-project queries, and inspect Maven, Gradle and Ant/Ivy dependencies. Bundled core: **JCodeIndex 3.4.1**; plugin release: **1.5.2**.
 - **Local by default.** Parsing, indexing and queries run on your machine. No model or account is needed; only results you ask for reach the assistant.
 
 ## Requirements
