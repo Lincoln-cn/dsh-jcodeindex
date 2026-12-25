@@ -18,7 +18,7 @@
 - **理解 Spring 配置**：从 YAML、properties 或环境文件追踪配置键的绑定和读取点；也可以审计整棵配置树，找出未绑定或从未被读取的配置。
 - **带证据的审计**：死代码结果只是**候选**，不是结论。可以让助手筛选未使用的公有 API、只被测试调用的入口、可疑的读写不对称，以及框架/反射用到的成员，并给出代码位置和置信线索。
 - **看得见的索引状态**：独立的「代码索引」侧栏面板按项目展示新鲜度、占用、符号/文件数、真实索引阶段、实时日志和 WAL 存储明细。后台重建可以离开页面继续运行。
-- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.4.1**，当前插件版本为 **1.5.2**。
+- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.4.2**，当前插件版本为 **1.6.0**。
 - **默认本地运行**：解析、索引与查询都在本机完成，不调用大模型、不需要账号；只有你主动查询的结果会交给助手。
 
 ## 环境要求
@@ -26,7 +26,7 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上 |
-| **Java** | Java 21+（供随包 JCodeIndex 3.4.1 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
+| **Java** | Java 21+（供随包 JCodeIndex 3.4.2 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
 原生 GraalVM 可执行文件是可选方案，可在高级设置中通过 `nativePath` 指定；Java 21+ 开箱即用，推荐默认使用。设置卡片或「代码索引」页的运行时选择器提供 **下载原生版**，接入并校验了三个官方 3.2.0 归档（大小与 SHA-256 已核对）：Windows x64、Linux x64 与 macOS Apple Silicon，安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`。原生下载保持固定在 3.2.0，而随包核心是 3.4.1；也可从 [官方 v3.2.0 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.2.0) 获取。
@@ -68,7 +68,7 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 
 ### 自动刷新、主动提示与一键审计（1.0.0）
 
-核心 3.1.0 默认开启 `auto_refresh`：过期或空白索引会在后台刷新，响应携带 `index.refreshing` 与可选的 `index_notice`，表示“结果可能基于旧索引”而非失败。对 Java/Spring 工作区，插件默认后台预热索引（`autoIndex`）、仅在 core 档注入短路由规则（`promptGuidance`），并可对命中 `.java`、Spring `application*` 配置或 `pom.xml` 的原生 `grep`/`read` 结果追加一行 `[JCodeIndex]` 提示（`proactiveHints`，每 `hintCooldownTurns` 轮最多 1 条，默认 3，不改写原结果）。非 Java 工作区不会收到这些提示。
+核心 3.1.0 默认开启 `auto_refresh`：过期或空白索引会在后台刷新，响应携带 `index.refreshing` 与可选的 `index_notice`，表示“结果可能基于旧索引”而非失败。对 Java/Spring 工作区，插件默认后台预热索引（`autoIndex`）、仅在 core 档注入短路由规则（`promptGuidance`），并可对命中的原生 `grep`/`read` 结果追加一行 `[JCodeIndex]` 提示（`proactiveHints`，基础间隔 `hintCooldownTurns` 默认 3，不改写原结果）。1.6.0 起提示只在受跟踪项目的高置信结构信号上出现，规则见下文。
 
 **代码索引**面板还提供一键审计：死代码审计（dead-code）、半接线组件（half-wired）、配置审计（config）或全部（all）。它在后台运行内置 CLI，展示实时进度，并在 `.jindexer/reports`（可用 `reportsDir` 修改，报告目录会写入项目的 `.gitignore`）下列出可打开的 MD/JSON 报告。报告中的发现只是待核实线索，不是自动结论。
 
@@ -90,9 +90,19 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 
 `node scripts/benchmark/run.mjs` 在 10 个固定任务上离线比较 `core+eager` 与 `full+on-demand`：实测 MCP schema 体积、记录标注为人工计划的调用数，并通过真实度量/提示管线回放固定事件。真实模型成功率与真实用户采纳率**未测**；数字、局限与默认值依据见 [docs/benchmark-report.md](docs/benchmark-report.md)（维持 `core+eager`、提示冷却 3 轮与 ≤4000 字符技能）。
 
+### 按工作区路由、改动前预检与低噪提示（1.6.0）
+
+随包 **JCodeIndex 3.4.2** 在多项目模式下对业务工具强制要求 `project`：缺失、`null`、空串或空白会返回含 `PROJECT_REQUIRED` 的错误与可用项目列表，不再静默查询第一个项目；单项目模式仍可省略。core 档首次查询触发 1–8 个文件的小增量刷新时最多等待 3 秒，完成则直接返回 `fresh`；否则不阻塞，返回 `index.refreshing:true`/`index_notice` 与 `job_id`，后续以 `job.status` 为准。`jcode_impact` 新增 `mode:"precheck"`：改动前一次取得直接引用、实现类、相关测试及 `risks[]`、`verify[]`、`next_steps[]`；它是静态线索，不保证运行期影响，空结果或索引不新鲜必须标注边界。`index.fresh:false` 时仍不能把空结果当作“无引用/无调用”。
+
+**路由规则前移到动手之前**：计划、修改签名或字段、评审与跨文件代码问答先用 `jcode_index`/`jcode_impact`（改动前可用 `precheck`），单点读、单文件文本或字面量仍用原生 `grep`/`read`。原生提示不再对所有 Java `grep`/`read` 触发：只对受跟踪项目的高置信结构信号（如 Spring 路由注解、配置绑定、Bean 注入、接口实现，`grep` 至少命中两处生产符号）给出一条建议，并带 `project` 与下钻用的 `summary_only:true`；提示中的项目与当前工作区不一致时不要调用。
+
+**自适应冷却**：基础间隔由 `hintCooldownTurns`（默认 3）决定；新增 `hintAdaptiveCooldown`（默认 `true`）、`hintCooldownStep`（0–10，默认 1）与 `hintMaxCooldownTurns`（默认 0 表示基础值×4，非 0 为 1–200）。连续提示未被采纳时冷却逐步增加至上限，后续被采纳或显式调用 facade 后回到基础值。关掉自适应可设 `hintAdaptiveCooldown:false` 或 `hintCooldownStep:0`。
+
+**度量 v1 向后兼容扩展**：会话与 `totals` 新增 `hintsByType`（`trigger:facade:reason → {shown, converted}`）以及 `byTrigger`/`byFacade`/`byReason`；`facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls` 分别统计 facade 调用、错误与无证据可采纳的结果，**不按 facade 拆调用数**。只记录计数、工具名、时间与哈希会话键；不存 `project`、工作区路径、源码、查询或参数，仍离线、有界（最多 200 会话）且可关闭。旧快照可读，新字段缺失时补零；看板同步展示提示分布，但历史小样本与真实模型效果仍不作保证。
+
 ### 省 token 路由与证据安全（1.3.0）
 
-核心 3.4.1 的 brief 默认 5 条 / 12 KB。结构性问题先用 facade：默认 brief 或 `summary_only:true` 取 `counts`/`answer`，再按需用 `limit`/`max_result_bytes`/`detail:"full"` 下钻；facade 已返回的证据不要再用 `grep`/`read` 重复读取，`verify[]` 只在索引不新鲜、`total==0` 或证据不足时运行。字面量或单文件搜索仍用原生 `grep`/`read`。结果带有 `index.fresh` 与 `index.negative_claim_safe`：任一不安全或正在刷新时，零结果与“未使用”结论不可靠。本地度量新增 `jcodeBytes`、`jcodeBytesByTool`、`summaryOnlyCalls` 与 `nativeFollowup`（jcode 调用后 3 次工具调用内的原生 `grep`/`read`）。
+核心 3.4.2 的 brief 默认 5 条 / 12 KB。结构性问题先用 facade：默认 brief 或 `summary_only:true` 取 `counts`/`answer`，再按需用 `limit`/`max_result_bytes`/`detail:"full"` 下钻；facade 已返回的证据不要再用 `grep`/`read` 重复读取，`verify[]` 只在索引不新鲜、`total==0` 或证据不足时运行。字面量或单文件搜索仍用原生 `grep`/`read`。结果带有 `index.fresh` 与 `index.negative_claim_safe`：任一不安全或正在刷新时，零结果与“未使用”结论不可靠。本地度量新增 `jcodeBytes`、`jcodeBytesByTool`、`summaryOnlyCalls` 与 `nativeFollowup`（jcode 调用后 3 次工具调用内的原生 `grep`/`read`）。
 
 ## 配置
 
@@ -112,7 +122,7 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 | `toolLoading` | `on-demand` 或 `eager`。留空时跟随档位默认值（`core` → `eager`，`full` → `on-demand`）；显式填写会覆盖档位默认。 |
 | `jarPath` | 可选：覆盖随包的 JCodeIndex 核心，一般留空即可。 |
 | `metricsEnabled` | 默认 `true`：仅本机、有界的采用度量，设置页有统计面板与 JSON 导出；`false` 停止采集和写入，从不记录源码内容。 |
-| `autoIndex` / `promptGuidance` / `proactiveHints` | 默认 `true`：Java 工作区后台预热、core 档路由规则、原生工具后置一行提示；`hintCooldownTurns` 默认 3。 |
+| `autoIndex` / `promptGuidance` / `proactiveHints` | 默认 `true`：Java 工作区后台预热、按工作区先手路由规则、高置信原生工具提示。冷却：`hintCooldownTurns` 默认 3，`hintAdaptiveCooldown` 默认 `true`，`hintCooldownStep` 默认 1，`hintMaxCooldownTurns` 默认 0（基础值×4）。 |
 | `reportsDir` | 相对项目根目录的报告目录，默认 `.jindexer/reports`。 |
 
 插件按 `toolProfile` 向核心传递 `JINDEX_TOOL_PROFILE=core|full`。高级设置可调整启动与工具调用超时、运行时路径以及额外环境变量。在卡片中勾选工作区会自动维护 `projects` 与 DSH 工作区的同步。从插件中移除工作区只会停止跟踪，不会删除源码或它的 `.jindexer/` 索引。

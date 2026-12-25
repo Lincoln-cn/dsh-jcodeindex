@@ -189,110 +189,172 @@ test('normalizeFacadeName accepts wire names and rejects unknown tools', () => {
   assert.equal(normalizeFacadeName(undefined), null)
 })
 
-test('classifyHint maps native Java/config/pom reads and greps to the right facade', () => {
-  const routes = classifyHint('grep', { pattern: '@RequestMapping' }, { matches: [{ path: 'src/main/java/demo/OrderController.java', lineNumber: 10, line: '@RequestMapping("/orders")' }] })
+test('classifyHint：高置信路由、项目透传与 precheck/summary_only 建议', () => {
+  const scope = { project: 'shop' }
+  const routes = classifyHint('grep', { pattern: '@RequestMapping' }, { matches: [{ path: 'src/main/java/demo/OrderController.java', lineNumber: 10, line: '@RequestMapping("/orders")' }] }, scope)
   assert.equal(routes.facade, 'jcode_routes')
+  assert.equal(routes.kind, 'routes')
+  assert.equal(routes.reason, 'routes')
+  assert.equal(routes.triggerTool, 'grep')
+  assert.equal(routes.project, 'shop')
   assert.equal(routes.facadeTool, 'mcp__jcodeindex__jcode_routes')
-  assert.match(routes.text, /jcode_routes/)
+  assert.deepEqual(routes.suggested, { tool: 'jcode_routes', arguments: { summary_only: true, project: 'shop' } })
+  assert.match(routes.text, /project "shop".*summary_only:true/)
 
-  const refs = classifyHint('grep', { pattern: 'OrderService' }, { matches: [{ path: 'src/main/java/demo/App.java', lineNumber: 5, line: 'OrderService service' }] })
+  const grepValue = { matches: [
+    { path: 'src/main/java/demo/App.java', lineNumber: 5, line: 'OrderService service' },
+    { path: 'src/main/java/demo/OrderController.java', lineNumber: 9, line: 'private OrderService orders' },
+  ] }
+  const refs = classifyHint('grep', { pattern: 'OrderService' }, grepValue, scope)
   assert.equal(refs.facade, 'jcode_impact')
-  assert.deepEqual(refs.suggested, { tool: 'jcode_impact', arguments: { mode: 'references', name: 'OrderService' } })
+  assert.equal(refs.reason, 'references')
+  assert.deepEqual(refs.suggested, { tool: 'jcode_impact', arguments: { mode: 'references', name: 'OrderService', summary_only: true, project: 'shop' } })
   assert.match(refs.text, /OrderService.*jcode_impact|jcode_impact.*OrderService/)
+  assert.match(refs.text, /project "shop", summary_only:true/)
+  // 单个 Java 文件里的字面量命中不足以证明是全局引用，保持静默。
+  assert.equal(classifyHint('grep', { pattern: 'OrderService' }, { matches: [grepValue.matches[0]] }, scope), null)
+  assert.equal(classifyHint('grep', { pattern: 'com.demo.OrderService' }, grepValue, scope).suggested.arguments.name, 'OrderService')
 
-  const config = classifyHint('grep', { pattern: 'server.port' }, { matches: [{ path: 'src/main/resources/application-dev.yml', lineNumber: 2, line: '  port: 8080' }] })
+  const config = classifyHint('grep', { pattern: 'server.port' }, { matches: [{ path: 'src/main/resources/application-dev.yml', lineNumber: 2, line: '  port: 8080' }] }, scope)
   assert.equal(config.facade, 'jcode_config')
   assert.equal(config.key, 'server.port')
-  assert.deepEqual(config.suggested.arguments, { mode: 'trace', config_key: 'server.port' })
+  assert.deepEqual(config.suggested.arguments, { mode: 'trace', config_key: 'server.port', summary_only: true, project: 'shop' })
+  // 仅命中配置里的一个值不猜键、不提示模糊审计。
+  assert.equal(classifyHint('grep', { pattern: '8080' }, { matches: [{ path: 'application.properties', lineNumber: 1, line: 'server.port=8080' }] }, scope), null)
 
-  const configWord = classifyHint('grep', { pattern: '8080' }, { matches: [{ path: 'application.properties', lineNumber: 1, line: 'server.port=8080' }] })
-  assert.equal(configWord.facade, 'jcode_config')
-  assert.deepEqual(configWord.suggested.arguments, { mode: 'audit' })
-
-  const pom = classifyHint('read', { file_path: '/repo/pom.xml' }, { path: '/repo/pom.xml', lines: [{ number: 1, text: '<project/>' }] })
+  const pomGrep = classifyHint('grep', { pattern: '<artifactId>' }, { matches: [{ path: '/repo/pom.xml', lineNumber: 3, line: '<artifactId>shop</artifactId>' }] }, scope)
+  assert.equal(pomGrep.facade, 'jcode_audit')
+  assert.equal(pomGrep.reason, 'pom')
+  assert.deepEqual(pomGrep.suggested.arguments, { mode: 'all', summary_only: true, project: 'shop' })
+  const pom = classifyHint('read', { file_path: '/repo/pom.xml' }, { path: '/repo/pom.xml', lines: [{ number: 1, text: '<project><artifactId>shop</artifactId></project>' }] })
   assert.equal(pom.facade, 'jcode_audit')
-  assert.deepEqual(pom.suggested.arguments, { mode: 'all' })
 
+  assert.equal(classifyHint('search_code', { pattern: 'OrderService' }, grepValue), null)
+  assert.equal(classifyHint('grep', { pattern: 'OrderService' }, { matches: [{ path: 'README.md', lineNumber: 1, line: 'OrderService' }] }), null)
+  assert.equal(classifyHint('grep', { pattern: 'OrderService' }, {}), null)
+  assert.equal(classifyHint('grep', { pattern: 'orderService' }, { matches: [] }, scope), null)
+})
+
+test('classifyHint：read 仅在明确路由/配置绑定/Bean/接口/配置键/结构时给具体 facade', () => {
   const readRoute = classifyHint('read', { file_path: '/repo/src/OrderController.java' }, { path: '/repo/src/OrderController.java', lines: [{ text: '@RestController' }, { text: 'class OrderController' }] })
   assert.equal(readRoute.facade, 'jcode_routes')
+  assert.equal(readRoute.triggerTool, 'read')
 
-  const readService = classifyHint('read', { file_path: 'C:\\repo\\src\\OrderService.java' }, { path: 'C:\\repo\\src\\OrderService.java', lines: [{ text: 'class OrderService {}' }] })
-  assert.equal(readService.facade, 'jcode_impact')
-  assert.deepEqual(readService.suggested.arguments, { mode: 'references', name: 'OrderService' })
+  const readService = classifyHint('read', { file_path: 'C:\\repo\\src\\OrderService.java' }, { path: 'C:\\repo\\src\\OrderService.java', lines: [{ text: '@Service' }, { text: 'class OrderService {}' }] }, { project: 'shop' })
+  assert.equal(readService.facade, 'jcode_beans')
+  assert.equal(readService.reason, 'bean')
+  assert.deepEqual(readService.suggested.arguments, { mode: 'dependencies', name: 'OrderService', summary_only: true, project: 'shop' })
+
+  const beanField = classifyHint('read', { file_path: '/repo/OrderService.java' }, { path: '/repo/OrderService.java', lines: [{ text: '@Autowired' }, { text: 'private OrderRepository repo;' }] })
+  assert.equal(beanField.facade, 'jcode_beans')
+
+  const props = classifyHint('read', { file_path: '/repo/src/ShopProperties.java' }, { path: '/repo/src/ShopProperties.java', lines: [{ text: '@ConfigurationProperties(prefix = "shop.pay")' }, { text: 'class ShopProperties {}' }] })
+  assert.equal(props.facade, 'jcode_config')
+  assert.equal(props.reason, 'config_binding')
+  assert.deepEqual(props.suggested.arguments, { mode: 'bindings', config_prefix: 'shop.pay', summary_only: true })
+
+  const value = classifyHint('read', { file_path: '/repo/src/Client.java' }, { path: '/repo/src/Client.java', lines: [{ text: '@Value("${client.timeout:3000}")' }, { text: 'int timeout;' }] })
+  assert.equal(value.facade, 'jcode_config')
+  assert.equal(value.reason, 'config_binding')
+  assert.deepEqual(value.suggested.arguments, { mode: 'trace', config_key: 'client.timeout', summary_only: true })
+  const dynamicValue = classifyHint('read', { file_path: '/repo/src/Client.java' }, { path: '/repo/src/Client.java', lines: [{ text: '@Value("${client.timeout}")' }] })
+  assert.equal(dynamicValue.suggested.arguments.mode, 'trace')
+  assert.equal(dynamicValue.suggested.arguments.config_key, 'client.timeout')
+
+  const interfaceRead = classifyHint('read', { file_path: '/repo/src/OrderApi.java' }, { path: '/repo/src/OrderApi.java', lines: [{ text: 'public interface OrderApi {' }] })
+  assert.equal(interfaceRead.facade, 'jcode_impact')
+  assert.equal(interfaceRead.reason, 'interface')
+  assert.deepEqual(interfaceRead.suggested.arguments, { mode: 'implementations', name: 'OrderApi', summary_only: true })
 
   const yaml = classifyHint('read', { file_path: '/repo/application.yml' }, { path: '/repo/application.yml', lines: [{ text: 'server:' }, { text: '  port: 8080' }] })
   assert.equal(yaml.facade, 'jcode_config')
   assert.equal(yaml.key, 'server.port')
+  assert.equal(yaml.reason, 'config')
+  const propsFile = classifyHint('read', { file_path: '/repo/application-prod.properties' }, { path: '/repo/application-prod.properties', lines: [{ text: '# c' }, { text: 'spring.datasource.url=jdbc:h2' }] })
+  assert.equal(propsFile.key, 'spring.datasource.url')
 
-  const props = classifyHint('read', { file_path: '/repo/application-prod.properties' }, { path: '/repo/application-prod.properties', lines: [{ text: '# c' }, { text: 'spring.datasource.url=jdbc:h2' }] })
-  assert.equal(props.facade, 'jcode_config')
-  assert.equal(props.key, 'spring.datasource.url')
-
-  assert.equal(classifyHint('search_code', { pattern: 'OrderService' }, { matches: [] }), null)
-  assert.equal(classifyHint('grep', { pattern: 'OrderService' }, { matches: [{ path: 'README.md', lineNumber: 1, line: 'OrderService' }] }), null)
-  assert.equal(classifyHint('grep', { pattern: 'OrderService' }, {}), null)
+  // 普通 DTO/局部代码读取没有明确价值信号：不提示，避免低价值噪音。
+  assert.equal(classifyHint('read', { file_path: 'C:\\repo\\src\\OrderDraft.java' }, { path: 'C:\\repo\\src\\OrderDraft.java', lines: [{ text: 'public record OrderDraft(String id) {}' }] }), null)
+  assert.equal(classifyHint('read', { file_path: '/repo/src/Calculator.java' }, { path: '/repo/src/Calculator.java', lines: [{ text: 'class Calculator { int add(int a, int b) { return a + b; } }' }] }), null)
   assert.equal(classifyHint('read', { file_path: '/repo/README.md' }, { path: '/repo/README.md', lines: [{ text: 'hello' }] }), null)
-  const assumed = classifyHint('grep', { pattern: 'orderService' }, { matches: [] }, { assumeJava: true })
-  assert.equal(assumed.facade, 'jcode_impact')
-  assert.deepEqual(assumed.suggested.arguments, { mode: 'references', name: 'orderService' })
-  assert.equal(classifyHint('grep', { pattern: 'ab' }, { matches: [] }, { assumeJava: true }), null)
-  assert.equal(classifyHint('grep', { pattern: 'orderService' }, { matches: [] }, { assumeJava: false }), null)
 })
 
-test('hint tracker throttles per model step, counts conversions and ignores nested/failed calls', () => {
-  const tracker = createHintTracker({ cooldownTurns: 3, conversionWindow: 3 })
+test('hint tracker：同一轮去重、冷却后忽视则退避、匹配 facade 转化并恢复，嵌套/失败不计', () => {
+  const tracker = createHintTracker({ cooldownTurns: 2, cooldownStep: 1, conversionWindow: 3 })
   const agent = { id: 'a1' }
   const args = { pattern: 'OrderService' }
-  const value = { matches: [{ path: 'src/App.java', lineNumber: 1, line: 'OrderService s' }] }
-  const step = () => ({})
-  const javaGrep = (ref, extra = {}) => ({ agent, name: 'grep', arguments: args, toolStep: ref, rootCallId: 'r1', ...extra })
+  const value = { matches: [
+    { path: 'src/main/java/demo/App.java', lineNumber: 1, line: 'OrderService s' },
+    { path: 'src/main/java/demo/OrderController.java', lineNumber: 4, line: 'OrderService service;' },
+  ] }
+  let n = 0
+  const javaGrep = (extra = {}) => ({ agent, name: 'grep', arguments: args, toolStep: { round: ++n }, rootCallId: 'r1', ...extra })
 
-  const s1 = step()
-  assert.equal(tracker.observe(javaGrep(s1), { value }).facade, 'jcode_impact')
-  // 同一 toolStep 的另一次工具调用不重复提示
-  assert.equal(tracker.observe(javaGrep(s1), { value }), null)
-  // 第 2、3 轮处于冷却期
-  assert.equal(tracker.observe(javaGrep(step()), { value }), null)
-  assert.equal(tracker.observe(javaGrep(step()), { value }), null)
-  // 第 4 轮允许再次提示；随后第 5 轮调用对应 facade 记为转化
-  assert.equal(tracker.observe(javaGrep(step()), { value }).facade, 'jcode_impact')
-  assert.equal(tracker.observe({ agent, name: 'mcp__jcodeindex__jcode_impact', arguments: {}, toolStep: step(), rootCallId: 'r9' }, { value: {} }), null)
-  assert.deepEqual(tracker.snapshot(), {
-    hintsShown: 2,
-    hintsConverted: 1,
-    facadeCalls: 1,
-    byFacade: { jcode_impact: { shown: 2, converted: 1 } },
-  })
-  // 不相干 facade 调用不记转化
-  assert.equal(tracker.observe({ agent, name: 'mcp__jcodeindex__jcode_routes', toolStep: step(), rootCallId: 'r10' }, { value: {} }), null)
+  const round1 = { round: ++n }
+  const first = tracker.observe({ agent, name: 'grep', arguments: args, toolStep: round1, rootCallId: 'r1' }, { value }, { project: 'shop' })
+  assert.equal(first.facade, 'jcode_impact')
+  assert.equal(first.project, 'shop')
+  // 同一 toolStep 对象（同一模型步骤）内的另一次工具调用不重复提示。
+  const sameStep = { agent, name: 'grep', arguments: args, toolStep: round1, rootCallId: 'r1' }
+  assert.equal(tracker.observe(sameStep, { value }), null)
+  // round2 冷却中；round3 允许第二次提示；round4 冷却中。
+  assert.equal(tracker.observe(javaGrep(), { value }), null)
+  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value }), null)
+  // round5：第一次提示超窗未转化 → ignoredStreak=1，有效冷却从 2 退避到 3；diff=2 被抑制。
+  assert.equal(tracker.observe(javaGrep(), { value }), null)
+  // round6：diff=3 达到退避后的冷却 → 重新展示；此前未转化使退避保持，但新提示开启窗口。
+  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.deepEqual(tracker.snapshot(), { hintsShown: 3, hintsConverted: 0, facadeCalls: 0, byFacade: { jcode_impact: { shown: 3, converted: 0 } } })
+  // round7 调用匹配 facade：只转化仍有效的最近提示；清零退避并恢复基础冷却。
+  assert.equal(tracker.observe({ agent, name: 'mcp__jcodeindex__jcode_impact', arguments: {}, toolStep: { round: ++n }, rootCallId: 'r9' }, { value: {} }), null)
+  assert.deepEqual(tracker.snapshot(), { hintsShown: 3, hintsConverted: 1, facadeCalls: 1, byFacade: { jcode_impact: { shown: 3, converted: 1 } } })
+  // 转化已清零退避并恢复基础冷却：上一提示在 round6，round8 diff=2 达到门槛即可再次提示；
+  // 紧随其后的 round9 diff=1 仍处于冷却期。
+  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.snapshot().hintsShown, 4)
+  assert.equal(tracker.observe(javaGrep(), { value }), null)
+
+  // 不相干 facade 不计转化但仍算 facade 调用；已有未转化提示不重置退避。
+  assert.equal(tracker.observe({ agent, name: 'mcp__jcodeindex__jcode_routes', toolStep: { round: ++n }, rootCallId: 'r10' }, { value: {} }), null)
   assert.equal(tracker.snapshot().hintsConverted, 1)
   assert.equal(tracker.snapshot().facadeCalls, 2)
-  assert.equal(tracker.pendingCount, 0)
 
-  // 嵌套程序调用、错误结果、非匹配文件都不提示也不计数
+  // 嵌套调用、错误结果、非匹配文件都不提示也不计数。
   const noise = createHintTracker({ cooldownTurns: 0 })
   const noiseAgent = { id: 'noise' }
-  assert.equal(noise.observe({ ...javaGrep(step()), agent: noiseAgent, parent: {} }, { value }), null)
-  assert.equal(noise.observe({ ...javaGrep(step()), agent: noiseAgent }, { value, isError: true }), null)
-  assert.equal(noise.observe({ ...javaGrep(step()), agent: noiseAgent, name: 'read' }, { value: { path: '/repo/README.md', lines: [] } }), null)
+  const noisy = (extra = {}) => ({ agent: noiseAgent, name: 'grep', arguments: args, toolStep: {}, rootCallId: 'n', ...extra })
+  assert.equal(noise.observe(noisy({ parent: {} }), { value }), null)
+  assert.equal(noise.observe(noisy(), { value, isError: true }), null)
+  assert.equal(noise.observe(noisy({ name: 'read' }), { value: { path: '/repo/README.md', lines: [] } }), null)
+  assert.equal(noise.observe(noisy(), { value: { matches: [{ path: 'src/One.java', lineNumber: 1, line: 'OrderService' }] } }), null)
   assert.deepEqual(noise.snapshot(), { hintsShown: 0, hintsConverted: 0, facadeCalls: 0, byFacade: {} })
 
-  // 每 agent 独立；forget 清理状态后重新计数
+  // 每 agent 独立；forget 清理状态与退避后重新计数。
   const other = { id: 'a2' }
-  assert.equal(tracker.observe({ ...javaGrep(step()), agent: other }, { value }).facade, 'jcode_impact')
-  assert.equal(tracker.snapshot().hintsShown, 3)
+  assert.equal(tracker.observe({ ...javaGrep(), agent: other }, { value }).facade, 'jcode_impact')
+  assert.equal(tracker.snapshot().hintsShown, 5)
   tracker.forget(other)
-  assert.equal(tracker.observe({ ...javaGrep(step()), agent: other }, { value }).facade, 'jcode_impact')
-  assert.equal(tracker.snapshot().hintsShown, 4)
+  assert.equal(tracker.observe({ ...javaGrep(), agent: other }, { value }).facade, 'jcode_impact')
+  assert.equal(tracker.snapshot().hintsShown, 6)
   tracker.reset()
   assert.deepEqual(tracker.snapshot(), { hintsShown: 0, hintsConverted: 0, facadeCalls: 0, byFacade: {} })
   tracker.setCooldown(0)
-  assert.equal(tracker.observe(javaGrep(step()), { value }).facade, 'jcode_impact')
-  assert.equal(tracker.observe(javaGrep(step()), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+
+  // 退避上限可配：连续忽视最多把有效冷却推进到 maxCooldownTurns，而不是无限增长。
+  const capped = createHintTracker({ cooldownTurns: 1, cooldownStep: 1, maxCooldownTurns: 2, conversionWindow: 1 })
+  const cagent = { id: 'cap' }
+  let r = 0
+  const capGrep = () => ({ agent: cagent, name: 'grep', arguments: args, toolStep: { round: ++r }, rootCallId: 'c' })
+  const shownRounds = []
+  for (let i = 0; i < 12; i += 1) if (capped.observe(capGrep(), { value })) shownRounds.push(r)
+  assert.deepEqual(shownRounds.slice(0, 5), [1, 2, 4, 6, 8])
 })
 
 test('notice message builders produce user-role notice sources with bounded summaries', () => {
-  const hint = classifyHint('read', { file_path: '/repo/pom.xml' }, { path: '/repo/pom.xml', lines: [{ text: '<project/>' }] })
+  const hint = classifyHint('read', { file_path: '/repo/pom.xml' }, { path: '/repo/pom.xml', lines: [{ text: '<project><artifactId>demo</artifactId></project>' }] })
   const hm = buildHintMessage(hint, 'fixed-id')
   assert.equal(hm.id, 'fixed-id')
   assert.equal(hm.role, 'user')

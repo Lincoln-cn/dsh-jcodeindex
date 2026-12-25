@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "1.5.2",
-  "description": "JCodeIndex 3.4.1 for DeepSeek Harness: a local MCP server, task-oriented facade skill, settings card and standalone Code Index panel for Java/Spring projects. It starts the bundled core eagerly in the core tool profile with 6 task facades (jcode_impact/jcode_routes/jcode_beans/jcode_config/jcode_audit/jcode_index) returning answer-first brief envelopes; the full profile keeps all 32 single-project / 34 multi-project tools. Version 1.5.2 fixes local usage metrics after plugin hot reload and reads evidence-file adoption data from DSH MCP content envelopes. Version 1.5.0 adds an adoption dashboard on the Code Index page: switch between the projects/index view and a usage view with KPI tiles (calls, recalled text bytes, summary-only share, result adoption), JCodeIndex-vs-native share, tool distribution, hint conversion, loading-mode and audit counters, derived only from existing local metrics and exportable as JSON. Bundled core 3.4.1 keeps the 3.4.0 refresh contract and fixes concurrent SQLite lock/nested-transaction errors and transient fresh-vs-indexing status mismatches (issues #11/#12). Version 3.4.0 moves index-refresh policy into the core: plugin auto-repair calls POST /v1/refresh (status/decision/mode/retry_after_ms/job), no longer forces full reindexes, and stops passing --no-auto-index-on-start. Core 3.3.0 adds token-saving defaults (5-item facade pages, 12KB brief budget), a summary_only counts-first mode, evidence verification hints, and fresh/negative-claim safety flags. The plugin adds local offline adoption metrics (counters only, bounded, opt-out, JSON export, token-volume and follow-up counters), proactive Java guidance, one-line post-tool hints, and one-click audit CLI runs with MD/JSON reports. Managed GraalVM native downloads stay pinned to the official v3.2.0 release. Index format stays 4; verbose:true keeps the complete shaped results.",
+  "version": "1.6.0",
+  "description": "JCodeIndex 3.4.2 for DeepSeek Harness: local Java/Spring index, task-oriented facades, settings card and Code Index panel. Plugin 1.6.0 routes structural questions from the current workspace, makes native grep/read hints fire only on high-confidence signals, names the project and suggests summary_only:true, adapts cooldown to repeated non-conversion (hintCooldownTurns, hintAdaptiveCooldown, hintCooldownStep, hintMaxCooldownTurns), and adds counters by facade, trigger and hint reason (never project names, source, paths or queries). Core 3.4.2 requires explicit project on multi-project tools (PROJECT_REQUIRED), adds jcode_impact mode=precheck, and waits up to 3 seconds for a 1-8 file incremental refresh on the first query. It keeps core/full profiles, summary_only, evidence safety and offline metrics; 1.5.2 fixed hot-reload metrics and MCP evidence extraction.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -24,7 +24,7 @@
     "docs/SKILL-REFERENCE.md",
     "docs/benchmark-report.md",
     "docs/benchmark-results.json",
-    "vendor/java-code-indexer-3.4.1.jar",
+    "vendor/java-code-indexer-3.4.2.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",

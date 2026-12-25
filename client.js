@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.4.1',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.4.2',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.4.1',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.4.2',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -369,6 +369,9 @@ window.__ModuleLoader__.load({
       'usage.tools.title': '工具调用分布', 'usage.tools.empty': '尚无工具调用记录。', 'usage.tools.name': '工具', 'usage.tools.calls': '{n} 次', 'usage.tools.avgBytes': '{n} / 次', 'usage.tools.bytes': '{n}',
       'usage.tools.more': '其余 {n} 个工具见导出 JSON',
       'usage.signals.title': '提示与路由', 'usage.signals.hints': '提示转化率', 'usage.signals.hintsSub': '{converted} / {shown} 次提示在窗口内转为对应 facade 调用',
+      'usage.signals.hintTypes': '提示类型（触发:facade:原因 → 转化 / 展示）', 'usage.signals.hintType': '{key} · {converted} / {shown}', 'usage.signals.noHintTypes': '尚无分类提示记录。',
+      'usage.signals.diagnostics': 'Facade 调用 {calls} 次 · 错误 {errors} · 成功但无证据可采纳 {noEvidence} 次',
+      'usage.signals.semantics': '口径：未展示 = hintsShown 为 0（不是漏报机会数）；已展示未转化 = hintsShown − hintsConverted；展示后转化 = hintsConverted。读取配置计入 read，原因区分为 config 或 config_binding。',
       'usage.signals.mode': '加载模式分布', 'usage.signals.eager': 'eager 常驻', 'usage.signals.onDemand': 'on-demand 按需', 'usage.signals.sessions': '{n} 会话', 'usage.signals.calls': '{n} 次调用',
       'usage.signals.audits': '一键审计：生成 {generated} 份报告 · 打开 {opened} 次', 'usage.signals.noAudits': '尚无审计报告记录',
       'usage.note.retention': '统计窗口：保留最近 {sessions} 个会话 · 数据更新于 {time}', 'usage.unavailable': '尚无可展示的使用统计。',
@@ -451,6 +454,9 @@ window.__ModuleLoader__.load({
       'usage.tools.title': 'Calls by tool', 'usage.tools.empty': 'No tool calls recorded yet.', 'usage.tools.name': 'Tool', 'usage.tools.calls': '{n} calls', 'usage.tools.avgBytes': '{n} / call', 'usage.tools.bytes': '{n}',
       'usage.tools.more': '{n} more tools in the JSON export',
       'usage.signals.title': 'Hints & routing', 'usage.signals.hints': 'Hint conversion', 'usage.signals.hintsSub': '{converted} / {shown} hints turned into a matching facade call within the window',
+      'usage.signals.hintTypes': 'Hint types (trigger:facade:reason → converted / shown)', 'usage.signals.hintType': '{key} · {converted} / {shown}', 'usage.signals.noHintTypes': 'No typed hint records yet.',
+      'usage.signals.diagnostics': 'Facade calls {calls} · errors {errors} · successful calls with no eligible evidence {noEvidence}',
+      'usage.signals.semantics': 'Definitions: never shown = hintsShown is 0 (not a count of missed chances); shown but unconverted = hintsShown − hintsConverted; converted after shown = hintsConverted. Config reads count as read and use reason config or config_binding.',
       'usage.signals.mode': 'Loading mode', 'usage.signals.eager': 'eager', 'usage.signals.onDemand': 'on-demand', 'usage.signals.sessions': '{n} sessions', 'usage.signals.calls': '{n} calls',
       'usage.signals.audits': 'One-click audits: {generated} reports generated · {opened} opened', 'usage.signals.noAudits': 'No audit reports recorded yet',
       'usage.note.retention': 'Window: last {sessions} sessions · updated {time}', 'usage.unavailable': 'No usage statistics to show yet.',
@@ -579,9 +585,9 @@ window.__ModuleLoader__.load({
       'm2.autoIndex.title': '打开项目时自动建立索引',
       'm2.autoIndex.desc': '检测到 Java/Spring 工作区后，在后台预热索引，并通过会话提示告知就绪、重建中或失败原因。',
       'm2.proactiveHints.title': '原生搜索后的工具提示',
-      'm2.proactiveHints.desc': '在 grep / read 查看 Java、配置文件或 pom.xml 后，于结果末尾追加一行 JCodeIndex 工具提示（有冷却轮数限制，不改写原始结果）。',
+      'm2.proactiveHints.desc': '在受跟踪 Java 项目的原生 grep/read 出现高置信结构信号后追加项目级工具提示；未转化会自适应退避，不改写原始结果。',
       'm2.promptGuidance.title': '注入 JCodeIndex 路由规则',
-      'm2.promptGuidance.desc': '在 core 档且为 Java 工作区时，向系统提示词注入一段简短规则（≤250 tokens），提示何时使用 facade、单点查找仍用 grep/read。',
+      'm2.promptGuidance.desc': '在 core 档且为 Java 工作区时注入简短先手规则：改动前预检/结构查询用 facade，单点查找仍用 grep/read。',
       'm2.reportsDir.title': '审计报告目录',
       'm2.reportsDir.desc': '相对项目根的目录，默认 .jindexer/reports；存在的 .git 仓库会把它加入 .gitignore。',
       'm2.reportsDir.placeholder': '.jindexer/reports',
@@ -644,9 +650,9 @@ window.__ModuleLoader__.load({
       'm2.autoIndex.title': 'Index Java projects when a session opens',
       'm2.autoIndex.desc': 'Detects Java/Spring workspaces and warms up the index in the background, then notifies the session when it is ready, refreshing or failed.',
       'm2.proactiveHints.title': 'Tool hints after native searches',
-      'm2.proactiveHints.desc': 'After grep/read on Java, config files or pom.xml, appends one line suggesting a JCodeIndex tool (rate-limited by cooldown; the original result is never rewritten).',
+      'm2.proactiveHints.desc': 'After high-confidence structural signals in native grep/read on a tracked Java project, appends a project-aware tool hint; ignored hints back off adaptively. The original result is never rewritten.',
       'm2.promptGuidance.title': 'Inject JCodeIndex routing guidance',
-      'm2.promptGuidance.desc': 'In the core profile on Java workspaces, adds a short rule (≤250 tokens) to the system prompt: when to use facades and that single-point lookups still use grep/read.',
+      'm2.promptGuidance.desc': 'In the core profile on Java workspaces, adds a short upfront rule: precheck and structural questions use facades; single-point lookups still use grep/read.',
       'm2.reportsDir.title': 'Audit report directory',
       'm2.reportsDir.desc': 'Directory relative to the project root; defaults to .jindexer/reports and is added to .gitignore when the project is a Git repository.',
       'm2.reportsDir.placeholder': '.jindexer/reports',
@@ -2730,13 +2736,27 @@ window.__ModuleLoader__.load({
       const rate = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null)
       const nonNegative = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
       const ratio = (a, b) => (a != null && b != null && b > 0 ? a / b : null)
+      const bucketMap = (value) => {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+        const out = {}
+        for (const [key, row] of Object.entries(value)) {
+          if (!row || typeof row !== 'object') continue
+          const shown = count(row.shown)
+          const converted = count(row.converted)
+          if (shown == null || converted == null) continue
+          out[key] = { shown, converted: Math.min(shown, converted) }
+        }
+        return out
+      }
       const disabled = !!metrics && metrics.enabled === false
       const empty = {
         disabled, available: false, calls: null, bytes: null, bytesPerCall: null, sessions: null, avgCallsPerSession: null,
         summaryOnlyCalls: null, summaryOnlyRate: null,
         native: { grep: null, read: null }, nativeTotal: null, observedToolCalls: null, jcodeShare: null,
         nativeFollowup: { grep: null, read: null }, nativeFollowupTotal: null, nativeFollowupRate: null,
-        hintsShown: null, hintsConverted: null, hintConversionRate: null,
+        hintsShown: null, hintsConverted: null, hintsUnconverted: null, hintConversionRate: null,
+        hintsByType: null, byFacade: null, byTrigger: null, byReason: null,
+        facadeCalls: null, facadeErrors: null, facadeNoEvidenceCalls: null,
         adoptionEligible: null, adoptionAdopted: null, adoptionRate: null,
         byMode: null, tools: [], audits: null, retention: null,
       }
@@ -2757,6 +2777,15 @@ window.__ModuleLoader__.load({
       const summaryOnlyCalls = count(totals.summaryOnlyCalls)
       const hintsShown = count(totals.hintsShown)
       const hintsConverted = count(totals.hintsConverted)
+      const hintsUnconverted = count(totals.hintsUnconverted) != null ? count(totals.hintsUnconverted)
+        : (hintsShown != null && hintsConverted != null ? Math.max(0, hintsShown - hintsConverted) : null)
+      const hintsByType = bucketMap(totals.hintsByType)
+      const byFacade = bucketMap(totals.byFacade)
+      const byTrigger = bucketMap(totals.byTrigger)
+      const byReason = bucketMap(totals.byReason)
+      const facadeCalls = count(totals.facadeCalls)
+      const facadeErrors = count(totals.facadeErrors)
+      const facadeNoEvidenceCalls = count(totals.facadeNoEvidenceCalls)
       const adoptionEligible = count(totals.adoptionEligible)
       const adoptionAdopted = count(totals.adoptionAdopted)
       const rawByTool = totals.jcodeByTool && typeof totals.jcodeByTool === 'object' ? totals.jcodeByTool : null
@@ -2800,7 +2829,8 @@ window.__ModuleLoader__.load({
         jcodeShare: rate(totals.jcodeShare) != null ? rate(totals.jcodeShare) : ratio(calls, observedToolCalls),
         nativeFollowup: { grep: followupGrep, read: followupRead }, nativeFollowupTotal: followupTotal,
         nativeFollowupRate: rate(totals.nativeFollowupRate) != null ? rate(totals.nativeFollowupRate) : ratio(followupTotal, calls),
-        hintsShown, hintsConverted, hintConversionRate: rate(totals.hintConversionRate) != null ? rate(totals.hintConversionRate) : ratio(hintsConverted, hintsShown),
+        hintsShown, hintsConverted, hintsUnconverted, hintConversionRate: rate(totals.hintConversionRate) != null ? rate(totals.hintConversionRate) : ratio(hintsConverted, hintsShown),
+        hintsByType, byFacade, byTrigger, byReason, facadeCalls, facadeErrors, facadeNoEvidenceCalls,
         adoptionEligible, adoptionAdopted, adoptionRate: rate(totals.adoptionRate) != null ? rate(totals.adoptionRate) : ratio(adoptionAdopted, adoptionEligible),
         byMode, tools, audits,
         retention: {
@@ -3203,10 +3233,20 @@ window.__ModuleLoader__.load({
           h('span', { className: 'jci-usage-mode-name' }, t(key)),
           h('span', { className: 'jci-usage-mode-main' }, t('usage.signals.calls', { n: dashCount(value && value.calls) })),
           h('span', { className: 'jci-usage-mode-sub' }, t('usage.signals.sessions', { n: dashCount(value && value.sessions) })))
+        const hintTypeRows = ud.hintsByType ? Object.entries(ud.hintsByType)
+          .sort((a, b) => b[1].shown - a[1].shown || a[0].localeCompare(b[0])).slice(0, 8) : []
+        const hintTypes = ud.hintsByType == null ? null
+          : hintTypeRows.length === 0 ? h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.noHintTypes'))
+            : h('div', { className: 'jci-usage-hinttypes' },
+              h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.hintTypes')),
+              ...hintTypeRows.map(([key, row]) => h('p', { key, className: 'jci-usage-card-sub' }, t('usage.signals.hintType', { key, converted: dashCount(row.converted), shown: dashCount(row.shown) }))))
         const signalsCard = h('section', { className: 'jci-usage-card' },
           h('h3', { className: 'jci-usage-card-title' }, t('usage.signals.title')),
           h('div', { className: 'jci-usage-signal-row' }, h('span', { className: 'jci-usage-signal-label' }, t('usage.signals.hints')), h('span', { className: 'jci-usage-signal-value' }, dashRate(ud.hintConversionRate))),
           h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.hintsSub', { converted: dashCount(ud.hintsConverted), shown: dashCount(ud.hintsShown) })),
+          h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.diagnostics', { calls: dashCount(ud.facadeCalls), errors: dashCount(ud.facadeErrors), noEvidence: dashCount(ud.facadeNoEvidenceCalls) })),
+          hintTypes,
+          h('p', { className: 'jci-index-note' }, t('usage.signals.semantics')),
           h('div', { className: 'jci-usage-divider' }),
           h('p', { className: 'jci-usage-card-sub' }, ud.audits ? t('usage.signals.audits', { generated: dashCount(ud.audits.reportsGenerated), opened: dashCount(ud.audits.reportsOpened) }) : t('usage.signals.noAudits')),
           h('div', { className: 'jci-usage-divider' }),

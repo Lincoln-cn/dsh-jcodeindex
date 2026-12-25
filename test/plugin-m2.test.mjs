@@ -391,7 +391,10 @@ test('M3 本地度量钩子：插件热重载后既有会话仍计数，不再�
     assert.equal(JSON.stringify(raw).includes('session-before-reload'), false)
 
     // parent:null 的根调用（宿主可能用 null 表示无父调用）同样计入原生指标；重载后会话态按需恢复，提示也能继续送达。
-    const grepDownstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2 }] }, isError: false }
+    const grepDownstream = { value: { matches: [
+      { path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' },
+      { path: 'src/main/java/demo/OrderController.java', lineNumber: 4, line: 'OrderService service;' },
+    ] }, isError: false }
     const grepResult = await post(
       { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'reload-2', rootCallId: 'reload-2', parent: null, toolStep: {} },
       { value: grepDownstream.value },
@@ -424,7 +427,10 @@ test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化�
     await waitUntil(() => injected.length >= 1)
     const post = listenersOf(f.state, 'tools/post-execute')[0]
     const metricsFile = join(f.dir, 'dsh-home', 'jcodeindex', 'metrics.json')
-    const grepResult = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' }] }, isError: false }
+    const grepResult = { value: { matches: [
+      { path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' },
+      { path: 'src/main/java/demo/OrderController.java', lineNumber: 4, line: 'OrderService service;' },
+    ] }, isError: false }
     // 第 1 轮：原生 grep 命中 Java → 追加 hint，并计原生调用与展示 1 次。
     const r1 = await post(
       { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'mm-1', rootCallId: 'mm-1', toolStep: {} },
@@ -457,8 +463,9 @@ test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化�
     assert.equal(raw.sessions[0].hintsConverted, 1)
     assert.equal(raw.sessions[0].adoptionEligible, 1)
     assert.equal(raw.sessions[0].adoptionAdopted, 0)
-    // 第 3 轮：原生 read 读取同一文件 → 采纳 +1；读 Java 文件也会追加 hint（第 2 次展示）。
-    const readDownstream = { value: { path: join(f.root, 'src', 'main', 'java', 'demo', 'OrderService.java'), offset: 1, lines: [{ number: 1, text: 'package demo;' }], totalLines: 2 }, isError: false }
+    // 第 3 轮：原生 read 读取同一文件 → 采纳 +1；读到 @Service 这类 Bean 标记时追加 hint（第 2 次展示）。
+    // 仅读到 package/import 或普通 DTO 行现在保持静默，不再因为“打开了 Java 文件”就提示。
+    const readDownstream = { value: { path: join(f.root, 'src', 'main', 'java', 'demo', 'OrderService.java'), offset: 1, lines: [{ number: 1, text: 'package demo;' }, { number: 2, text: '@Service' }, { number: 3, text: 'class OrderService {}' }], totalLines: 3 }, isError: false }
     const r3 = await post(
       { agent, name: 'read', arguments: { file_path: join(f.root, 'src', 'main', 'java', 'demo', 'OrderService.java') }, callId: 'mm-3', rootCallId: 'mm-3', toolStep: {} },
       { value: readDownstream.value },
@@ -496,7 +503,10 @@ test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化�
     agent.session.id = 'session-full-off'
     emit(off.state, 'agent/created', { agent })
     const post = listenersOf(off.state, 'tools/post-execute')[0]
-    const downstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2 }] }, isError: false }
+    const downstream = { value: { matches: [
+      { path: 'src/main/java/demo/OrderService.java', lineNumber: 2 },
+      { path: 'src/main/java/demo/OrderController.java', lineNumber: 4 },
+    ] }, isError: false }
     const out = await post(
       { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'mf-1', rootCallId: 'mf-1', toolStep: {} },
       { value: downstream.value },
@@ -520,7 +530,10 @@ test('M3 本地度量钩子：jcode/原生调用、hint 展示→3 轮内转化�
     const { agent } = makeAgent(disabled.root)
     emit(disabled.state, 'agent/created', { agent })
     const post = listenersOf(disabled.state, 'tools/post-execute')[0]
-    const downstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2 }] }, isError: false }
+    const downstream = { value: { matches: [
+      { path: 'src/main/java/demo/OrderService.java', lineNumber: 2 },
+      { path: 'src/main/java/demo/OrderController.java', lineNumber: 4 },
+    ] }, isError: false }
     const out = await post(
       { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'md-1', rootCallId: 'md-1', toolStep: {} },
       { value: downstream.value },
@@ -647,7 +660,10 @@ test('M2 后置提示：原生 grep/read 命中 Java/配置时追加一行 hint�
     })
     const javaResult = () => ({
       isError: false,
-      value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' }] },
+      value: { matches: [
+        { path: 'src/main/java/demo/OrderService.java', lineNumber: 2, line: 'class OrderService {}' },
+        { path: 'src/main/java/demo/OrderController.java', lineNumber: 4, line: 'OrderService service;' },
+      ] },
     })
 
     // 第 1 轮：grep Java → 追加 jcode_impact 提示；下游给出的已有 additionalContexts 保留。
@@ -733,7 +749,10 @@ test('M2 后置提示：原生 grep/read 命中 Java/配置时追加一行 hint�
     emit(off.state, 'agent/created', { agent })
     assert.equal(injected.length, 0)
     const post = listenersOf(off.state, 'tools/post-execute')[0]
-    const downstream = { value: { matches: [{ path: 'src/main/java/demo/OrderService.java', lineNumber: 1, line: 'class OrderService {}' }] }, isError: false }
+    const downstream = { value: { matches: [
+      { path: 'src/main/java/demo/OrderService.java', lineNumber: 1, line: 'class OrderService {}' },
+      { path: 'src/main/java/demo/OrderController.java', lineNumber: 3, line: 'OrderService service;' },
+    ] }, isError: false }
     const result = await post(
       { agent, name: 'grep', arguments: { pattern: 'OrderService' }, callId: 'off-1', toolStep: {} },
       { value: downstream.value },

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、调用图、路由、Bean、配置绑定与新鲜度。「代码索引」面板展示阶段、WAL 与日志，支持重建与一键审计（死代码、半接线、配置，输出 MD/JSON）。设置页含 Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）、toolLoading、自动索引预热、路由规则、原生工具后置提示、reportsDir、metricsEnabled、hintCooldownTurns。内置 JCodeIndex 3.4.1：刷新策略归核心 /v1/refresh，默认 eager 加载 core 档 6 个 answer-first facade（jcode_impact/jcode_routes/jcode_beans/jcode_config/jcode_audit/jcode_index），支持 summary_only 计数、verify 命令、index.fresh/negative_claim_safe 字段、next.cursor、index_notice，auto_refresh 刷新过期索引；full 档含 32/34 工具。本地度量有界，含 jcodeBytes/nativeFollowup，不存源码或参数；原生下载固定 3.2.0。"
+    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、路由、Bean、配置、审计与新鲜度。设置：Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）、toolLoading、reportsDir、metricsEnabled、hintCooldownTurns、hintAdaptiveCooldown。JCodeIndex 3.4.2 + 插件 1.6.0：多项目必须传 project（PROJECT_REQUIRED）、小增量首查等待、jcode_impact precheck、按工作区路由、summary_only 低噪提示；auto_refresh、/v1/refresh、index_notice、next.cursor、verify、negative_claim_safe；full 档 32/34 工具。本地度量有界：jcodeBytes、nativeFollowup、hintsByType，不存源码或项目；原生下载固定 3.2.0。"
   }
 }

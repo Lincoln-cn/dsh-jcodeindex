@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Local Java/Spring index for DSH: symbols, refs, routes, beans, freshness. Panel: dead-code/half-wired/config audits. Config: Java 21+, GraalVM, projectRoot, projects, toolProfile (core/full), toolLoading, autoIndex, promptGuidance, proactive hints, reportsDir, hintCooldownTurns, metricsEnabled. JCodeIndex 3.4.1: core decides refresh via /v1/refresh, eager core, 6 brief facades: next.cursor, index_notice, summary_only counts/verify, index.fresh/negative_claim_safe; auto_refresh refreshes stale; full: 32/34 tools. Bounded local metrics (jcodeBytes/nativeFollowup, no source). Native pinned 3.2.0."
+    "description": "Local Java/Spring index for DSH: symbols, refs, routes, beans, audits, freshness. Config: Java 21+, GraalVM, projectRoot, projects, toolProfile, toolLoading, reportsDir, metricsEnabled, hintCooldownTurns, hintAdaptiveCooldown. JCodeIndex 3.4.2, plugin 1.6.0: explicit project (PROJECT_REQUIRED), jcode_impact precheck, workspace-first routing, low-noise hints with summary_only, 3s first-query wait; /v1/refresh + auto_refresh + index_notice; next.cursor + verify + negative_claim_safe; full 32/34. Bounded local metrics: jcodeBytes, nativeFollowup, hintsByType; no source, no project; native 3.2.0."
   }
 }

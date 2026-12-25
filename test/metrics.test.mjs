@@ -115,9 +115,27 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     assert.deepEqual(alpha.native, { grep: 1, read: 1 })
     assert.equal(alpha.hintsShown, 2)
     assert.equal(alpha.hintsConverted, 1)
+    assert.equal(alpha.facadeCalls, 5)
+    assert.equal(alpha.facadeErrors, 1)
+    assert.equal(alpha.facadeNoEvidenceCalls, 3)
+    assert.deepEqual(alpha.hintsByType, {
+      'unknown:jcode_impact:unknown': { shown: 1, converted: 1 },
+      'unknown:jcode_routes:unknown': { shown: 1, converted: 0 },
+    })
+    assert.equal(snap.totals.hintsUnconverted, 1)
+    assert.equal(snap.totals.facadeCalls, 6)
+    assert.equal(snap.totals.facadeErrors, 1)
+    assert.equal(snap.totals.facadeNoEvidenceCalls, 4)
+    assert.deepEqual(snap.totals.byTrigger, { unknown: { shown: 2, converted: 1 } })
+    assert.deepEqual(snap.totals.byReason, { unknown: { shown: 2, converted: 1 } })
+    assert.deepEqual(snap.totals.byFacade, {
+      jcode_impact: { shown: 1, converted: 1 },
+      jcode_routes: { shown: 1, converted: 0 },
+    })
     assert.equal(snap.sessions[0].session, sessionMetricKey('secret-session-alpha')) // 最近一次提示后 alpha 的 lastSeenAt 最新
     assert.deepEqual(Object.keys(snap.sessions[0]).sort(), [
-      'adoptionAdopted', 'adoptionEligible', 'firstSeenAt', 'hintsConverted', 'hintsShown', 'jcodeBytes',
+      'adoptionAdopted', 'adoptionEligible', 'facadeCalls', 'facadeErrors', 'facadeNoEvidenceCalls', 'firstSeenAt',
+      'hintsByType', 'hintsConverted', 'hintsShown', 'jcodeBytes',
       'jcodeBytesByTool', 'jcodeCalls', 'jcodeTools', 'lastSeenAt', 'native', 'nativeFollowup',
       'session', 'summaryOnlyCalls', 'toolLoading', 'toolProfile',
     ])
@@ -301,6 +319,61 @@ test('metrics：jcode 结果 evidence 文件在 3 轮内被原生 read 采纳才
   }
 })
 
+test('metrics：按 trigger:facade:reason 记录提示展示/转化，并区分 facade 错误与成功无证据', () => {
+  const dir = freshDir()
+  const file = join(dir, 'typed.json')
+  try {
+    const store = createMetricsStore({ filePath: file, now: () => 1_780_000_000_000 })
+    const a = makeAgent('typed-hints')
+    const meta = { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' }
+    store.recordHintShown(step(a, 'grep'), 'jcode_impact', { ...meta, reason: 'references', triggerTool: 'grep' })
+    store.recordHintShown(step(a, 'read'), 'jcode_config', { ...meta, reason: 'config', triggerTool: 'read' })
+    store.recordHintShown(step(a, 'read'), 'jcode_beans', { ...meta, reason: 'bean', triggerTool: 'read' })
+    store.observe(step(a, FACADE('jcode_impact')), { value: { evidence: [{ file: 'src/Foo.java' }] } }, meta)
+    // 错误结果计调用/错误，但不计为成功无证据；路由没有待转化提示，不会误记转化。
+    store.observe(step(a, FACADE('jcode_routes')), { isError: true, value: { error: 'boom' } }, meta)
+    // 成功但 evidence 为空：计一次 facadeNoEvidenceCalls，同时 beans 提示在窗口内被消费。
+    store.observe(step(a, FACADE('jcode_beans')), { value: { answer: 'no rows', evidence: [] } }, meta)
+    const s = store.snapshot()
+    const session = s.sessions[0]
+    assert.equal(session.facadeCalls, 3)
+    assert.equal(session.facadeErrors, 1)
+    assert.equal(session.facadeNoEvidenceCalls, 1)
+    assert.equal(session.adoptionEligible, 1)
+    assert.deepEqual(session.hintsByType, {
+      'grep:jcode_impact:references': { shown: 1, converted: 1 },
+      'read:jcode_config:config': { shown: 1, converted: 0 },
+      'read:jcode_beans:bean': { shown: 1, converted: 1 },
+    })
+    const t = s.totals
+    assert.equal(t.hintsShown, 3)
+    assert.equal(t.hintsConverted, 2)
+    assert.equal(t.hintsUnconverted, 1)
+    assert.deepEqual(t.byTrigger, {
+      grep: { shown: 1, converted: 1 },
+      read: { shown: 2, converted: 1 },
+    })
+    assert.deepEqual(t.byFacade, {
+      jcode_impact: { shown: 1, converted: 1 },
+      jcode_config: { shown: 1, converted: 0 },
+      jcode_beans: { shown: 1, converted: 1 },
+    })
+    assert.deepEqual(t.byReason, {
+      references: { shown: 1, converted: 1 },
+      config: { shown: 1, converted: 0 },
+      bean: { shown: 1, converted: 1 },
+    })
+    assert.deepEqual(t.hintsByType, session.hintsByType)
+    // 持久化只保留有界的类型桶：未知 reason 归一为 unknown，不保存任意文本。
+    store.recordHintShown(step(a, 'read'), 'jcode_config', { ...meta, reason: 'secret-token /tmp/x', triggerTool: 'native_evil' })
+    assert.equal('unknown:jcode_config:unknown' in store.snapshot().sessions[0].hintsByType, true)
+    assert.equal(readFileSync(file, 'utf8').includes('secret-token'), false)
+    assert.deepEqual(createMetricsStore({ filePath: file, now: () => 1_780_000_000_000 }).snapshot().totals, store.snapshot().totals)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('metrics：禁用后停止采集且不再写入、保留已有数据；clear 清空内存与文件；重新启用可恢复', () => {
   const dir = freshDir()
   const file = join(dir, 'm.json')
@@ -384,6 +457,12 @@ test('metrics：会话数与待转化队列有界；计数饱和；损坏/篡改
         jcodeCalls: -5, jcodeTools: { jcode_impact: 4, search_symbols: 3, 'bad name': 10, 'mcp__other__health': 7, __proto__: 1 },
         native: { grep: -1, read: 2, write: 9 },
         hintsShown: 1, hintsConverted: 50,
+        hintsByType: {
+          'grep:jcode_impact:references': { shown: 1, converted: 99 },
+          'evil:jcode_impact:references': { shown: 10, converted: 10 },
+          'read:jcode_config:config': { shown: 5, converted: 0 },
+          'grep:jcode_impact:bad reason': { shown: 1, converted: 0 },
+        },
         adoptionEligible: 2, adoptionAdopted: 99,
         evidence: ['src/Leak.java'], secret: 'x',
       }, { session: 'raw-session-id-not-hashed', jcodeCalls: 3 }],
@@ -399,6 +478,10 @@ test('metrics：会话数与待转化队列有界；计数饱和；损坏/篡改
     assert.equal('mcp__other__health' in s.jcodeTools, false)
     assert.deepEqual(s.native, { grep: 0, read: 2 })
     assert.equal(s.hintsConverted <= s.hintsShown, true)
+    assert.deepEqual(s.hintsByType, { 'grep:jcode_impact:references': { shown: 1, converted: 1 } })
+    assert.equal(s.facadeCalls, 0)
+    assert.equal(s.facadeErrors, 0)
+    assert.equal(s.facadeNoEvidenceCalls, 0)
     assert.equal(s.adoptionAdopted <= s.adoptionEligible, true)
     assert.equal(JSON.stringify(loaded).includes('Leak.java'), false)
     assert.equal(JSON.stringify(loaded).includes('raw-session-id-not-hashed'), false)

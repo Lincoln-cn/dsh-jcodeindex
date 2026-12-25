@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0 — 2026-12-26
+
+- **升级内置核心到官方 JCodeIndex 3.4.2**（`vendor/java-code-indexer-3.4.2.jar`）：官方 release v3.4.2 资产，字节数 `25,721,953`，SHA-256 `9c68257c106892825e72e3cbcf766e330cd944821b49748dfbf7330d4e3ac405`；旧的 3.4.1 JAR 已移除。工具数量不变（core 档 6 个 facade，full 档单项目 32 / 多项目 34；索引格式 4、AST 证据版本 `"1"`），原生下载仍独立锁定 3.2.0。本版把采用率修复从“更多提示”改为“入口前移、提示自包含、结果可信、可定位无效提示”。
+- **核心 #13（P0）多项目不再静默猜测默认项目**：多项目模式下所有需要项目作用域的业务工具（含 facade 与底层工具）在 `project` 缺失、`null`、空串或空白时返回 `PROJECT_REQUIRED` 并列出可用项目名，不再回退第一个项目；单项目模式仍可省略，`list_projects` 等跨项目工具不受影响。多项目下索引戳、自动刷新与返回证据使用同一个显式项目，避免拿错仓库的“新鲜”结果。
+- **核心 #14（P1）首次查询吸收短小增量**：入口检测到 stale 且自动刷新能计算小增量（约 1–8 个变更文件）时，最多等待 3 秒；预算内成功则失效健康度缓存并让本次响应直接用新索引返回 `fresh` 与新符号，不再返回旧结论或 `index_notice`。超过预算、失败、全量/空索引刷新仍非阻塞并返回 `stale`/`refreshing`、`job_id` 与提示；不取消后台任务、不重复提交，single-flight/冷却/full 档非阻塞语义不变。实际时延收益未做端到端基准，不夸大。
+- **核心 #15（P1）新增 `jcode_impact` `mode:"precheck"` 改动前体检**：一次调用汇总引用影响面（总数、精确/歧义、代表证据、是否还有下一页/被截断）、实现类与相关测试摘要、索引新鲜度、`risks[]`、`verify[]` 与 `next_steps[]`；测试为空或零引用会如实标注覆盖边界，索引非 fresh 时风险中明确提示且不给“安全/无影响”结论。`summary_only:true` 只保留结论、计数与验证入口；未新增工具名，已有 mode 语义不变。静态预检是线索，不替代运行期或源码复核。
+- **插件 #2（P1）路由前移到计划、评审与改动前**：`buildRoutingGuidance` 与精简技能不再只面向 “Whole-repo questions”，而是要求计划/修改签名或字段/代码评审/跨文件约束先调用相应 facade，典型入口为 `jcode_impact(mode:"precheck", name:"…", summary_only:true)`；“先看索引状态与范围、再结构查询、最后在边界不足时核验”是条件规则，不强制所有 Java 小事，也不把 Java 索引引到 Python 任务或纯能力问答；单点读/字面量/单文件仍允许原生 grep/read。规则估算 237 tokens（≤250），技能仍 ≤4000 字符。
+- **插件 #3（P1）主动提示降噪、自包含并自适应退避**：`classifyHint` 仅在受跟踪 Java 项目且出现高置信结构信号（如 Spring 路由注解、`@ConfigurationProperties`/配置键、Bean 注入、接口实现等；grep 需至少两处生产符号命中）时给出具体 facade 建议，低置信的 DTO/局部变量单点 read 不再触发。提示明确携带当前工作区的 `project`，建议下钻时附 `summary_only:true`；不修改或阻塞原工具结果，继续受 `proactiveHints:false` 控制。基础冷却 `hintCooldownTurns` 仍为 3；新增 `hintAdaptiveCooldown`（默认 `true`）、`hintCooldownStep`（0–10，默认 1）与 `hintMaxCooldownTurns`（默认 0 表示基础值×4，非 0 为 1–200）：连续未转化时冷却增至上限，提示被采纳或恢复使用 facade 后回到基础值。真实转化率是否提高未测。
+- **插件 #4（P2）度量的提示/转化分面与证据诊断**：会话与 `totals` 向后兼容新增 `hintsByType`（`trigger:facade:reason -> {shown,converted}`，桶数有界）、`byTrigger`/`byFacade`/`byReason`，以及 `facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`（最后一项区分“调用成功但无证据可采纳”，不按 facade 拆调用数）；`metrics.json` 与看板/JSON 导出同步展示。只保留计数、工具名、原因、时间与哈希会话键，不存项目名、工作区路径、源码、查询或参数；仍离线、最多 200 会话、可关闭。旧快照读入时缺失字段补零/空桶，不伪造机会。真实 DSH 归一化形状与热重载后的计数由 1.5.2 回归测试继续守护。
+- **验证与产物**：`docs/benchmark-results.json` 用随包 3.4.2 官方 JAR 重测：core 6 facade schema 11,220 字节/估算 3,218 tokens，full 32 工具 46,702/13,636，路由规则 237 tokens；固定脚本回放 core `hintsShown=2/hintsConverted=2`（构造性回放，不是真实效果），full 不收提示；真实模型成功率、真实采纳率与 1.6.0 上线后的采用率增量均**未测**，报告不宣称采用率已提升。`npm test` 141/141 通过（0 fail）；`node scripts/check-package.mjs` 153 项全部通过（打包 22 个文件，随包官方 3.4.2 JAR 字节数 `25,721,953` 与 SHA-256 校验通过）；`node scripts/smoke.mjs` 在真实内置 3.4.2 进程上全部通过（full 单/多项目、core 6 facade、`jcode_impact` precheck、auto-refresh 首次查询吸收小增量后返回 `fresh` 与 `refresh_status=succeeded`）。6 个跟踪 issue：JCodeIndexer #13/#14/#15 与 dsh-jcodeindex #2/#3/#4。
+
 ## 1.5.2 — 2026-12-26
 
 - **修复插件热重载后使用统计与提示静默停摆**：插件重载会重建 `agentStates`/`liveAgents`，但 DSH 不会为仍在运行的会话补发 `agent/created`，原 `onPostToolExecute` 因找不到内存会话态而提前返回。现在已跟踪 Java 工作区的首次根工具调用会按需补建会话态与路由，`metrics.observe` 只依赖 `exec.agent` 与已跟踪工作区，不再被内存态/routing 阻断；`parent: null` 与省略 `parent` 一样按根调用处理，只有真正的嵌套调用才跳过，提示展示计数（`recordHintShown`）与转化归因随之恢复。统计与提示仍只在 3 轮窗口内计数，不改变原始工具结果，也不增加任何源码/参数落盘。

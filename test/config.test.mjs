@@ -59,6 +59,9 @@ test('normalizeConfig fills defaults and trims strings', () => {
     promptGuidance: true,
     reportsDir: '.jindexer/reports',
     hintCooldownTurns: 3,
+    hintAdaptiveCooldown: true,
+    hintCooldownStep: 1,
+    hintMaxCooldownTurns: 0,
     metricsEnabled: true,
     env: {},
   })
@@ -71,6 +74,9 @@ test('normalizeConfig fills defaults and trims strings', () => {
     toolCallTimeoutMs: 4567,
     reportsDir: '  reports/audit  ',
     hintCooldownTurns: 5,
+    hintAdaptiveCooldown: false,
+    hintCooldownStep: 2,
+    hintMaxCooldownTurns: 8,
     env: { A: '1' },
   })
   assert.equal(cfg.projectRoot, 'D:/work/demo')
@@ -85,6 +91,9 @@ test('normalizeConfig fills defaults and trims strings', () => {
   assert.equal(cfg.promptGuidance, true)
   assert.equal(cfg.reportsDir, 'reports/audit')
   assert.equal(cfg.hintCooldownTurns, 5)
+  assert.equal(cfg.hintAdaptiveCooldown, false)
+  assert.equal(cfg.hintCooldownStep, 2)
+  assert.equal(cfg.hintMaxCooldownTurns, 8)
   assert.deepEqual(cfg.env, { A: '1' })
 })
 
@@ -119,6 +128,13 @@ test('normalizeConfig rejects invalid toolLoading, timeouts and env', () => {
   assert.throws(() => normalizeConfig({ hintCooldownTurns: 0 }), /hintCooldownTurns/)
   assert.throws(() => normalizeConfig({ hintCooldownTurns: 51 }), /hintCooldownTurns/)
   assert.throws(() => normalizeConfig({ hintCooldownTurns: 2.5 }), /hintCooldownTurns/)
+  assert.throws(() => normalizeConfig({ hintAdaptiveCooldown: 'yes' }), /hintAdaptiveCooldown/)
+  assert.throws(() => normalizeConfig({ hintCooldownStep: -1 }), /hintCooldownStep/)
+  assert.throws(() => normalizeConfig({ hintCooldownStep: 11 }), /hintCooldownStep/)
+  assert.throws(() => normalizeConfig({ hintCooldownStep: 1.5 }), /hintCooldownStep/)
+  assert.throws(() => normalizeConfig({ hintMaxCooldownTurns: -1 }), /hintMaxCooldownTurns/)
+  assert.throws(() => normalizeConfig({ hintMaxCooldownTurns: 201 }), /hintMaxCooldownTurns/)
+  assert.throws(() => normalizeConfig({ hintMaxCooldownTurns: 2.5 }), /hintMaxCooldownTurns/)
   assert.equal(normalizeConfig({ metricsEnabled: false }).metricsEnabled, false)
   assert.throws(() => normalizeConfig({ metricsEnabled: 1 }), /metricsEnabled/)
   assert.deepEqual(
@@ -168,7 +184,7 @@ test('Config schema resolves defaults and validates', { skip: Config === undefin
   assert.deepEqual(value(custom.projects), [{ name: 'a', root: 'D:/a' }])
   assert.deepEqual(value(custom.env), { INDEXER_THREADS: '2' })
   // DSH's settings service only serves a row whose schema has volatile fields.
-  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolProfile', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'autoIndex', 'proactiveHints', 'promptGuidance', 'reportsDir', 'hintCooldownTurns', 'env']) {
+  for (const key of ['projectRoot', 'projects', 'javaPath', 'nativePath', 'runtimeMode', 'jarPath', 'toolProfile', 'toolLoading', 'startupTimeoutMs', 'toolCallTimeoutMs', 'autoIndex', 'proactiveHints', 'promptGuidance', 'reportsDir', 'hintCooldownTurns', 'hintAdaptiveCooldown', 'hintCooldownStep', 'hintMaxCooldownTurns', 'env']) {
     assert.equal(Config.dict[key].meta.volatile, true, `${key} must be volatile`)
     assert.equal(typeof resolved[key].get, 'function', `${key} must resolve to a readable volatile ref`)
   }
@@ -192,6 +208,9 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     promptGuidance: ref(false),
     reportsDir: ref('reports/out'),
     hintCooldownTurns: ref(7),
+    hintAdaptiveCooldown: ref(false),
+    hintCooldownStep: ref(2),
+    hintMaxCooldownTurns: ref(9),
     metricsEnabled: ref(false),
     env: ref({ INDEXER_THREADS: '4' }),
   })
@@ -211,6 +230,9 @@ test('normalizeConfig reads volatile Cordis Refs through get()', () => {
     promptGuidance: false,
     reportsDir: 'reports/out',
     hintCooldownTurns: 7,
+    hintAdaptiveCooldown: false,
+    hintCooldownStep: 2,
+    hintMaxCooldownTurns: 9,
     metricsEnabled: false,
     env: { INDEXER_THREADS: '4' },
   })

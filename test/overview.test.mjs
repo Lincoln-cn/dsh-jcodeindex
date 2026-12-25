@@ -66,7 +66,7 @@ test('overview asks core /v1/refresh for a stale project and never forces full r
   const calls = []
   const reindexed = []
   const coreOverview = {
-    version: '3.4.1', mode: 'single', default_project: 'alpha',
+    version: '3.4.2', mode: 'single', default_project: 'alpha',
     projects: [{ name: 'alpha', root: alpha, state: 'stale', detection: 'git_commit_and_mtime', symbols: 3, files: 2, chunks: 1, indexing: false }],
   }
   const reply = {
@@ -133,7 +133,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '3.4.1')
+  assert.equal(result.version, '3.4.2')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
@@ -546,7 +546,7 @@ function makeRefreshCenter(t, root, names, { now, refresh, projects }) {
     runtimeManager: { snapshot: () => ({ phase: 'idle' }), start() {}, cancel() {} },
     spawn: () => { throw new Error('overview must not spawn a CLI process') },
     coreClient: {
-      overview: async () => ({ version: '3.4.1', mode: 'multi', default_project: names[0], projects: typeof projects === 'function' ? projects() : projects }),
+      overview: async () => ({ version: '3.4.2', mode: 'multi', default_project: names[0], projects: typeof projects === 'function' ? projects() : projects }),
       refresh: async (dataDir, requestOptions) => { calls.push([dataDir, requestOptions]); return refresh(calls.length, requestOptions) },
       reindex: async () => { reindexed += 1; throw new Error('overview must not force /v1/reindex') },
       status: async () => ({}),

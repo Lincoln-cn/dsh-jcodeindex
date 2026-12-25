@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.5.2' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.6.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.4.1', 'serverInfo.version 应为随包核心 3.4.1')
+    assert.equal(result.serverInfo.version, '3.4.2', 'serverInfo.version 应为随包核心 3.4.2')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.4.1', 'health.version 应为随包核心 3.4.1')
+    assert.equal(health.version, '3.4.2', 'health.version 应为随包核心 3.4.2')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -1188,7 +1188,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.5.2' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.6.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1205,9 +1205,10 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
 }
 
 /**
- * 3.1.0 核心能力：auto_refresh（默认 true）与 index.refreshing / index_notice。
+ * 3.4.2 核心能力：auto_refresh（默认 true）的首次查询小增量等待，以及重载后的 fresh / job 元数据。
  * 使用独立的夹具并在启动前写入 `watch.enabled: false` 关闭核心的文件监视器，否则文件事件会自动增量索引，
- * 无法确定性地观察到“stale 入口触发 auto_refresh”的路径。再用 jcode_index status 轮询后台刷新完成。
+ * 无法确定性地观察到“stale 入口触发 auto_refresh”的路径。3.4.2 对 1–8 个文件的小增量最多等待 3 秒：
+ * 成功时首次 jcode_impact 直接返回 fresh 与新增引用；随后用 jcode_index status 确认任务收尾。
  */
 async function runAutoRefresh(tempRoot, homeDir, javaPath) {
   const dir = join(tempRoot, 'auto-demo')
@@ -1279,18 +1280,18 @@ async function runAutoRefresh(tempRoot, homeDir, javaPath) {
       '}',
       '',
     ].join('\n'))
-    const refreshing = await callTool(client, 'jcode_impact', { name: 'find', limit: 5 }, REQUEST_TIMEOUT_MS, true)
-    assert.equal(refreshing.index?.state, 'stale', `修改源文件后首次查询 brief.index.state 应为 stale：${clip(JSON.stringify(refreshing.index))}`)
-    assert.equal(refreshing.index?.refreshing, true, `首次查询 stale 索引应刚提交自动刷新，brief.index.refreshing=true：${clip(JSON.stringify(refreshing.index))}`)
-    const notice = refreshing.index_notice
-    assert.ok(notice && typeof notice === 'object', `stale 索引自动刷新时 brief 应带 index_notice：${clip(JSON.stringify(Object.keys(refreshing)))}`)
-    assert.equal(notice.state, 'stale', `index_notice.state 应为 stale：${clip(JSON.stringify(notice))}`)
-    assert.equal(notice.indexing, true, `index_notice.indexing 应为 true（后台刷新中）：${clip(JSON.stringify(notice))}`)
-    assert.ok(typeof notice.message === 'string' && notice.message.length > 0, `index_notice.message 应为非空提示：${clip(JSON.stringify(notice))}`)
-    assert.ok(refreshing.answer.includes('找到 2 条引用'), `自动刷新当次结果仍应正常回答（基于刷新前索引）：${clip(refreshing.answer)}`)
-    console.log(`✓ auto_refresh 入口触发通过（watch.enabled=false）：修改源文件后 jcode_impact 返回 index.state=${refreshing.index.state}、refreshing=${refreshing.index.refreshing}，index_notice.state=${notice.state}/indexing=${notice.indexing}，message=${clip(notice.message, 64)}`)
+    // 3.4.2：单文件小增量命中有限等待，首次业务查询直接看到新索引；不再返回 stale/index_notice。
+    const firstAfterEdit = await callTool(client, 'jcode_impact', { name: 'find', limit: 5 }, REQUEST_TIMEOUT_MS, true)
+    assert.equal(firstAfterEdit.index?.state, 'fresh', `修改源文件后首次查询应由 3.4.2 等待小增量并返回 fresh：${clip(JSON.stringify(firstAfterEdit.index))}`)
+    assert.equal(firstAfterEdit.index?.refreshing, false, `首次查询等待成功后 brief.index.refreshing 应为 false：${clip(JSON.stringify(firstAfterEdit.index))}`)
+    assert.equal(firstAfterEdit.index?.refresh_status, 'succeeded', `首次查询应展示本轮刷新 refresh_status=succeeded：${clip(JSON.stringify(firstAfterEdit.index))}`)
+    assert.ok(typeof firstAfterEdit.index?.job_id === 'string' && firstAfterEdit.index.job_id.length > 0, `首次查询应保留可追溯的增量 job_id：${clip(JSON.stringify(firstAfterEdit.index))}`)
+    assert.equal(Object.prototype.hasOwnProperty.call(firstAfterEdit, 'index_notice'), false, `首次查询等待成功后不应再出现 index_notice：${clip(JSON.stringify(firstAfterEdit.index_notice))}`)
+    assert.equal(firstAfterEdit.report?.total, 3, `首次查询应直接基于新索引看到 3 条引用（含 createdLater）：${clip(JSON.stringify(firstAfterEdit.report?.total))}`)
+    assert.ok(firstAfterEdit.answer.includes('找到 3 条引用'), `首次查询答案应反映刷新后的 3 条引用：${clip(firstAfterEdit.answer)}`)
+    console.log(`✓ auto_refresh 小增量首查等待通过（watch.enabled=false）：修改源文件后首次 jcode_impact 返回 index.state=${firstAfterEdit.index.state}、refreshing=${firstAfterEdit.index.refreshing}、refresh_status=${firstAfterEdit.index.refresh_status}、job_id=${firstAfterEdit.index.job_id}、total=${firstAfterEdit.report.total}`)
 
-    // jcode_index 不触发自动刷新；轮询它等待后台刷新完成，随后业务查询应回到 fresh、index_notice 消失且看到新增引用。
+    // jcode_index 不触发自动刷新；轮询它确认后台任务已收尾，随后业务查询仍为 fresh、index_notice 消失且看到新增引用。
     let settled = null
     const refreshDeadline = Date.now() + 120_000
     while (Date.now() < refreshDeadline) {
@@ -1314,7 +1315,7 @@ async function runAutoRefresh(tempRoot, homeDir, javaPath) {
     assert.equal(afterRefresh.index?.refreshing, false, `自动刷新完成后 brief.index.refreshing 应为 false：${clip(JSON.stringify(afterRefresh.index))}`)
     assert.equal(Object.prototype.hasOwnProperty.call(afterRefresh, 'index_notice'), false, `fresh 且无后台任务时 brief 不应带 index_notice：${clip(JSON.stringify(afterRefresh.index_notice))}`)
     assert.equal(afterRefresh.report?.total, 3, `自动刷新后 find 引用总数应更新为 3（新增 createdLater 中一处调用）：${clip(JSON.stringify(afterRefresh.report))}`)
-    console.log(`✓ auto_refresh 后台完成通过：轮询 jcode_index status 回到 fresh/AST 完整；再次 jcode_impact find total=${afterRefresh.report.total}、refreshing=${afterRefresh.index.refreshing}、index_notice 已消失`)
+    console.log(`✓ auto_refresh 任务收尾通过：轮询 jcode_index status 为 fresh/AST 完整且无活动任务；再次 jcode_impact find total=${afterRefresh.report.total}、refreshing=${afterRefresh.index.refreshing}、index_notice 已消失`)
   } catch (error) {
     const log = client.stderr().trim()
     if (log) console.error(`--- JCodeIndex stderr（auto-refresh 末尾）---\n${clip(log, 3000)}`)
@@ -1343,7 +1344,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.4.1 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.4.2 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1
