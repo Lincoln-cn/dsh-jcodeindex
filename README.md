@@ -74,7 +74,7 @@ Since 3.4.0 the core owns refresh policy: automatic repair (panel, warm-up, empt
 
 ### Local metrics and comparison experiment (1.1.0)
 
-The settings card shows **local adoption metrics** with **Download JSON** (`metricsEnabled`, default on). Counts stay in `DSH_HOME/jcodeindex/metrics.json` (offline, bounded to 200 sessions). It tracks per-session JCodeIndex calls (core and full), loading mode, hint→facade and evidence→same-file `read` adoption within 3 turns, native `grep`/`read`, audit reports generated/opened and completion/failure. Only hashed session keys, tool names, counters and timestamps are stored — never source, paths, queries or arguments. Disabled: no collection or writes.
+The settings card shows **local adoption metrics** with **Download JSON** (`metricsEnabled`, default on). Code Index stat cards show local tool calls and recalled text bytes. Counts stay offline in `DSH_HOME/jcodeindex/metrics.json` (≤200 sessions). It tracks JCodeIndex calls (core and full), loading mode, hint→facade and evidence→same-file `read` adoption within 3 turns, native `grep`/`read`, and audit activity. Only hashed session keys, tool names, counters and timestamps are kept — never source, paths, queries or arguments. Disabled: no collection or writes.
 
 ### Token-saving routing and evidence safety (1.3.0)
 

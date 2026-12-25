@@ -352,6 +352,9 @@ window.__ModuleLoader__.load({
       'panel.runtime.missing': 'JCodeIndex 运行时尚不可用', 'panel.runtime.hint': '尚未找到可用的 Java 21+ 或原生版。请在设置中配置 Java，或点击“下载原生版”。',
       'panel.runtime.downloading': '原生版下载进度：{message}（{percent}%）',
       'panel.stat.projects': '跟踪的工作区', 'panel.stat.ready': '已就绪', 'panel.stat.indexing': '索引中', 'panel.stat.stale': '索引已过期', 'panel.stat.unavailable': '不可用 / 未知', 'panel.stat.symbols': '已就绪符号', 'panel.stat.files': '已就绪文件', 'panel.stat.storage': '索引占用',
+      'panel.stat.usageCalls': '工具调用次数', 'panel.stat.usageBytes': '召回文本字节',
+      'panel.stat.usageHint': '本机累计的 JCodeIndex 工具调用次数与工具返回文本字节（按原始文本估算，非 tokenizer 计数）；只统计调用元数据，不记录代码内容，也不上传。',
+      'panel.stat.usageDisabledHint': '使用统计已关闭：以下为关闭前的历史累计值。',
       'panel.filter.all': '全部 {n}', 'panel.filter.ready': '已就绪 {n}', 'panel.filter.indexing': '索引中 {n}', 'panel.filter.stale': '已过期 {n}', 'panel.filter.unavailable': '不可用 {n}', 'panel.filter.unindexed': '未索引 {n}', 'panel.filter.error': '异常 {n}',
       'panel.filterEmpty': '此筛选下没有项目。',
       'panel.state.ready': '已就绪', 'panel.state.indexing': '索引中', 'panel.state.stale': '已过期', 'panel.state.staleAst': 'AST 证据不完整', 'panel.state.unavailable': '实时状态不可用', 'panel.state.unknown': '新鲜度未知', 'panel.state.unindexed': '未索引', 'panel.state.empty': '索引为空', 'panel.state.error': '上次失败',
@@ -414,6 +417,9 @@ window.__ModuleLoader__.load({
       'panel.runtime.missing': 'The JCodeIndex runtime is not available yet', 'panel.runtime.hint': 'No Java 21+ or native build was found. Configure Java in settings, or click “Download native build”.',
       'panel.runtime.downloading': 'Native build download: {message} ({percent}%)',
       'panel.stat.projects': 'Tracked workspaces', 'panel.stat.ready': 'Ready', 'panel.stat.indexing': 'Indexing', 'panel.stat.stale': 'Stale', 'panel.stat.unavailable': 'Unavailable / unknown', 'panel.stat.symbols': 'Symbols (ready)', 'panel.stat.files': 'Files (ready)', 'panel.stat.storage': 'Index storage',
+      'panel.stat.usageCalls': 'Tool calls', 'panel.stat.usageBytes': 'Recalled text bytes',
+      'panel.stat.usageHint': 'Local lifetime JCodeIndex tool calls and tool-returned text bytes (raw text estimate, not a tokenizer count). Only call metadata is counted; no code content is recorded or uploaded.',
+      'panel.stat.usageDisabledHint': 'Usage metrics are turned off: these are the historical totals from before they were disabled.',
       'panel.filter.all': 'All {n}', 'panel.filter.ready': 'Ready {n}', 'panel.filter.indexing': 'Indexing {n}', 'panel.filter.stale': 'Stale {n}', 'panel.filter.unavailable': 'Unavailable {n}', 'panel.filter.unindexed': 'Not indexed {n}', 'panel.filter.error': 'Issues {n}',
       'panel.filterEmpty': 'No projects match this filter.',
       'panel.state.ready': 'Ready', 'panel.state.indexing': 'Indexing', 'panel.state.stale': 'Stale', 'panel.state.staleAst': 'AST evidence incomplete', 'panel.state.unavailable': 'Live status unavailable', 'panel.state.unknown': 'Freshness unknown', 'panel.state.unindexed': 'Not indexed', 'panel.state.empty': 'Empty index', 'panel.state.error': 'Last run failed',
@@ -1226,6 +1232,8 @@ window.__ModuleLoader__.load({
 .jci-index-stat { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-settings-card-fill); }
 .jci-index-stat-label { color: var(--dsw-alias-label-tertiary); font-size: 11.5px; }
 .jci-index-stat-value { color: var(--dsw-alias-label-primary); font-size: 20px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums; }
+.jci-index-stat-usage { border-color: var(--dsw-alias-state-business-primary); }
+.jci-index-stat-usage .jci-index-stat-value { color: var(--dsw-alias-state-business-primary); }
 .jci-index-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .jci-index-filter { padding: 5px 11px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 12px; cursor: pointer; }
 .jci-index-filter:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
@@ -2625,6 +2633,18 @@ window.__ModuleLoader__.load({
       }
       return summary
     }
+    // 代码索引页统计卡片用的本机使用快照：只读插件在 overview 中返回的 metrics 聚合值。
+    // 字段缺失或非法时返回 null（界面显示占位符），不把「读不到」伪装成 0。
+    function summarizeUsage(overview) {
+      const metrics = overview && typeof overview === 'object' && overview.metrics && typeof overview.metrics === 'object' ? overview.metrics : null
+      const totals = metrics && metrics.totals && typeof metrics.totals === 'object' ? metrics.totals : null
+      const count = (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null)
+      return {
+        disabled: !!metrics && metrics.enabled === false,
+        calls: totals ? count(totals.jcodeCalls) : null,
+        bytes: totals ? count(totals.jcodeBytes) : null,
+      }
+    }
     function filterOverviewProjects(projects, filter) {
       const list = Array.isArray(projects) ? projects.filter(Boolean) : []
       if (filter === 'ready') return list.filter((p) => p && p.state === 'ready')
@@ -2958,10 +2978,14 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const usage = summarizeUsage(overview)
+      const usageTitle = t(usage.disabled ? 'panel.stat.usageDisabledHint' : 'panel.stat.usageHint')
       const statsRow = overview ? h('div', { className: 'jci-index-stats' }, ...[
         ['panel.stat.projects', summary.total], ['panel.stat.ready', summary.ready], ['panel.stat.indexing', summary.indexing], ['panel.stat.stale', summary.stale], ['panel.stat.unavailable', summary.unavailable],
         ['panel.stat.symbols', summary.totalSymbols], ['panel.stat.files', summary.totalFiles], ['panel.stat.storage', formatBytes(summary.totalBytes)],
-      ].map(([key, value]) => h('div', { key, className: 'jci-index-stat' }, h('span', { className: 'jci-index-stat-label' }, t(key)), h('span', { className: 'jci-index-stat-value' }, value)))) : null
+        ['panel.stat.usageCalls', usage.calls == null ? t('panel.unknown') : String(usage.calls)],
+        ['panel.stat.usageBytes', usage.bytes == null ? t('panel.unknown') : formatBytes(usage.bytes)],
+      ].map(([key, value]) => h('div', { key, className: `jci-index-stat${key.startsWith('panel.stat.usage') ? ' jci-index-stat-usage' : ''}`, title: key.startsWith('panel.stat.usage') ? usageTitle : undefined }, h('span', { className: 'jci-index-stat-label' }, t(key)), h('span', { className: 'jci-index-stat-value' }, value)))) : null
 
       const filterRow = projects.length > 0 ? h('div', { className: 'jci-index-filters', role: 'tablist', 'aria-label': t('panel.title') }, ...filterNames.map((name) => {
         const count = name === 'all' ? summary.total : summary[name]
@@ -3566,7 +3590,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
+      __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, summarizeUsage, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
     }
   },
 })

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **代码索引页统计卡片新增使用回馈**：`JCodeIndexPanelPage` 顶部统计卡片在原有工作区/就绪/索引中/过期/符号/文件/占用之外新增「工具调用次数」（`overview.metrics.totals.jcodeCalls`）与「召回文本字节」（`overview.metrics.totals.jcodeBytes`，经 `formatBytes` 展示），使用主色边框与数字突出。数据直接取自插件已在 overview 中返回的本机度量快照，不新增采集、不记录代码内容；`summarizeUsage(overview)` 纯函数在字段缺失或非法时返回 `null`（界面显示 `—`，不伪装成 0）；`metricsEnabled=false` 时插件仍返回历史快照，界面以 tooltip 说明这是关闭前的累计值。zh/en 文案（`panel.stat.usageCalls`/`usageBytes`/`usageHint`/`usageDisabledHint`）与 `test/client.test.mjs` 单测同步；README/README.zh.md 同步说明。
+
 ## 1.4.0 — 2026-12-26
 
 - **升级内置核心到官方 JCodeIndex 3.4.0**（`vendor/java-code-indexer-3.4.0.jar`）。随包 JAR 为 GitHub Release v3.4.0 的官方资产（与 Release asset digest 一致）：字节数 `25,705,616`，SHA-256 `3218fe42a572d4b35e424fd4c6cda3c944c3000186659b183e3e293a31a3bc51`，`--version` 输出 `java-code-indexer v3.4.0`；旧 `vendor/java-code-indexer-3.3.0.jar` 已移除。工具数量与 3.3.0 的 brief 契约不变（core 档仍为 6 个 facade，full 档单项目 32 / 多项目 34 个底层工具），索引格式仍为 4、AST 证据版本 `"1"`，已有格式 4 索引无需迁移。

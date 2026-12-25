@@ -78,7 +78,7 @@ core 档 facade 返回 brief 信封：`answer`（可读结论）、`evidence[]`�
 
 ### 本地采用度量与对比实验（1.1.0）
 
-设置卡片新增 **本地采用度量** 面板与 **导出 JSON**（`metricsEnabled`，默认开，可关闭）。计数只存本机 `DSH_HOME/jcodeindex/metrics.json`（有界、离线：最多 200 个会话，待匹配窗口有上限）。按会话统计 JCodeIndex 工具调用与名称（core facade 与 full 工具都计入）、eager/on-demand 模式、提示后 3 轮内匹配 facade 调用转化、jcode 证据 3 轮内同文件原生 `read` 采纳、受跟踪 Java 目标上的原生 `grep`/`read` 对比，以及审计报告生成/打开与审计完成/失败。仅保存哈希会话键、工具名、计数与时间，不存源码、提示词、路径、查询或参数；关闭后停止采集和写入。
+设置卡片新增 **本地采用度量** 面板与 **导出 JSON**（`metricsEnabled`，默认开，可关闭）。计数只存本机 `DSH_HOME/jcodeindex/metrics.json`（有界、离线：最多 200 个会话，待匹配窗口有上限）。按会话统计 JCodeIndex 工具调用与名称（core facade 与 full 工具都计入）、eager/on-demand 模式、提示后 3 轮内匹配 facade 调用转化、jcode 证据 3 轮内同文件原生 `read` 采纳、受跟踪 Java 目标上的原生 `grep`/`read` 对比，以及审计报告生成/打开与审计完成/失败。仅保存哈希会话键、工具名、计数与时间，不存源码、提示词、路径、查询或参数；关闭后停止采集和写入。「代码索引」页顶部的统计卡片同样显示本机累计的 **工具调用次数** 与 **召回文本字节**（按工具返回文本的原始字节估算，非 tokenizer 计数），读数来自同一份度量快照；关闭度量后仍显示关闭前的历史累计并注明。
 
 `node scripts/benchmark/run.mjs` 在 10 个固定任务上离线比较 `core+eager` 与 `full+on-demand`：实测 MCP schema 体积、记录标注为人工计划的调用数，并通过真实度量/提示管线回放固定事件。真实模型成功率与真实用户采纳率**未测**；数字、局限与默认值依据见 [docs/benchmark-report.md](docs/benchmark-report.md)（维持 `core+eager`、提示冷却 3 轮与 ≤4000 字符技能）。
 

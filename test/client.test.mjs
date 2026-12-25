@@ -187,6 +187,29 @@ test('apply 注册双语文典、循环令牌和 plugins.bundle.config 卡片，
   assert.deepEqual(calls, [[ops, 'rev-1'], [ops]])
 })
 
+test('代码索引页统计卡片：从 overview.metrics 读取累计调用次数与召回文本字节，缺失或非法时显示占位信息', () => {
+  const { summarizeUsage, formatBytes } = loadClient().mod.__test
+  assert.deepEqual(summarizeUsage(null), { disabled: false, calls: null, bytes: null })
+  assert.deepEqual(summarizeUsage({}), { disabled: false, calls: null, bytes: null })
+  assert.deepEqual(summarizeUsage({ metrics: null }), { disabled: false, calls: null, bytes: null })
+  assert.deepEqual(summarizeUsage({ metrics: { totals: 'nope' } }), { disabled: false, calls: null, bytes: null })
+  // 新装用户 / 尚无调用：真实的 0 必须展示为 0，而不是占位符。
+  assert.deepEqual(summarizeUsage({ metrics: { enabled: true, totals: { jcodeCalls: 0, jcodeBytes: 0 } } }), { disabled: false, calls: 0, bytes: 0 })
+  assert.deepEqual(summarizeUsage({ metrics: { enabled: true, totals: { jcodeCalls: 12, jcodeBytes: 52428 } } }), { disabled: false, calls: 12, bytes: 52428 })
+  assert.equal(formatBytes(summarizeUsage({ metrics: { enabled: true, totals: { jcodeCalls: 12, jcodeBytes: 52428 } } }).bytes), '51.2 KB')
+  // 关闭统计后核心仍返回历史快照：数值保留，但标记 disabled，界面提示这是关闭前的累计值。
+  assert.deepEqual(summarizeUsage({ metrics: { enabled: false, totals: { jcodeCalls: 3, jcodeBytes: 12 } } }), { disabled: true, calls: 3, bytes: 12 })
+  // 非法值不能被当成 0、负数或字符串数字展示。
+  assert.deepEqual(summarizeUsage({ metrics: { totals: { jcodeCalls: -1, jcodeBytes: '12' } } }), { disabled: false, calls: null, bytes: null })
+  assert.deepEqual(summarizeUsage({ metrics: { totals: { jcodeCalls: NaN, jcodeBytes: Infinity } } }), { disabled: false, calls: null, bytes: null })
+  assert.deepEqual(summarizeUsage({ metrics: { totals: { jcodeCalls: 2.9, jcodeBytes: 10.7 } } }), { disabled: false, calls: 2, bytes: 10 })
+  // 界面接入：索引页统计行必须包含两张新卡片，且只在有 overview 时渲染。
+  assert.equal(SOURCE.includes("'panel.stat.usageCalls'"), true)
+  assert.equal(SOURCE.includes("'panel.stat.usageBytes'"), true)
+  assert.equal(SOURCE.includes('const usage = summarizeUsage(overview)'), true)
+  assert.equal(SOURCE.includes('.jci-index-stat-usage'), true)
+})
+
 test('代码索引面板派生：体积、耗时、筛选与汇总只统计新鲜可读的数据', () => {
   const { formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice } = loadClient().mod.__test
   assert.equal(formatBytes(0), '0 B')
