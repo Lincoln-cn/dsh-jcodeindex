@@ -23,29 +23,43 @@ const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: '
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
 const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('3.2.0 managed native downloads are not fabricated or confused with older compatible binaries', () => {
+test('3.2.0 managed native downloads are pinned to the three verified official archives', () => {
   assert.equal(JCODEINDEX_VERSION, '3.2.0')
-  assert.deepEqual(Object.keys(NATIVE_TARGETS), [])
-  assert.equal(nativeTarget('win32', 'x64'), null)
+  assert.deepEqual(Object.keys(NATIVE_TARGETS), ['win32-x64', 'linux-x64', 'darwin-arm64'])
+  assert.deepEqual(
+    Object.values(NATIVE_TARGETS).map(({ key, archive, format, executable, size, sha256 }) => ({ key, archive, format, executable, size, sha256 })),
+    [
+      { key: 'win32-x64', archive: 'java-code-indexer-3.2.0-windows-amd64.zip', format: 'zip', executable: 'jindexer.exe', size: 33175635, sha256: '60ea845c6574e0a2c5d5bee5f722a8795dfc80b4b84b3eb0523496d4fb7af49b' },
+      { key: 'linux-x64', archive: 'java-code-indexer-3.2.0-linux-amd64.tar.gz', format: 'tar.gz', executable: 'jindexer', size: 33436368, sha256: '217643512dd02d55ef85a70b769513c4f09f4b5df2853092ecd2eb89c29cee1f' },
+      { key: 'darwin-arm64', archive: 'java-code-indexer-3.2.0-darwin-arm64.tar.gz', format: 'tar.gz', executable: 'jindexer', size: 33090678, sha256: 'a0d3b44dee4a944f7be90e981b012ee2370905adcae2aa20a5fe947e2ab1e767' },
+    ],
+  )
+  assert.equal(nativeTarget('win32', 'x64').executable, 'jindexer.exe')
+  assert.equal(nativeAssetUrl(nativeTarget('linux', 'x64')), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/java-code-indexer-3.2.0-linux-amd64.tar.gz')
   assert.equal(nativeAssetUrl({ archive: 'future.zip' }), 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/future.zip')
   assert.equal(nativeTarget('freebsd', 'x64'), null)
+  assert.equal(nativeTarget('win32', 'arm64'), null)
+  assert.equal(nativeTarget('darwin', 'x64'), null)
 })
 
-test('resolveDshHome stays stable and managedNativeInfo reports disabled managed downloads', (t) => {
+test('resolveDshHome stays stable and managedNativeInfo describes verified managed downloads', (t) => {
   assert.equal(resolveDshHome({ DSH_HOME: ' C:/dsh-data ' }, '/work', '/home/u'), resolve('C:/dsh-data'))
   assert.equal(resolveDshHome({}, '/work', '/home/u'), join('/home/u', '.dsh'))
   const dir = tempDir(t)
   const info = managedNativeInfo(dir, 'win32', 'x64')
-  assert.equal(info.supported, false)
-  assert.equal(info.published, false)
+  assert.equal(info.supported, true)
+  assert.equal(info.published, true)
   assert.equal(info.installed, false)
-  assert.equal(info.path, undefined)
-  assert.match(info.reason, /3\.2\.0.*未接入本插件的已校验下载/)
-  assert.match(info.reason, /2\.2\.0\+/)
+  assert.equal(info.path, join(dir, 'jcodeindex', 'runtimes', 'v3.2.0', 'win32-x64', 'jindexer.exe'))
+  assert.equal(info.assetUrl, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/java-code-indexer-3.2.0-windows-amd64.zip')
+  assert.equal(info.archiveSha256, NATIVE_TARGETS['win32-x64'].sha256)
+  assert.equal(info.reason, undefined)
   const unsupported = managedNativeInfo(dir, 'win32', 'arm64')
   assert.equal(unsupported.supported, false)
   assert.equal(unsupported.installed, false)
   assert.equal(unsupported.path, undefined)
+  assert.match(unsupported.reason, /未提供 win32-arm64 的可校验原生版/)
+  assert.match(unsupported.reason, /2\.2\.0\+/)
 })
 
 test('resolveNative accepts explicit 2.2+ binaries and rejects legacy native binaries', (t) => {
@@ -67,8 +81,8 @@ test('resolveNative accepts explicit 2.2+ binaries and rejects legacy native bin
   assert.equal(calls, 1)
 
   assert.throws(() => resolveNative({ nativePath: join(dir, 'missing.exe') }, { ...unix, dshHome: dir }), /nativePath 指向的原生可执行文件不存在/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /3\.2\.0 原生版未接入本插件的已校验下载/)
-  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /未接入本插件的已校验下载，或不支持 win32-arm64/)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir }), /尚未安装 JCodeIndex 原生运行时（java-code-indexer-3\.2\.0-linux-amd64\.tar\.gz）.*下载原生版/)
+  assert.throws(() => resolveNative({}, { ...unix, dshHome: dir, platform: 'win32', arch: 'arm64' }), /未提供 win32-arm64 的可校验原生版.*Java 21\+/)
   assert.throws(
     () => resolveNative({ nativePath: explicit }, { ...unix, dshHome: dir, probeNative: () => ({ ok: true, version: 'java-code-indexer v2.1.1', reason: '' }) }),
     /版本不兼容.*需要 JCodeIndex 2\.2\.0\+.*2\.1\.1/,
@@ -237,9 +251,10 @@ test('inspectRuntimes is non-throwing and reports active, fallback and managed s
   assert.equal(auto.active.kind, 'java')
   assert.equal(auto.active.path, java)
   assert.equal(auto.error, '')
-  assert.equal(auto.managed.supported, false)
+  assert.equal(auto.managed.supported, true)
   assert.equal(auto.managed.installed, false)
-  assert.match(auto.managed.reason, /原生版未接入本插件的已校验下载/)
+  assert.equal(auto.managed.reason, '')
+  assert.equal(auto.managed.path, join(dir, 'jcodeindex', 'runtimes', 'v3.2.0', 'linux-x64', 'jindexer'))
 
   const native = inspectRuntimes({ runtimeMode: 'native', javaPath: java, nativePath: exe }, {
     ...options, probe: () => ({ ok: false, version: '', major: Number.NaN, reason: 'no java' }),
@@ -257,7 +272,7 @@ test('inspectRuntimes is non-throwing and reports active, fallback and managed s
   const manager = createRuntimeManager({ ...options, fetchImpl: async () => { throw new Error('network must not be used for status') } })
   assert.deepEqual(manager.snapshot(), { phase: 'idle' })
   assert.equal(manager.cancel(), false)
-  assert.equal(manager.managed().path, undefined)
+  assert.equal(manager.managed().path, auto.managed.path)
 })
 
 function fakeTarget(archive, executable = 'jindexer.exe', overrides = {}) {
@@ -283,7 +298,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
       requests += 1
   assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.1.0')
+      assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.2.0')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })

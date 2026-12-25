@@ -127,7 +127,7 @@ check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
 check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
 const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
-check('运行时模块固定内置 3.2.0、最低兼容 2.2.0，未接入已校验原生下载时不保留假目录', runtimeSource.includes("JCODEINDEX_VERSION = '3.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({})') && runtimeSource.includes('export const NATIVE_PUBLISHED = false') && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
+check('运行时模块固定内置 3.2.0、最低兼容 2.2.0，并开启三平台已校验原生下载', runtimeSource.includes("JCODEINDEX_VERSION = '3.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({') && runtimeSource.includes('export const NATIVE_PUBLISHED = true') && ['win32-x64', 'linux-x64', 'darwin-arm64', '60ea845c6574e0a2c5d5bee5f722a8795dfc80b4b84b3eb0523496d4fb7af49b', '217643512dd02d55ef85a70b769513c4f09f4b5df2853092ecd2eb89c29cee1f', 'a0d3b44dee4a944f7be90e981b012ee2370905adcae2aa20a5fe947e2ab1e767'].every((token) => runtimeSource.includes(token)) && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
 check('原生运行时校验 >=2.2.0 且下载地址仅指向官方 GitHub Releases v3.2.0', runtimeSource.includes('isCompatibleCoreVersion(result.version)') && runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running'))
 const hostSource = readText('lib/index.js')
 check('Host 集成 3.2.0 自带核心并通过回环客户端读取控制面', pkg.files.includes('lib/core-client.js') && hostSource.includes('java-code-indexer-3.2.0.jar') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && hostSource.includes("'--no-auto-index-on-start'"))
@@ -282,4 +282,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置官方 jar 3.2.0；本版未接入已校验的 3.2.0 原生下载，明确禁用托管下载）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置官方 jar 3.2.0；已接入 win32-x64 / linux-x64 / darwin-arm64 三个已校验的 3.2.0 原生下载）`)

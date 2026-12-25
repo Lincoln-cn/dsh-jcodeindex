@@ -18,7 +18,7 @@
 - **Understand Spring configuration.** Trace a configuration key from YAML, properties or environment files to its bindings and readers, or audit the configuration tree for keys that are unused or never read.
 - **Audit with evidence.** Dead-code results are *candidates*, not verdicts. Ask for unused public APIs, test-only callers, suspicious read/write asymmetry or framework/reflection usage, with source locations and confidence signals.
 - **See what the index is doing.** The standalone **Code Index** sidebar panel shows per-project freshness, size, symbol/file counts, real indexing phases, live logs and WAL storage details. Rebuild in the background and leave the page without losing the job.
-- **Built for real projects.** Keep one index per project, switch between single- and multi-project routing, and query Maven, Gradle and Ant/Ivy dependencies. The bundled core is **JCodeIndex 3.2.0**; this plugin release is **1.1.0**.
+- **Built for real projects.** Keep one index per project, switch between single- and multi-project routing, and query Maven, Gradle and Ant/Ivy dependencies. The bundled core is **JCodeIndex 3.2.0**; this plugin release is **1.2.0**.
 - **Local by default.** Parsing, indexing and queries run on your machine. No model is called and no account is needed; only the results you ask for are returned to the assistant.
 
 ## Requirements
@@ -29,7 +29,7 @@
 | **Java** | Java 21+ (used by the bundled JCodeIndex 3.2.0 core). If your default JDK is older, set `javaPath` in the plugin settings. |
 | **OS** | Verified on Windows; other DSH desktops have not been verified end-to-end. |
 
-A native GraalVM executable is optional via `nativePath`; Java 21+ is fully supported and recommended. Managed native downloads stay disabled in 1.1.0 (official 3.2.0 native archives unverified here).
+A native GraalVM executable is optional via `nativePath`; Java 21+ is recommended. Since **1.2.0**, settings offer **Download native runtime** for three SHA-256-pinned official 3.2.0 archives.
 
 ## Install
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 — 2026-12-25
+
+- **恢复托管原生运行时下载**：`lib/runtime.js` 的 `NATIVE_TARGETS` 接入官方 JCodeIndex 3.2.0 Release 的三个原生归档并把 `NATIVE_PUBLISHED` 置为 `true`，设置卡片/代码索引面板原有的「下载原生版」按钮与 `downloadNative` 控制动作现在可用（下载、进度、取消、SHA-256 校验、替换、写入 `runtime.json` 的既有流程不变）。目标固定为：`win32-x64` → `java-code-indexer-3.2.0-windows-amd64.zip`（33,175,635 字节，SHA-256 `60ea845c…7af49b`）；`linux-x64` → `java-code-indexer-3.2.0-linux-amd64.tar.gz`（33,436,368 字节，`21764351…9cee1f`）；`darwin-arm64` → `java-code-indexer-3.2.0-darwin-arm64.tar.gz`（33,090,678 字节，`a0d3b44d…b1e767`）。三个归档的大小与 SHA-256 均与官方 `checksums-3.2.0.sha256` 及 GitHub Release digest 一致；Windows 包解压后 `jindexer.exe --version` 实跑输出 `java-code-indexer v3.2.0`，Linux/macOS 包校验了归档条目、哈希及 ELF x86-64 / Mach-O arm64 文件头（本机为 Windows，未实际执行这两个平台的二进制）。未支持的平台（如 `win32-arm64`、`darwin-x64`）会得到明确的“未提供该平台原生版”提示，仍可用 Java 21+ 或 `nativePath`。运行时选择逻辑不变：`auto` 优先 Java 21+，`native` 使用下载后的托管可执行文件；下载请求 `user-agent` 更新为 `dsh-jcodeindex/1.2.0`。
+- **测试与门禁**：`test/runtime.test.mjs` 改为断言三个目标的归档名、格式、可执行文件名、大小与 SHA-256 固定值，以及下载/未安装/不支持平台的新提示；`scripts/check-package.mjs` 改为校验三个目标已接入且文档不再声称禁用。`package.json`/README/本说明同步 1.2.0。
+
 ## 1.1.0 — 2026-12-25
 
 - **升级内置核心到官方 JCodeIndex 3.2.0**（`vendor/java-code-indexer-3.2.0.jar`）。随包 JAR 使用官方 3.2.0 发布资产（与 GitHub Release 资产 digest 一致）：字节数 `25,702,237`，SHA-256 `c3510e0e51bf2919056ad7efd73879886851dd4313ba2a44e25ffc1fc9f50305`，`--version` 输出 `java-code-indexer v3.2.0`；旧 3.1.0 jar 已移除。索引格式仍为 4、AST 证据版本仍为 `"1"`，既有 3.1.0 索引可复用；工具仍为单项目 32 / 多项目 34（core 档 6 facade），公共输出参数、full 兼容契约与索引迁移逻辑不变。3.2.0 的规则校准随核心生效（详见核心 release notes 与 `plugin-integration-3.2.0.md`）：`framework_usage` 新增 reason `logback_xml_class`/`jackson_annotated_field`/`string_literal_mention`（后者归 `uncertain`）；audit CLI 的 dead-code/all 报告可含 `summary.by_type.framework_usage`、`framework_usage_total` 与 `findings[].type="framework_usage"`（框架/反射正向使用，不是死代码候选，不计入 dead_code 或 high/medium 统计；若只数死代码用 `summary.dead_code.*`）；半接线只把写动词前缀方法归 WRITE、框架注解 owner 整类跳过；配置 unbound 对容器/嵌套 POJO 键前缀放宽、Lombok owner 的 bound_but_unread 跳过。插件报告查看器按原文展示 MD/JSON（不做按类型重新计数），任务摘要的“项发现”为通用口径，`docs/SKILL-REFERENCE.md` 新增校准说明，原有 tool/facade 契约与报告 schema 1 不变。

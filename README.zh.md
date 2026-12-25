@@ -18,7 +18,7 @@
 - **理解 Spring 配置**：从 YAML、properties 或环境文件追踪配置键的绑定和读取点；也可以审计整棵配置树，找出未绑定或从未被读取的配置。
 - **带证据的审计**：死代码结果只是**候选**，不是结论。可以让助手筛选未使用的公有 API、只被测试调用的入口、可疑的读写不对称，以及框架/反射用到的成员，并给出代码位置和置信线索。
 - **看得见的索引状态**：独立的「代码索引」侧栏面板按项目展示新鲜度、占用、符号/文件数、真实索引阶段、实时日志和 WAL 存储明细。后台重建可以离开页面继续运行。
-- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.2.0**，当前插件版本为 **1.1.0**。
+- **面向真实项目**：每个项目保留自己的索引，支持单项目与多项目路由，可查询 Maven、Gradle 和 Ant/Ivy 依赖。随包核心为 **JCodeIndex 3.2.0**，当前插件版本为 **1.2.0**。
 - **默认本地运行**：解析、索引与查询都在本机完成，不调用大模型、不需要账号；只有你主动查询的结果会交给助手。
 
 ## 环境要求
@@ -29,7 +29,7 @@
 | **Java** | Java 21+（供随包 JCodeIndex 3.2.0 核心使用）。默认 JDK 较旧时，在插件设置中填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件是可选方案，可在高级设置中通过 `nativePath` 指定兼容版本；Java 21+ 开箱即用、功能完整，推荐默认使用。本插件 1.1.0 的托管原生下载仍保持禁用：官方 3.2.0 Release 虽包含 darwin-arm64 等官方原生归档，但这些可执行文件尚未在本插件中接入与校验，请继续使用 Java 21+ 或显式指定兼容的 `nativePath`。
+原生 GraalVM 可执行文件是可选方案，可在高级设置中通过 `nativePath` 指定兼容版本；Java 21+ 开箱即用、功能完整，推荐默认使用。自 **1.2.0** 起已开启托管原生下载，接入并校验了三个官方 3.2.0 归档（大小与 SHA-256 全部核对）：Windows x64（`java-code-indexer-3.2.0-windows-amd64.zip`）、Linux x64（`java-code-indexer-3.2.0-linux-amd64.tar.gz`）和 macOS Apple Silicon（`java-code-indexer-3.2.0-darwin-arm64.tar.gz`）。在插件设置卡片或「代码索引」页的运行时选择器中点击 **下载原生版**，文件安装到 `DSH_HOME/jcodeindex/runtimes/v3.2.0/<platform>-<arch>/`；也可直接从 [官方 v3.2.0 Release](https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.2.0) 下载。
 
 ## 安装
 
