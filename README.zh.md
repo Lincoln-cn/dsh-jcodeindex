@@ -5,7 +5,7 @@
 
 [English](README.md) · **简体中文**
 
-**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.7.1 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
+**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.8.0 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
 
 ![DSH 中的代码索引面板](docs/screenshots/overview.png)
 
@@ -22,17 +22,17 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上（`engines.dsh`） |
-| **Java** | Java 21+（内置 JCodeIndex 3.7.1 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
+| **Java** | Java 21+（内置 JCodeIndex 3.8.0 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.7.1。
+原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.8.0。
 
 ## 安装
 
 1. 在 DSH 插件市场搜索 **JCodeIndex** 安装（以实际上架状态为准），或使用 [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases) 中的发布包。
 2. 更新后若界面仍是旧版，按一次 DSH 右上角的刷新按钮；运行中的会话会保留。
 
-当前包版本为 **1.9.1**（随包 `java-code-indexer-3.7.1`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前包版本为 **1.10.0**（随包 `java-code-indexer-3.8.0`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速开始
 
@@ -62,7 +62,7 @@
 
 `core` brief 默认返回 `answer`、`evidence[]`（最多 5 条 `file:line`）、`verify[]`、`next.cursor`、`index`、`truncated` 与 `report` 计数，默认 5 条 / 12 KB。`summary_only:true` 只返回 `answer`、`counts`、`verify` 与 `next`/`index`，不带证据列表；`jcode_index` 透传给索引状态结果。把 `next.cursor` 原样回传同一 facade 并保持查询条件不变；`verbose:true` 或 `detail:"full"` 获取完整平铺字段。
 
-## 当前版本能力（JCodeIndex 3.7.1 + 插件 1.9.1）
+## 当前版本能力（JCodeIndex 3.8.0 + 插件 1.10.0）
 
 ### 先证据、后结论：配置、审计与路由
 
@@ -76,6 +76,7 @@
 
 - `jcode_impact(mode:"changes")`（`base`/`since` 默认 `HEAD`）：读取已跟踪文件的未提交改动及未跟踪且未忽略的文件；默认聚焦最多 6 个变更符号（`limit` 上限 20），最多扫描 50 个变更源码文件，并复用 precheck 摘要。纯资源改动、空结果、索引过期、未索引源码或截断都会明示为风险/下一步，不能读成“无影响”。
 - `jcode_impact(mode:"precheck", name:"…")`：改动前一次汇总直接引用、实现类、相关测试、`risks[]`、`verify[]` 与 `next_steps[]`。 `mode:"paths"` 走有界多跳调用链（`direction` 为 `callers|callees|both`，`depth` 默认 3 最大 5，最多 200 个节点）：`edges[]` 每跳带 `kind`/`confidence`/`file:line`，并返回 `cycles[]`、`unresolved[]`、`entry_points[]`（`http_route`/`scheduled`/`event_listener`/`messaging_listener`/`test`），仅深度截断时给 `boundary_nodes[]`；`truncated_reason` 标截断。
+- `jcode_impact(mode:"tests")`（核心 3.8.0 / 插件 1.10.0，破坏性）：原地升级测试选择——传 `name`（方法/类）、`files[]` 或 `base`/`head`（-U0 diff 行级定位，`max_changes` 默认 20 最大 50）；旧 `related_tests` 字段与 `class_name`/`symbol_name`/`symbol_id`/`direction` 旧参数已移除，传入旧参数会明确报错。只识别 Java 方法上的 JUnit 4/5 注解：`tests[]` 每项带 `selector`、`bucket`（`direct`/`transitive`）、`confidence`、`depth` 与 `covers[]`；`changes[]` 的 `status` 为 `covered`/`weak_only`/`no_test_found`。`name_only` 路径与类名 `name_pattern` 只进 `weak_candidates[]`（`name_only_path`/`name_pattern`），不算强测试；`suggested_commands[]` 仅建议（`executed:false`、`covers_tests`），不自动执行。不推断 MockMvc 路由、配置键或 Bean 名的语义；零强关联时明确提示不能据此跳过测试。
 - `project` 先匹配配置别名，再匹配规范化根路径，最后接受唯一后缀/目录名或唯一相对路径；同名或歧义一律拒绝并列出候选。多项目省略 `project` 返回 `PROJECT_REQUIRED`；单项目可省略。
 - `summary_only:true` 保持紧凑；`index.fresh` 与 `index.negative_claim_safe` 限定负面结论边界。两者都是静态线索，不是运行期证明。
 

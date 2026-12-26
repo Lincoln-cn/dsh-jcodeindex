@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "1.9.1",
-  "description": "JCodeIndex 3.7.1 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.9.1 bundles core 3.7.1 with jcode_impact mode=paths: bounded multi-hop callers/callees chains, per-edge kind/confidence evidence, interface/override dispatch inference, cycle/unresolved/boundary reporting and entry-point aggregation (HTTP routes, entry annotations, test mappings). Keeps core/full profiles, explicit or workspace-resolved project, precheck/changes impact, low-noise adaptive hints, bounded offline metrics, and the 3s first-query incremental wait.",
+  "version": "1.10.0",
+  "description": "JCodeIndex 3.8.0 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.10.0 bundles core 3.8.0 with jcode_impact mode=tests: from a name, files[] or a git diff, follow bounded call paths to JUnit 4/5 test methods with selector, direct/transitive bucket and path evidence; weak_candidates (name_only_path/name_pattern) stay out of strong tests; suggested_commands are never executed; breaking: old tests params and related_tests removed. Keeps paths multi-hop chains, precheck/changes, core/full profiles, workspace routing, auto-refresh and bounded local metrics.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -24,7 +24,7 @@
     "docs/SKILL-REFERENCE.md",
     "docs/benchmark-report.md",
     "docs/benchmark-results.json",
-    "vendor/java-code-indexer-3.7.1.jar",
+    "vendor/java-code-indexer-3.8.0.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",
