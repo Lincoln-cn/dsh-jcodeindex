@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.8.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.8.1' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.6.0', 'serverInfo.version 应为随包核心 3.6.0')
+    assert.equal(result.serverInfo.version, '3.6.1', 'serverInfo.version 应为随包核心 3.6.1')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.6.0', 'health.version 应为随包核心 3.6.0')
+    assert.equal(health.version, '3.6.1', 'health.version 应为随包核心 3.6.1')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -933,9 +933,13 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     '  cache:',
     '    redis:',
     '      enabled: true',
+    '      timeout-ms: 30000',
+    '      max-connections: 16',
+    '      retry-count: 3',
+    '      pool-size: 8',
     '',
   ].join('\n'))
-  // 3.6.0 smoke fixture：真实的配置绑定/路由注解，覆盖证据元数据、审计原因分档与否定结论。
+  // 3.6.1 smoke fixture：真实的配置绑定/路由注解，覆盖证据元数据、审计原因分档与否定结论。
   writeFixture(dir, 'src/main/java/com/example/core/CacheProperties.java', [
     'package com.example.core;',
     '',
@@ -1144,7 +1148,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.equal(bound.next, null, 'bindings 无结果时 next 应为 null')
     console.log(`✓ core 档 jcode_config key 别名通过：trace(key=server.port)→${traced.report.total} 条（${traced.evidence[0].file}:${traced.evidence[0].line}），bindings(key=server.port)→${bound.report.total} 条，answer 均正常`)
 
-    // ── 3.6.0：配置 brief 不丢已命中绑定证据；value_reads=0 只描述静态读取覆盖，不等价于配置未使用 ──
+    // ── 3.6.1：配置 brief 不丢已命中绑定证据；value_reads=0 只描述静态读取覆盖，不等价于配置未使用 ──
     const cacheTraced = await callTool(client, 'jcode_config', { mode: 'trace', key: 'app.cache.redis.enabled' })
     const cacheSummary = cacheTraced.report?.summary
     assert.ok(cacheSummary?.bindings >= 1, `trace(app.cache.redis.enabled) 应命中配置绑定：${clip(JSON.stringify(cacheSummary))}`)
@@ -1159,9 +1163,33 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.equal(cacheSummary.value_reads, 0, '夹具没有通过 getter 读取配置，value_reads 应为 0')
     assert.ok(String(cacheSummary.value_reads_note).includes('静态可解析'), `value_reads=0 应说明静态读取覆盖边界：${clip(JSON.stringify(cacheSummary.value_reads_note))}`)
     assert.ok(cacheTraced.answer.includes('parent_prefix') && !Object.hasOwn(cacheTraced, 'bindings'), `trace answer 应解释 parent_prefix，且 brief 不返回完整底层 bindings 列表：${clip(cacheTraced.answer)}`)
-    console.log(`✓ 3.6.0 配置追踪证据通过：app.cache.redis.enabled → ${cacheBinding.field_path}（${cacheBinding.match_type}，${cacheBinding.file}:${cacheBinding.line}），value_reads=0 附静态读取边界说明`)
+    console.log(`✓ 3.6.1 配置追踪证据通过：app.cache.redis.enabled → ${cacheBinding.field_path}（${cacheBinding.match_type}，${cacheBinding.file}:${cacheBinding.line}），value_reads=0 附静态读取边界说明`)
 
-    // ── 3.6.0：同路径不同 HTTP 方法的路由必须有可区分的 handler 证据字段 ──
+    // ── 3.6.1 收尾：父键承接不得冒充不存在的子键命中 ──
+    const missingLeaf = await callTool(client, 'jcode_config', { mode: 'trace', key: 'app.cache.redis.no-such-leaf-jcodeindex' })
+    assert.equal(missingLeaf.report?.summary?.bindings, 1, `不存在的子键应仅命中父绑定一次：${clip(JSON.stringify(missingLeaf.report?.summary))}`)
+    assert.equal(missingLeaf.report?.summary?.parent_prefix_only, true, '仅有父键承接时必须标 parent_prefix_only=true')
+    assert.ok(missingLeaf.answer.includes('仅父键前缀承接') && missingLeaf.answer.includes('未精确命中该子键') && missingLeaf.answer.includes('未证明该叶子键存在'), `不存在子键的 answer 必须明确未精确命中、未证明存在：${clip(missingLeaf.answer)}`)
+    assert.equal(missingLeaf.answer.startsWith('配置查询（trace）找到'), false, `仅有父键承接时不得以“找到 N 条结果”开头：${clip(missingLeaf.answer)}`)
+    console.log(`✓ 3.6.1 父键承接措辞通过：${clip(missingLeaf.answer, 136)}`)
+
+    // ── 3.6.1 收尾：brief 展示上限省略 evidence 时必须披露，不能静默漏条 ──
+    const manyTrace = await callTool(client, 'jcode_config', { mode: 'trace', key: 'app.cache.redis' })
+    assert.ok(manyTrace.report?.total > 5, `app.cache.redis 应命中多于 5 条 evidence：${clip(JSON.stringify(manyTrace.report?.summary))}`)
+    assert.equal(manyTrace.evidence.length, 5, 'trace brief 默认最多列出 5 条 evidence')
+    assert.equal(manyTrace.evidence_truncated, true, '可列 evidence 超过 5 条时 brief 必须标 evidence_truncated=true')
+    assert.equal(manyTrace.evidence_total, manyTrace.report.total, `evidence_total 应等于本页可列总条数 ${manyTrace.report.total}：实际 ${manyTrace.evidence_total}`)
+    assert.equal(manyTrace.evidence_omitted, manyTrace.evidence_total - manyTrace.evidence.length, 'evidence_omitted 应等于可列总数减实际条数')
+    assert.ok(typeof manyTrace.evidence_note === 'string' && manyTrace.evidence_note.includes('verbose:true') && manyTrace.evidence_note.includes('不表示这些结果不存在'), `省略 evidence 时须说明展示上限与完整查看方式：${clip(manyTrace.evidence_note)}`)
+    assert.equal(manyTrace.truncated, false, '该查询分页未被截断，truncated=false 不应掩盖 evidence 展示省略')
+    const manyTraceVerbose = await callTool(client, 'jcode_config', { mode: 'trace', key: 'app.cache.redis', verbose: true })
+    assert.ok(Array.isArray(manyTraceVerbose.config_entries) && Array.isArray(manyTraceVerbose.bindings), 'verbose trace 应返回完整 config_entries 与 bindings 列表')
+    assert.ok(manyTraceVerbose.config_entries.length + manyTraceVerbose.bindings.length >= manyTrace.evidence_total, 'verbose 完整列表应覆盖 brief 可列的全部条目')
+    assert.equal(manyTraceVerbose.evidence_truncated, true, 'verbose 顶层 evidence 仍限 5 条时应继续标明 evidence_truncated')
+    assert.ok(String(manyTraceVerbose.evidence_note).includes('config_entries') && String(manyTraceVerbose.evidence_note).includes('bindings'), 'verbose 的 evidence_note 应指明到哪些完整列表查看')
+    console.log(`✓ 3.6.1 evidence 省略披露通过：app.cache.redis 共 ${manyTrace.evidence_total} 条、brief 列 ${manyTrace.evidence.length} 条、省略 ${manyTrace.evidence_omitted} 条；truncated=false 仍明确披露，verbose 可查全部`)
+
+    // ── 3.6.1：同路径不同 HTTP 方法的路由必须有可区分的 handler 证据字段 ──
     const tagsRoutes = await callTool(client, 'jcode_routes', { query: '/core-demo/tags-header' })
     assert.equal(tagsRoutes.report?.total, 2, `同路径 GET/PUT 两条路由 total 应为 2：${clip(JSON.stringify(tagsRoutes.report))}`)
     assert.equal(tagsRoutes.evidence?.length, 2, 'jcode_routes 应返回两条证据')
@@ -1184,9 +1212,9 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.deepEqual([...routeMethods].sort(), ['GET', 'PUT'], `路由方法应可区分 GET/PUT：${clip(JSON.stringify([...routeMethods]))}`)
     assert.deepEqual([...routeHandlers].sort(), ['readTagsHeader', 'writeTagsHeader'], `同路径的 handler 方法应可区分：${clip(JSON.stringify([...routeHandlers]))}`)
     assert.equal(routeSymbols.size, 2, '同控制器两条路由的 symbol 必须不同')
-    console.log(`✓ 3.6.0 路由证据通过：GET/PUT /core-demo/tags-header 分别指向 ${[...routeHandlers].sort().join(' / ')}，携带 method_path、全路径、handler 方法及符号 ID`)
+    console.log(`✓ 3.6.1 路由证据通过：GET/PUT /core-demo/tags-header 分别指向 ${[...routeHandlers].sort().join(' / ')}，携带 method_path、全路径、handler 方法及符号 ID`)
 
-    // ── 3.6.0：死代码候选带稳定原因码、可读原因、复核分档；summary 带原因分布 ──
+    // ── 3.6.1：死代码候选带稳定原因码、可读原因、复核分档；summary 带原因分布 ──
     const audit = await callTool(client, 'jcode_audit', { mode: 'all', include_uncertain: true, limit: 50 })
     const auditSummary = audit.report?.summary
     assert.ok(Array.isArray(auditSummary?.dead_code_reason_distribution) && auditSummary.dead_code_reason_distribution.length >= 1, `audit summary 应带死代码原因分布：${clip(JSON.stringify(auditSummary))}`)
@@ -1208,9 +1236,23 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.ok(Array.isArray(auditHigh.counts?.dead_code_reason_distribution) && auditHigh.counts.dead_code_reason_distribution.length >= 1, 'audit summary_only 的 counts 也应带原因分布')
     assert.equal(auditHigh.evidence, undefined, 'audit summary_only 不应返回 evidence 明细')
     assert.ok(auditHigh.answer.includes('原因分布') && auditHigh.answer.includes('uncertain'), 'audit summary_only answer 应说明原因分布与 uncertain 折叠状态')
-    console.log(`✓ 3.6.0 审计原因与筛选通过：${audit.evidence.length} 条证据带 reason_code/reason_label/review_bucket/review_priority；原因分布 ${auditSummary.dead_code_reason_distribution.length} 类；min_confidence=high 后中置信 0 条，过滤前 ${auditHigh.counts.all_candidates_total} / 过滤后 ${auditHigh.counts.total_candidates}`)
+    console.log(`✓ 3.6.1 审计原因与筛选通过：${audit.evidence.length} 条证据带 reason_code/reason_label/review_bucket/review_priority；原因分布 ${auditSummary.dead_code_reason_distribution.length} 类；min_confidence=high 后中置信 0 条，过滤前 ${auditHigh.counts.all_candidates_total} / 过滤后 ${auditHigh.counts.total_candidates}`)
 
-    // ── 3.6.0：安全零结果不再只靠调用方从空数组猜测，answer 直接解释否定边界与 verify ──
+    // ── 3.6.1 收尾：零匹配审计不返回辅助诊断列表的 cursor ──
+    const auditEmpty = await callTool(client, 'jcode_audit', { mode: 'all', reason: 'no_such_reason_jcodeindex_check', summary_only: true })
+    assert.equal(auditEmpty.counts?.total_candidates, 0, `不存在的 reason 过滤后候选应为 0：${clip(JSON.stringify(auditEmpty.counts))}`)
+    assert.ok(auditEmpty.counts?.filtered_out_candidates > 0, '过滤掉别的候选时仍应显示 filtered_out_candidates 供解释')
+    assert.equal(auditEmpty.counts?.has_more, false, '零匹配审计 summary_only counts.has_more 必须为 false')
+    assert.equal(auditEmpty.next, null, '零匹配审计 summary_only next 必须为 null，不指向辅助诊断列表')
+    assert.equal(auditEmpty.truncated, false, '零匹配审计 summary_only truncated 必须为 false')
+    assert.ok(String(auditEmpty.counts?.note).includes('matched_results') && String(auditEmpty.counts?.note).includes('filtered_out_candidates'), `零匹配 counts.note 应说明 matched_results 与过滤诊断边界：${clip(auditEmpty.counts?.note)}`)
+    const auditEmptyBrief = await callTool(client, 'jcode_audit', { mode: 'all', reason: 'no_such_reason_jcodeindex_check', summary_only: false })
+    assert.equal(auditEmptyBrief.next, null, '零匹配审计 brief next 必须为 null')
+    assert.equal(auditEmptyBrief.truncated, false, '零匹配审计 brief truncated 必须为 false')
+    assert.ok(Array.isArray(auditEmptyBrief.evidence) && auditEmptyBrief.evidence.length === 0, '零匹配审计 brief evidence 应为空，不混入辅助诊断列表')
+    console.log(`✓ 3.6.1 零匹配审计游标通过：过滤前 ${auditEmpty.counts.all_candidates_total}、过滤后 0；brief/summary_only 均 next=null、has_more=false、truncated=false`)
+
+    // ── 3.6.1：安全零结果不再只靠调用方从空数组猜测，answer 直接解释否定边界与 verify ──
     const zeroRoute = await callTool(client, 'jcode_routes', { query: '/this-route-does-not-exist-xyz' })
     assert.equal(zeroRoute.report?.total, 0, '不存在的路由 total 应为 0')
     assert.deepEqual(zeroRoute.evidence, [], '零命中路由 evidence 应为空数组')
@@ -1220,7 +1262,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     assert.ok(typeof zeroRoute.evidence_note === 'string' && zeroRoute.evidence_note.includes('零命中'), `零结果应说明 evidence 为空的原因：${clip(zeroRoute.evidence_note)}`)
     const zeroConfig = await callTool(client, 'jcode_config', { mode: 'trace', key: 'no.such.key' })
     assert.ok(typeof zeroConfig.answer === 'string' && (zeroConfig.answer.includes('可作为否定证据') || zeroConfig.answer.includes('不能作为否定证据')) && zeroConfig.answer.includes('negative_claim_safe'), `零结果配置查询应在 answer 中说明否定证据安全性：${clip(zeroConfig.answer)}`)
-    console.log('✓ 3.6.0 零结果解释通过：路由零命中 answer 直接给出“可作为否定证据”与 verify 边界，evidence_note 说明零命中；配置零命中 answer 明示 negative_claim_safe 条件')
+    console.log('✓ 3.6.1 零结果解释通过：路由零命中 answer 直接给出“可作为否定证据”与 verify 边界，evidence_note 说明零命中；配置零命中 answer 明示 negative_claim_safe 条件')
 
     // 非法参数/档位限制由 MCP 顶层 JSON-RPC error 返回，插件/客户端读取可读 error.message。
     let fieldsError = null
@@ -1340,7 +1382,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.8.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.8.1' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1357,7 +1399,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
 }
 
 /**
- * 3.5.0+ 核心能力：auto_refresh（默认 true）的首次查询小增量等待，以及重载后的 fresh / job 元数据（3.6.0 沿用）。
+ * 3.5.0+ 核心能力：auto_refresh（默认 true）的首次查询小增量等待，以及重载后的 fresh / job 元数据（3.6.1 沿用）。
  * 使用独立的夹具并在启动前写入 `watch.enabled: false` 关闭核心的文件监视器，否则文件事件会自动增量索引，
  * 无法确定性地观察到“stale 入口触发 auto_refresh”的路径。3.5.0+ 对 1–8 个文件的小增量最多等待 3 秒：
  * 预算内成功时首次 jcode_impact 直接返回 fresh 与新增引用；冷盘上若超过预算，必须如实返回
@@ -1511,7 +1553,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.6.0 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.6.1 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

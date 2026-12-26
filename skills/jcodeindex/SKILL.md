@@ -2,7 +2,7 @@
 name: jcodeindex
 description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：先按工作区路由，再用 6 个任务型 facade 查改动前影响、路由、Bean、配置、误删审计与索引状态；优先读 answer、evidence、verify 与 next.cursor。
 ---
-# JCodeIndex（核心 3.6.0 · 插件 1.8.0 · 6 个 facade；升级自 3.5.0 / 1.7.0）
+# JCodeIndex（核心 3.6.1 · 插件 1.8.1 · 6 个 facade；补丁自核心 3.6.0 / 插件 1.8.0）
 
 默认 `tool_profile=core`（`toolProfile=core`），直接暴露 6 个 `mcp__jcodeindex__jcode_*`，无需 `load_tools`。**可用、能用、好用才用**：有实际 Java/Spring 改动、调用链、路由、Bean、配置或审计任务先调结构工具；纯架构讨论或单点字面量仍用原生 `grep`/`read`。
 
@@ -19,6 +19,7 @@ description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：先按工作
 5. 参数错误是 JSON-RPC 顶层 `error`（读 `error.message`），不是空结果。`limit<=0`、未知 `fields`、跨查询复用 cursor、多项目缺 project 都需修正。
 6. `jcode_routes`/`jcode_beans`/`jcode_config`/`jcode_audit` 的完整参数见 `docs/SKILL-REFERENCE.md`。底层 32/34 个工具仅在 `toolProfile:"full"` 下先 `mcp__jcodeindex__load_tools`；core 用 `verbose:true` 取完整平铺字段。
 7. **3.6.0 证据边界**：`jcode_config(mode:"trace")` 的 brief `evidence[]` 带命中绑定、`match_type`（`exact`/`parent_prefix`/`child_binding`）和 `field_path`（仅归属字段时）；`value_reads:0` 只说明未证实直接读取，不等于字段未使用。`jcode_audit` 候选带稳定 `reason_code`、`reason_label`、`review_bucket` 与优先级，可用 `reason`/`min_confidence` 过滤；摘要给原因分布，`uncertain[]` 与框架用途仍不可直接当可删除项。`jcode_routes` 证据带 `http_method`、`full_path`、`java_method`、`handler`；零结果看 `answer` 的 `negative_claim_safe` 结论。`summary_only:true` 的 `counts` 是未展开总账（与 `returned`/分页区分）；`next.cursor` 可跨 `verbose` 投影切换，但查询参数不变。
+8. **3.6.1 补丁边界**：trace 的 `parent_prefix_only:true` 时，answer 明说仅父键前缀承接、未精确命中子键、未证明叶子键存在；这不是子键已配置/绑定/读取的证据。brief 的 `evidence[]` 因展示上限未列全时带 `evidence_truncated:true`、`evidence_total`、`evidence_omitted`、`evidence_note`；顶层 `truncated:false` 仍可能省略 evidence，需用 `verbose:true` 取完整列表。`jcode_audit` 无匹配或过滤后零候选时 `has_more:false`、`next:null`、`truncated:false`，不提供辅助诊断列表的 cursor。
 
 ## 隐私与边界
 本地度量可 `metricsEnabled:false` 关闭；只记计数/工具名/原因/时间/哈希会话键，**不存源码**、项目、路径、查询或参数。提示有自适应冷却（`hintAdaptiveCooldown`、`hintCooldownStep`、`hintMaxCooldownTurns`）与分面统计；3 轮基础窗口，真实采用率以本机度量为准。版本与依据见 `docs/benchmark-report.md` 和 `docs/ai-adoption-analysis.md`。

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.1 — 2026-12-26
+
+- **升级内置核心到 JCodeIndex 3.6.1**（`vendor/java-code-indexer-3.6.1.jar`）：由核心仓库 3.6.1 源码经离线 `mvn -o package` 构建，字节数 `25,744,419`，SHA-256 `8b4193baed22dccddc0b6a7e6ae233216750e3c27f0daa9205018fad49f99a4c`，`--version` 输出 `java-code-indexer v3.6.1`。旧 3.6.0 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。
+- **父键承接不再被读成子键命中（核心 3.6.1）**：`jcode_config(mode:"trace")` 的 `summary` 新增 `parent_prefix_only` / `exact_key_matches`；仅有父级关联时 answer 直接写“仅父键前缀承接：未精确命中该子键，未证明该叶子键存在”，并注明配置项/绑定均为父级关联，不表示查询子键已配置、已绑定或已读取。混合 exact / child_binding 与 parent_prefix 时也逐项提醒父键路径不等于目标叶子键存在；`parent_prefix` 证据的 note 保持同样边界。
+- **brief evidence 省略必须自描述（核心 3.6.1）**：`jcode_config(mode:"trace")` 的 brief `evidence[]` 仍优先列命中绑定、再列配置项，最多 5 条；只要可列条目多于实际列出条数，非 summary_only 信封加 `evidence_truncated:true`、`evidence_total`、`evidence_omitted` 与 `evidence_note`，说明展示上限、省略条数及如何用 `verbose:true`（或 `detail:"full"`）查看完整 `bindings[]` / `config_entries[]`。`answer`/`report.summary` 的匹配计数不再把省略误当不存在；`truncated:false` 不再遮蔽 evidence 展示省略。
+- **零匹配审计不再给辅助诊断 cursor（核心 3.6.1）**：`jcode_audit` 的 `has_more` / `next` / `truncated` 只跟随候选等 matched_results，不跟随 `framework_usage[]` 等辅助诊断列表；无匹配或过滤后 `total_candidates:0` 时 brief 为 `next:null`、`truncated:false`，`summary_only` 的 `counts.has_more:false`、`next:null`，`counts.note` 说明 total=0 时可对照 `filtered_out_candidates` / `uncertain_filtered_out` 解释过滤，但这些不是可展开页。有真实匹配时仍按原契约翻页。
+- **插件适配与验证**：版本/UA/内置 JAR/客户端占位/文档与门禁升至 1.8.1 + 3.6.1；中英文 locale（均 ≤600 字符）、精简 SKILL（≤4000 字符）、完整参考手册二·十八节与基准记录同步。核心离线全量测试 757 个通过（0 failures/errors，含 `CoreFacadeProfileTest` 16 个），插件 `npm test` 141/141 通过；真实内置核心 3.6.1 进程 `npm run smoke` 通过，新增覆盖不存在子键的父键承接措辞、6 条可列 evidence 只列 5 条的披露与 verbose 完整列表、以及过滤后零候选在 brief/summary_only 下的 `next:null` / `has_more:false` / `truncated:false`；`npm run benchmark` 已用最终 JAR 重测。另以最终 3.6.1 JAR 对 jairouter 现有真实索引（`fresh` @ `78871b7d`，29,956 符号）做只读探针：不存在的 redis 子键返回 `parent_prefix_only:true` 与“未证明该叶子键存在”，`jairouter.routing.tags-header` 的 3 配置项+3 绑定只列 5 条 evidence 时显式 `evidence_truncated:true/evidence_total:6/evidence_omitted:1`，`jcode_audit(min_confidence:"high", summary_only:true)` 的 0 候选返回 `has_more:false/next:null/truncated:false`；探针前后 `index.db` 大小与修改时间未变。独立 jairouter 开发 agent 的会话复测、真实模型采用率与成功率收益仍须由用户安排确认，直接探针与静态测试不代替该复测。
+
 ## 1.8.0 — 2026-12-26
 
 - **升级内置核心到 JCodeIndex 3.6.0**（`vendor/java-code-indexer-3.6.0.jar`）：由核心仓库 3.6.0 源码经离线 `mvn -o package` 构建，字节数 `25,742,137`，SHA-256 `7578e5b8929546097119009141dc7546df30cb7a46699e14a9245265970129c2`，`--version` 输出 `java-code-indexer v3.6.0`。旧 3.5.0 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。

@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "1.8.0",
-  "description": "JCodeIndex 3.6.0 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.8.0 bundles core 3.6.0 evidence-first fixes: config trace evidence with exact/parent/child match types and value-read notes, explainable and filterable audit reasons with three review buckets, route evidence carrying HTTP method, full path and handler method, inline negative-claim explanations, clarified summary_only counters and projection-safe cursors. Keeps core/full profiles, explicit or workspace-resolved project, changes/precheck impact, low-noise adaptive hints, bounded offline metrics, and the 3s first-query incremental wait.",
+  "version": "1.8.1",
+  "description": "JCodeIndex 3.6.1 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.8.1 bundles core 3.6.1 evidence-first fixes: config trace evidence with exact/parent/child match types and value-read notes, explainable and filterable audit reasons with three review buckets, route evidence carrying HTTP method, full path and handler method, inline negative-claim explanations, clarified summary_only counters and projection-safe cursors. Keeps core/full profiles, explicit or workspace-resolved project, changes/precheck impact, low-noise adaptive hints, bounded offline metrics, and the 3s first-query incremental wait.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -24,7 +24,7 @@
     "docs/SKILL-REFERENCE.md",
     "docs/benchmark-report.md",
     "docs/benchmark-results.json",
-    "vendor/java-code-indexer-3.6.0.jar",
+    "vendor/java-code-indexer-3.6.1.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",

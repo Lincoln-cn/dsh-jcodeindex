@@ -133,7 +133,7 @@ test('dispatch status returns runtime, download and workspace list without throw
   const s = setup(t)
   const result = await s.center.dispatch({ action: 'status' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '3.6.0')
+  assert.equal(result.version, '3.6.1')
   assert.equal(result.runtimeMode, 'java')
   assert.equal(result.runtime.active.kind, 'java')
   assert.deepEqual(result.download, { phase: 'idle' })

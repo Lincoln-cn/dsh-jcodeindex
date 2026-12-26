@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "experiment": "M3 core+eager vs full+on-demand（离线可复现；非真实模型评测）",
-  "generated_at": "2026-12-26T06:41:16.075Z",
+  "generated_at": "2026-12-26T08:40:56.171Z",
   "environment": {
     "node": "v24.11.1",
     "java": {
@@ -9,9 +9,9 @@
       "source": "JAVA_HOME"
     },
     "jar": {
-      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.6.0.jar",
-      "bytes": 25742137,
-      "sha256": "7578e5b8929546097119009141dc7546df30cb7a46699e14a9245265970129c2"
+      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.6.1.jar",
+      "bytes": 25744419,
+      "sha256": "8b4193baed22dccddc0b6a7e6ae233216750e3c27f0daa9205018fad49f99a4c"
     },
     "routing_guidance": {
       "section": "dsh-jcodeindex-routing",

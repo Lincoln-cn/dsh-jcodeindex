@@ -23,8 +23,8 @@ const unix = { platform: 'linux', cwd: '/', homeDir: '/home/u', env: {}, arch: '
 const javaOk = (options = {}) => ({ ok: true, version: options.version ?? '21.0.7', major: options.major ?? 21, reason: '' })
 const nativeOk = { ok: true, version: 'java-code-indexer v2.2.0', reason: '' }
 
-test('bundled 3.6.0 core is decoupled from 3.2.0 managed native downloads pinned to three verified official archives', () => {
-  assert.equal(JCODEINDEX_VERSION, '3.6.0')
+test('bundled 3.6.1 core is decoupled from 3.2.0 managed native downloads pinned to three verified official archives', () => {
+  assert.equal(JCODEINDEX_VERSION, '3.6.1')
   assert.equal(NATIVE_VERSION, '3.2.0')
   assert.deepEqual(Object.keys(NATIVE_TARGETS), ['win32-x64', 'linux-x64', 'darwin-arm64'])
   assert.deepEqual(
@@ -299,7 +299,7 @@ test('createRuntimeManager verifies, extracts and installs only after an explici
       requests += 1
   assert.equal(url, 'https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0/fake-native.zip')
       assert.equal(init.redirect, 'follow')
-  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.8.0')
+  assert.equal(init.headers['user-agent'], 'dsh-jcodeindex/1.8.1')
       assert.ok(init.signal instanceof AbortSignal)
       const stream = new PassThrough()
       queueMicrotask(() => { stream.write(archive.subarray(0, 10)); stream.end(archive.subarray(10)) })

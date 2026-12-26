@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "在 DSH 中本地查询 Java/Spring 代码索引：符号、引用、路由、Bean、配置、审计与新鲜度。设置：Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）、toolLoading、reportsDir、metricsEnabled、hintCooldownTurns、hintAdaptiveCooldown。JCodeIndex 3.6.0 + 插件 1.8.0：project 接受工作区根路径或唯一后缀、多项目仍必须传 project（PROJECT_REQUIRED）、precheck 与 changes 影响面、按工作区路由、summary_only 低噪提示、小增量首查等待；auto_refresh、/v1/refresh、index_notice、next.cursor、verify、negative_claim_safe。证据优先：config 带 match_type/field_path，audit 带 reason_code/review_bucket 并可按 reason 过滤，routes 带方法/路径/处理器。full 档 32/34 工具。本地度量有界：jcodeBytes、nativeFollowup、hintsByType，不存源码或项目；原生下载固定 3.2.0。"
+    "description": "DSH 本地 Java/Spring 有界索引：符号、引用、路由、Bean、配置、审计与新鲜度。设置：Java 21+、GraalVM、projectRoot、projects、toolProfile（core/full）、toolLoading、reportsDir、metricsEnabled、hintCooldownTurns、hintAdaptiveCooldown。JCodeIndex 3.6.1 + 插件 1.8.1：project 接受根路径或唯一后缀、多项目须传 project（PROJECT_REQUIRED）、precheck/changes 影响面、按工作区路由、summary_only 低噪提示；auto_refresh、/v1/refresh、index_notice、next.cursor、verify、negative_claim_safe。证据优先：config 带 match_type/field_path/parent_prefix_only，audit 带 reason_code/review_bucket，routes 带方法/路径/处理器；evidence_truncated 披露省略。full 32/34 工具。本地度量有界：jcodeBytes/nativeFollowup/hintsByType，不存源码或项目；原生 3.2.0。"
   }
 }
