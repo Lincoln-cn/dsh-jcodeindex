@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 — 2026-12-26
+
+- **升级内置核心到 JCodeIndex 3.7.0**（`vendor/java-code-indexer-3.7.0.jar`）：由核心仓库 3.7.0 源码经离线 `mvn -o package` 构建，字节数 `25,781,507`，SHA-256 `347250c26f052d766487b0972b0684c87e5050ed4dd3405b1a17bdca8e6d541c`，`--version` 输出 `java-code-indexer v3.7.0`。旧 3.6.1 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。
+- **传递影响与多跳调用链（核心 3.7.0，issue #17 / C1）**：`jcode_impact` 新增 `mode:"paths"`。参数 `direction` = `callers`（默认，谁调用它）/ `callees`（它调用了谁）/ `both`、`depth` 0–5（默认 3，超过 5 截断到 5），起点用 `name`（方法限定名、唯一后缀、简单名或类名）或 `symbol_id`；返回 `paths[]`（`root`、`symbol`、`depth`、`confidence` 与逐跳 `from/to/kind/confidence/file/line/note`）、`counts`、`cycles[]`、`unresolved[]`、`boundary_nodes[]`、`entry_points[]`、`risks[]`、`verify`、`next.cursor`、`index`（可选 `index_notice`）、`truncated`/`truncated_reason` 与 `report`。边 `kind`：`direct_call`（`exact` 限定名命中索引方法 / `inferred` 接收者为类字段时按字段声明类型解析 / `name_only` 唯一简单名候选）、`interface_impl`、`override`（均为 `inferred`）；未解析或歧义调用单列 `unresolved[]`，不静默断链。`entry_points[]` 仅在 `callers`/`both` 给出，归类可达节点的 HTTP 路由绑定（`api_route`）、入口注解（`entry_annotation`，`@Scheduled`/`@EventListener` 等）与相关测试类（`test_mapping`）。节点上限 200，超过置 `node_budget_hit`；到深度上限置 `depth_limited` 并列入 `boundary_nodes`；调用环与自调用终止遍历并写入 `cycles`。`summary_only`、`cursor`/`limit`、`verbose`/`detail`、`max_result_bytes`、`fields` 沿用统一信封（`summary_only` 时 `counts.paths_returned` 为 0，可分页）。原有 `references`/`implementations`/`overrides`/`tests`/`precheck`/`changes` 行为不变；本版不新增配置键。
+- **插件适配与文档**：版本/UA/内置 JAR/客户端占位/License/基准脚本/基准结果升至 1.9.0 + 3.7.0；更新中英文 README（补充 `mode:"paths"` 说明）、中英文 locale（均 ≤600 字符）、精简 SKILL（≤4000 字符）、完整参考手册新增二·十九节与 `mode:"paths"` 契约，并更新门禁对 3.7.0/1.9.0 token 与 schema 数字的断言。插件工具档位、原生/Java 回退、离线且不存源码的有界本地度量、提示冷却与默认值均不变。
+- **验证**：核心离线全量测试 764 个通过（0 failures/errors）；插件 `npm test` 141/141 通过，`node scripts/check-package.mjs` 158 项全部通过（打包 23 个文件），真实内置核心 3.7.0 进程 `node scripts/smoke.mjs` 全部通过；`node scripts/benchmark/run.mjs --out docs/benchmark-results.json` 已用最终 JAR 重测（core schema 13,967 字节 / 4,007 tokens，`jcode_impact` 单项 3,747 字节）。真实模型采用率提升与 `paths` 对模型行为的收益未测。
+
 ## 1.8.1 — 2026-12-26
 
 - **升级内置核心到 JCodeIndex 3.6.1**（`vendor/java-code-indexer-3.6.1.jar`）：由核心仓库 3.6.1 源码经离线 `mvn -o package` 构建，字节数 `25,744,419`，SHA-256 `8b4193baed22dccddc0b6a7e6ae233216750e3c27f0daa9205018fad49f99a4c`，`--version` 输出 `java-code-indexer v3.6.1`。旧 3.6.0 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。

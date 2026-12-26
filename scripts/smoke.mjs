@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.8.1' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.9.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.6.1', 'serverInfo.version 应为随包核心 3.6.1')
+    assert.equal(result.serverInfo.version, '3.7.0', 'serverInfo.version 应为随包核心 3.7.0')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.6.1', 'health.version 应为随包核心 3.6.1')
+    assert.equal(health.version, '3.7.0', 'health.version 应为随包核心 3.7.0')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -1382,7 +1382,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.8.1' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.9.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1553,7 +1553,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.6.1 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.7.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

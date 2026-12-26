@@ -516,7 +516,7 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
 })
 
 test('the bundled jar exists next to the package and is a non-trivial jar', () => {
-  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.6\.1\.jar$/)
+  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.7\.0\.jar$/)
   const bytes = readFileSync(BUNDLED_JAR)
   assert.ok(bytes.length > 1_000_000)
   assert.equal(bytes[0], 0x50)

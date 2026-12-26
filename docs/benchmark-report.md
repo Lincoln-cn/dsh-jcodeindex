@@ -1,13 +1,13 @@
-# 实验报告：core+eager vs full+on-demand（10 任务，3.6.1 / 插件 1.8.1 口径）
+# 实验报告：core+eager vs full+on-demand（10 任务，3.7.0 / 插件 1.9.0 口径）
 
-日期：2026-12-26。本报告对应插件 **1.8.1**（内置 JCodeIndex 3.6.1），沿用 M3 的 10 任务方法，使用随包真实 JAR 与真实 metrics/hint 管线重新测量。脚本与原始 JSON 见 [scripts/benchmark/run.mjs](../scripts/benchmark/run.mjs)、[docs/benchmark-results.json](benchmark-results.json)。
+日期：2026-12-26。本报告对应插件 **1.9.0**（内置 JCodeIndex 3.7.0），沿用 M3 的 10 任务方法，使用随包真实 JAR 与真实 metrics/hint 管线重新测量。脚本与原始 JSON 见 [scripts/benchmark/run.mjs](../scripts/benchmark/run.mjs)、[docs/benchmark-results.json](benchmark-results.json)。
 
-> 结论先行：**没有真实模型/用户评测条件，不编造成功率或真实转化率，也不据此声称采用率已经改善**。3.6.0 保持 6 个 core facade / 32 个单项目 full 工具和索引格式不变，重点修正证据与结论边界：配置 brief 保留命中绑定、精确/父键前缀/子绑定及 `value_reads:0` 的限度；死代码候选给出稳定原因码、三档复核分层与置信度/原因过滤；路由证据带 HTTP 方法、完整路径和真实 handler 方法；零结果直接说明 `negative_claim_safe`，`summary_only.counts` 区分匹配总数和返回项，游标可跨投影切换。3.6.1 是现场反馈后的收尾补丁：父键承接不再说成子键命中，brief 明确披露被展示上限省略的 evidence，审计零匹配不再给出辅助诊断游标；不改变工具 schema、默认档位或下述回放口径，所有数字以 3.6.1/1.8.1 随包 JAR 重新测量。下列“实测”只指可直接测量的 MCP schema 与固定脚本回放；“人工计划/模拟回放”均显式标注，不能证明真实任务成功率、采纳率提升或 jairouter 的现场复测结果。
+> 结论先行：**没有真实模型/用户评测条件，不编造成功率或真实转化率，也不据此声称采用率已经改善**。3.6.0 保持 6 个 core facade / 32 个单项目 full 工具和索引格式不变，重点修正证据与结论边界：配置 brief 保留命中绑定、精确/父键前缀/子绑定及 `value_reads:0` 的限度；死代码候选给出稳定原因码、三档复核分层与置信度/原因过滤；路由证据带 HTTP 方法、完整路径和真实 handler 方法；零结果直接说明 `negative_claim_safe`，`summary_only.counts` 区分匹配总数和返回项，游标可跨投影切换。3.7.0 新增 `jcode_impact(mode:"paths")` 有界多跳调用链（每跳 `kind`/`confidence`/`file:line`，附 `cycles`/`unresolved` 边界与 `entry_points` 入口汇总），不新增 facade、不改变 6 facade / 32 单项目 full 工具数量与索引格式；core 档 schema 因该 mode 的说明与参数由 13,338 字节增至 13,967 字节，full 档不变，默认档位与下述回放口径不变，所有数字以 3.7.0/1.9.0 随包 JAR 重新测量。下列“实测”只指可直接测量的 MCP schema 与固定脚本回放；“人工计划/模拟回放”均显式标注，不能证明真实任务成功率、采纳率提升或 jairouter 的现场复测结果。
 
 ## 1. 方法与环境
 
 - 完全离线、可复现：`node scripts/benchmark/run.mjs --out docs/benchmark-results.json`（JDK 21；不调用 LLM、不存代码内容、不上传数据）。
-- 基准核心：随包 `java-code-indexer-3.6.1.jar`（由核心仓库 3.6.1 源码经离线 `mvn -o package` 构建，字节数 **25,744,419**；SHA-256 `8b4193baed22dccddc0b6a7e6ae233216750e3c27f0daa9205018fad49f99a4c`；与插件 vendor 内 JAR 相同）。
+- 基准核心：随包 `java-code-indexer-3.7.0.jar`（由核心仓库 3.7.0 源码经离线 `mvn -o package` 构建，字节数 **25,781,507**；SHA-256 `347250c26f052d766487b0972b0684c87e5050ed4dd3405b1a17bdca8e6d541c`；与插件 vendor 内 JAR 相同）。
 - 10 个代表性任务（内嵌于脚本）：① 符号引用影响面；② 接口实现与重写；③ 路由冲突排查；④ 单条路由处理函数定位；⑤ Bean 依赖注入关系；⑥ 条件装配评估；⑦ 配置键绑定与读取点；⑧ 配置绑定字段核对；⑨ 死代码候选审计；⑩ 半接线组件审计。
 
 | 对比档位 | 启动策略 | 暴露工具 |
@@ -21,13 +21,13 @@
 
 | 档位 | 工具数 | schema JSON 字节 | 估算 tokens（启发式） |
 | --- | ---: | ---: | ---: |
-| `core+eager` | 6 | 13,338 | 3,827 |
+| `core+eager` | 6 | 13,967 | 4,007 |
 | `full+on-demand`（完整清单） | 32 | 47,102 | 13,747 |
 
-- 完整清单下，core 档 schema 体积约为 full 档的 **1/3.53**（字节口径，full 为 core 的 3.53 倍）。相较 3.5.0，core schema 由 11,551 字节增至 **13,338** 字节（估算 3,320→3,827 token）：全部 facade 的通用说明补充了证据/否定结论边界，`jcode_audit` 另增加 `min_confidence` 与 `reason` 过滤参数说明（单项 2,060→2,923 字节）。full 档仅 `detect_dead_code` 因同一组过滤参数由 4,404→4,804 字节，完整清单为 47,102 字节（估算 13,747 token）。
+- 完整清单下，core 档 schema 体积约为 full 档的 **1/3.37**（字节口径，full 为 core 的 3.37 倍）。相较 3.6.1，core schema 由 13,338 字节增至 **13,967** 字节（估算 3,827→4,007 token）：`jcode_impact` 增加 `mode:"paths"` 说明与 `direction`/`depth` 参数说明（该 facade 单项由 3,118 增至 3,747 字节），其余 facade 不变。full 档 schema 未变，仍为 47,102 字节（估算 13,747 token）。
 - `estimateTokens` 来自 `lib/proactive.js`，是粗略启发式而非真实 tokenizer；字节数是精确测量值。
 - 对 `full+on-demand`：DSH 按需加载时初始上下文中的 schema 通常更小；上表衡量的是“若加载全部工具定义”的开销。宿主 `load_tools` 加载器自身提示未计入。
-- 路由规则（`buildRoutingGuidance()`）估算 **208 tokens**（≤250 预算），section 名为 `dsh-jcodeindex-routing`。1.7.0 写入当前工作区真实 `project`、`changes`/`precheck` 入口与低噪提示约束，1.8.0 保留同一路由规则且仍低于 250 token。
+- 路由规则（`buildRoutingGuidance()`）估算 **208 tokens**（≤250 预算），section 名为 `dsh-jcodeindex-routing`。1.7.0 写入当前工作区真实 `project`、`changes`/`precheck` 入口与低噪提示约束，1.8.0 保留同一路由规则且仍低于 250 token；1.9.0 未改动路由规则。
 
 ## 3. 人工计划（oracle plan）：10 任务调用次数
 
@@ -54,14 +54,14 @@
 
 ## 5. 真实本地度量（可选）
 
-`node scripts/benchmark/run.mjs --metrics-file <path>` 可读取本机 `DSH_HOME\jcodeindex\metrics.json` 聚合成 `real_local_metrics`。本次写报告的命令未读取或上传真实用户遥测，因此结果仍为 `real_local_metrics.measured=false`，**真实提示转化率、采纳率与 1.8.1 上线后的采用率变化均未测**。`metrics.json` 只在本机、有界保留（默认 200 会话）；保留旧字段并继续记录 `hintsByType`、`byTrigger`/`byFacade`/`byReason` 与 `facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`，不保存 `project`、路径、源码、查询或参数。1.8.1 不新增采集字段，也不修改度量默认值。
+`node scripts/benchmark/run.mjs --metrics-file <path>` 可读取本机 `DSH_HOME\jcodeindex\metrics.json` 聚合成 `real_local_metrics`。本次写报告的命令未读取或上传真实用户遥测，因此结果仍为 `real_local_metrics.measured=false`，**真实提示转化率、采纳率与 1.9.0 上线后的采用率变化均未测**。`metrics.json` 只在本机、有界保留（默认 200 会话）；保留旧字段并继续记录 `hintsByType`、`byTrigger`/`byFacade`/`byReason` 与 `facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`，不保存 `project`、路径、源码、查询或参数。1.9.0 不新增采集字段，也不修改度量默认值。
 
 ## 6. 未测项（不编造结论）
 
 - 真实 LLM 在 10 任务上的成功率、返工率、首答质量；
 - 真实 tokenizer 下的上下文 token 消耗（仅给出实测 JSON 字节与启发式估算）；
 - 端到端延迟、费用、生成耗时（包括首查 3 秒等待对真实任务时延的影响）；
-- 真实用户会话的提示转化率、同文件证据采纳率，以及 3.6.1/1.8.1 改动上线后的采用率增量（需真实遥测）；jairouter 开发 agent 的现场复测也尚未执行；
+- 真实用户会话的提示转化率、同文件证据采纳率，以及 3.7.0/1.9.0 改动上线后的采用率增量（需真实遥测）；jairouter 开发 agent 的现场复测也尚未执行；
 - `on-demand` 模式宿主加载器的实际注入体积与加载次数；
 - full 档的同文件证据采纳/提示转化（full 工具没有 brief evidence 与 hint 语义）。
 
@@ -69,11 +69,11 @@
 
 | 项 | 定稿 | 依据 |
 | --- | --- | --- |
-| 默认档位/加载 | `core` + `eager` | 实测 6 个 facade schema 字节 13,338，仍明显小于 full 完整清单 47,102（3.53×）；人工计划中 core 每任务 1 次调用覆盖 10 类任务；full 保留为显式覆盖。3.6.0 的 schema 增量来自更完整的证据/过滤契约说明，仍保持 brief 默认 5 条 / 12 KB，无实测理由改变默认档位。 |
-| 路由规则 | `promptGuidance=true` | 文本估算 208 tokens（≤250）；在 core 档+Java 工作区才注入，可关且注销。1.7.0 起带当前工作区真实 `project` 并前移到计划/评审/改动前，同时保留单点 grep/read 边界；1.8.0 保留，无真实数据表明需关闭。 |
+| 默认档位/加载 | `core` + `eager` | 实测 6 个 facade schema 字节 13,967，仍明显小于 full 完整清单 47,102（3.37×）；人工计划中 core 每任务 1 次调用覆盖 10 类任务；full 保留为显式覆盖。3.7.0 的 schema 增量来自 `jcode_impact` 新增 `paths` mode 的说明与参数，仍保持 brief 默认 5 条 / 12 KB，无实测理由改变默认档位。 |
+| 路由规则 | `promptGuidance=true` | 文本估算 208 tokens（≤250）；在 core 档+Java 工作区才注入，可关且注销。1.7.0 起带当前工作区真实 `project` 并前移到计划/评审/改动前，同时保留单点 grep/read 边界；1.8.0/1.9.0 保留，无真实数据表明需关闭。 |
 | 原生提示 | `proactiveHints=true`，`hintCooldownTurns=3` 为基础冷却；`hintAdaptiveCooldown=true`、`hintCooldownStep=1`、`hintMaxCooldownTurns=0`（表示基础值×4=12 轮） | 仅在受跟踪项目高置信信号上展示，带 `project` 与 `summary_only:true`；忽略未转化时退避，转化或恢复后回到基础值。回放验证分类、项目参数、冷却与分面计数按设计工作；真实效果未测，不据模拟数字宣称采用率提升。 |
 | 本地度量 | `metricsEnabled=true`（仅本机、可关、有界） | 只记录计数/工具名/原因/时间/哈希会话键，不含源码、项目名、路径、查询或参数；证据采纳采用 3 轮窗口；分面字段向后兼容。 |
-| SKILL | 保持 ≤4000 字符 | 门禁与测试强制；1.8.1 增补父键承接、evidence 省略披露与审计零匹配游标边界后仍为精简版（3,582 字符）。 |
+| SKILL | 保持 ≤4000 字符 | 门禁与测试强制；1.9.0 增补 `paths` 指引后仍为精简版（3,997 字符）。 |
 
 ## 8. 复现命令
 

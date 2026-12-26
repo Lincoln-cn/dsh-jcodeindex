@@ -133,7 +133,7 @@ test('overview returns real statistics, jobs and workspaces, and survives a miss
   t.after(() => center.dispose())
   const result = await center.dispatch({ action: 'overview' })
   assert.equal(result.ok, true)
-  assert.equal(result.version, '3.6.1')
+  assert.equal(result.version, '3.7.0')
   assert.equal(result.runtimeReady, true)
   assert.equal(result.error, '')
   assert.equal(result.runtime.active.kind, 'java')
