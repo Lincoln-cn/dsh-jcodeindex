@@ -20,14 +20,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Bundled third-party software: vendor/java-code-indexer-3.4.2.jar is the
-JCodeIndex 3.4.2 MCP server, audit CLI and loopback control-plane JAR published at
-https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.4.2 (MIT License),
+Bundled third-party software: vendor/java-code-indexer-3.5.0.jar is the
+JCodeIndex 3.5.0 MCP server, audit CLI and loopback control-plane JAR published at
+https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.5.0 (MIT License),
 Copyright its authors.
 
 GraalVM native builds are not bundled in this package. On explicit user request,
 the plugin can download the official managed 3.2.0 executables (pinned by size
-and SHA-256) from the upstream v3.2.0 release. The bundled core is 3.4.2, so the
+and SHA-256) from the upstream v3.2.0 release. The bundled core is 3.5.0, so the
 native download version is intentionally kept separate. Any downloaded binaries
 remain under the upstream MIT License and any third-party licenses shipped with
 them.

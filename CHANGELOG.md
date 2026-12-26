@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 — 2026-12-26
+
+- **升级内置核心到官方 JCodeIndex 3.5.0**（`vendor/java-code-indexer-3.5.0.jar`）：官方 release v3.5.0 资产，字节数 `25,731,216`，SHA-256 `1bd55914e80ce7a1ce2bfc76edad0b8c1082f979c48f621372ebc6c5d9d19961`；`--version` 输出 `java-code-indexer v3.5.0`。旧 3.4.2 JAR 不再随包分发；索引格式仍为 4、AST 证据版本仍为 `"1"`，无需迁移。工具数量不变（core 档 6 个 facade，full 档单项目 32 / 多项目 34）。原生托管下载仍独立锁定 3.2.0。
+- **核心 #16：工作区直接路由且新增改动评审入口**。多项目 `project` 仍优先精确别名，其次接受绝对路径/规范化真实路径（Windows 大小写/斜杠等价），最后只接受唯一相对路径后缀或唯一目录名；后缀歧义会列出候选、不猜测，绝对越界路径不当作别名。`jcode_impact` 新增 `mode:"changes"`：默认相对 `HEAD` 收集已跟踪改动与未跟踪文件，聚焦改动涉及的公开/受保护方法/类型（默认最多 6 个符号），一个 compact 信封返回 `counts`、`changes`、`impacts`、`risks`、`verify`、`next_steps`，`summary_only:true` 时省略大列表；未跟踪/非 Java/资源改动诚实计入并说明边界，`next:null` 表明确已到末页而非无影响。
+- **插件 #2 / #5：工作区感知路由与“改动即入口”**。`buildRoutingGuidance(project)` 现在把当前工作区的真实项目别名写入始终注入的 Java 路由规则（控制字符清洗、最长 48 字符，规则仍 ≤250 tokens / ≤1000 字符），要求每次 facade 调用显式带该 `project`，并说明其他仓库需要自己的别名或绝对根路径；不再让模型自己从配置里猜别名或把项目名反译成路径。路由正文与 `SKILL.md`、README 新增 `jcode_impact(mode:"changes", summary_only:true)` 这一“当前未提交改动 → 受影响符号/风险/验证入口”的入口，同时保留 `precheck` 与 `routes`/`beans`/`config`/`audit` 的条件路由；单点读/字面量搜索与纯计划讨论仍不强制调用索引。
+- **沿用 1.6.0 的提示与度量基线，本版不改其结构**。`classifyHint` 高置信信号、带项目与参数的提示、`hintAdaptiveCooldown`/`hintCooldownStep`/`hintMaxCooldownTurns` 及 `hintsByType`/`byTrigger`/`byFacade`/`byReason`/`facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls` 均已随 v1.6.0（提交 `4b82672`）交付；1.7.0 不新增配置键、不改默认值、不改变 `metrics.json` schema，仅保持兼容。
+- **面向维护者的采用必要性分析**：新增 `docs/ai-adoption-analysis.md`，重新计算真实 `metrics.json` 的会话/原生 read/grep/提示/转化数据（含多项目工作区中已有会话），区分“召回文本字节”和模型总上下文成本，给出 P0/P1/P2 影响面与可验证指标；不编造线上成功率或采用率因果提升。
+- **验证与产物**：`npm test` 141/141 通过（0 fail）；`node scripts/check-package.mjs` 全部通过（打包 23 个文件，随包官方 3.5.0 JAR 字节数/SHA-256 校验通过）；`node scripts/smoke.mjs` 在真实内置 3.5.0 进程上通过（full 单/多项目、core 6 facade、`changes`/`precheck`、审计 CLI、auto-refresh 入口）。**测量边界**：本机冷盘/高负载下 auto-refresh 的 3 秒等待预算曾两次按契约降级为 `stale/refreshing + job_id`，随后后台增量成功；第三次冷启动在预算内返回 `fresh`，因此 smoke 同时断言“预算内成功可见新索引”与“预算耗尽必须诚实降级”，不会把正常降级误报为假 fresh。真实模型采用率提升未测。
+
 ## 1.6.0 — 2026-12-26
 
 - **升级内置核心到官方 JCodeIndex 3.4.2**（`vendor/java-code-indexer-3.4.2.jar`）：官方 release v3.4.2 资产，字节数 `25,721,953`，SHA-256 `9c68257c106892825e72e3cbcf766e330cd944821b49748dfbf7330d4e3ac405`；旧的 3.4.1 JAR 已移除。工具数量不变（core 档 6 个 facade，full 档单项目 32 / 多项目 34；索引格式 4、AST 证据版本 `"1"`），原生下载仍独立锁定 3.2.0。本版把采用率修复从“更多提示”改为“入口前移、提示自包含、结果可信、可定位无效提示”。

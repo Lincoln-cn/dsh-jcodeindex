@@ -239,7 +239,9 @@ test('M2 路由规则：仅 Java 工作区 + core 档注入 ≤250 token，可�
     assert.equal(section.name, ROUTING_SECTION_NAME)
     assert.equal(section.order, ROUTING_ORDER)
     assert.equal(section.interpolate, false)
-    assert.equal(section.text, buildRoutingGuidance())
+    assert.equal(section.text, buildRoutingGuidance('demo'))
+    assert.match(section.text, /Workspace project: "demo"/)
+    assert.match(section.text, /jcode_impact\(mode:"changes"/)
     assert.ok(estimateTokens(section.text) <= 250, `路由规则估算 ${estimateTokens(section.text)} tokens 应 ≤250`)
     for (const token of ['jcode_impact', 'jcode_routes', 'jcode_beans', 'jcode_config', 'jcode_audit', 'jcode_index', 'grep/read', 'Java']) {
       assert.ok(section.text.includes(token), `路由规则应提到 ${token}`)

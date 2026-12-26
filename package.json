@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "1.6.0",
-  "description": "JCodeIndex 3.4.2 for DeepSeek Harness: local Java/Spring index, task-oriented facades, settings card and Code Index panel. Plugin 1.6.0 routes structural questions from the current workspace, makes native grep/read hints fire only on high-confidence signals, names the project and suggests summary_only:true, adapts cooldown to repeated non-conversion (hintCooldownTurns, hintAdaptiveCooldown, hintCooldownStep, hintMaxCooldownTurns), and adds counters by facade, trigger and hint reason (never project names, source, paths or queries). Core 3.4.2 requires explicit project on multi-project tools (PROJECT_REQUIRED), adds jcode_impact mode=precheck, and waits up to 3 seconds for a 1-8 file incremental refresh on the first query. It keeps core/full profiles, summary_only, evidence safety and offline metrics; 1.5.2 fixed hot-reload metrics and MCP evidence extraction.",
+  "version": "1.7.0",
+  "description": "JCodeIndex 3.5.0 for DeepSeek Harness: local Java/Spring index, 6 task facades, project-name working-set routing, and workspace-aware impact analysis. Plugin 1.7.0 injects the current workspace alias into the always-on routing rule, suggests jcode_impact mode=changes for the working diff and precheck before edits, and keeps low-noise hints with summary_only, adaptive cooldown and bounded offline metrics (no source, paths, project names or queries). Core 3.5.0 accepts an alias, configured root or unique relative suffix as project and adds jcode_impact mode=changes; it still requires explicit project in multi-project mode (PROJECT_REQUIRED), waits briefly for small incremental refreshes, and keeps core/full profiles, next.cursor, verify and negative_claim_safe plus the 1.5.2 hot-reload metrics and MCP evidence fixes.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -24,14 +24,15 @@
     "docs/SKILL-REFERENCE.md",
     "docs/benchmark-report.md",
     "docs/benchmark-results.json",
-    "vendor/java-code-indexer-3.4.2.jar",
+    "vendor/java-code-indexer-3.5.0.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",
     "README.zh.md",
     "docs/screenshots/*.png",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "docs/ai-adoption-analysis.md"
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
