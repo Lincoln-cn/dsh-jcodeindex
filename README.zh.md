@@ -14,9 +14,9 @@
 ## 能做什么
 
 - **结构化导航与带证据的审计**：定义、引用、路由、Bean 依赖、条件装配、配置读取、相关测试，以及死代码候选、半接线组件与读写不对称；不只做文本搜索。
-- **可用、能用、好用，才值得默认调用**：随包 **JCodeIndex 3.5.0** 与插件 **1.7.0** 让 `project` 接受配置别名、工作区根路径或唯一相对后缀；`jcode_impact(mode:"changes", summary_only:true)` 直接从当前 git 改动开始。默认注入的短路由规则带当前工作区真实项目名，不必让模型自己猜别名或参数。
+- **可用、能用、好用，才值得默认调用**：随包 **JCodeIndex 3.6.0** 与插件 **1.8.0** 让 `project` 接受配置别名、工作区根路径或唯一相对后缀；`jcode_impact(mode:"changes", summary_only:true)` 直接从当前 git 改动开始。默认注入的短路由规则带当前工作区真实项目名，不必让模型自己猜别名或参数。
 - **默认轻量、按需深入**：`core` 档 eager 加载 6 个任务型 facade（`jcode_impact`、`jcode_routes`、`jcode_beans`、`jcode_config`、`jcode_audit`、`jcode_index`），返回 `answer`、`evidence[]`、`next.cursor` 等紧凑 brief；`summary_only:true` 只给 `counts` 与 `verify[]`；需要底层工具时把 `toolProfile` 切到 `full`（32/34 个）。
-- **看得见、也能改进采用率**：「代码索引」面板展示新鲜度和本地采用度量；1.7.0 增加提示类型/触发原因/facade 分面与自适应冷却，让无效提示能被发现并降低频率，而不只是统计调用次数。
+- **看得见、也能改进采用率**：「代码索引」面板展示新鲜度和本地采用度量；1.8.0 增加提示类型/触发原因/facade 分面与自适应冷却，让无效提示能被发现并降低频率，而不只是统计调用次数。
 - **默认本地运行**：解析、索引、查询和度量都在本机完成。度量可关闭，且从不记录源码、路径、查询或参数。
 
 为什么需要以及还有哪些未证明：见 [AI 采用深度分析](docs/ai-adoption-analysis.md)。
@@ -26,10 +26,10 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上 |
-| **Java** | Java 21+（供随包 JCodeIndex 3.5.0 核心使用）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
+| **Java** | Java 21+（供随包 JCodeIndex 3.6.0 核心使用）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。**下载原生版**安装经 SHA-256 校验的官方 3.2.0 构建；托管原生下载保持 3.2.0，随包核心是 3.5.0。
+原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。**下载原生版**安装经 SHA-256 校验的官方 3.2.0 构建；托管原生下载保持 3.2.0，随包核心是 3.6.0。
 
 ## 安装
 
@@ -64,9 +64,9 @@
 
 core brief 返回 `answer`、`evidence[]`（最多 5 条 file:line）、`verify[]`、`next.cursor`、`index`、`truncated` 与 `report` 计数。`summary_only:true` 返回 `counts`、`verify` 与 `answer` 而不带证据列表；`jcode_index` 透传。把 `next.cursor` 原样回传同一 facade 且查询参数保持不变；`verbose:true` 或 `detail:"full"` 获取完整平铺字段。
 
-### 从当前工作区与改动直接开工（1.7.0）
+### 从当前工作区与改动直接开工（1.7.0–1.8.0）
 
-**JCodeIndex 3.5.0** 的 `project` 先匹配配置别名，再匹配规范化/真实项目根路径，最后接受唯一后缀/目录名或唯一的相对路径（如 `service`、`gamma/alpha`）。同名或歧义一律拒绝并列出候选，不猜第一个项目；多项目省略 `project` 仍返回 `PROJECT_REQUIRED`，单项目可以省略。
+**JCodeIndex 3.6.0** 的 `project` 先匹配配置别名，再匹配规范化/真实项目根路径，最后接受唯一后缀/目录名或唯一的相对路径（如 `service`、`gamma/alpha`）。同名或歧义一律拒绝并列出候选，不猜第一个项目；多项目省略 `project` 仍返回 `PROJECT_REQUIRED`，单项目可以省略。
 
 `jcode_impact` 提供两个工作区入口：
 
@@ -74,6 +74,12 @@ core brief 返回 `answer`、`evidence[]`（最多 5 条 file:line）、`verify[
 - `mode:"precheck", name:"…"`：改动前一次汇总直接引用、实现类、相关测试、`risks[]`、`verify[]` 与 `next_steps[]`。
 
 两者都是静态线索，不是运行期证明；`summary_only:true` 保持紧凑，`index.fresh`/`index.negative_claim_safe` 限定负面结论边界。首次查询遇到 1–8 个文件的小增量过期索引最多等待 3 秒；超时返回非阻塞 `index.refreshing`/`index_notice` 与 `job_id`。自愈只调用核心 `/v1/refresh`；显式「重建索引」仍强制全量。
+
+### 先证据、后结论：配置、审计与路由（1.8.0）
+
+- `jcode_config(mode:"trace")` 将命中的绑定保留在 brief `evidence[]`，逐条标注 `match_type`（`exact`/`parent_prefix`/`child_binding`）、可归属字段时的完整 `field_path`；`value_reads:0` 会说明未证实直接读取点，不能据此断言字段是死代码。
+- `jcode_audit` 候选新增稳定 `reason_code`、可读 `reason_label`、`review_bucket` 与优先级，摘要增加原因分布；可按 `min_confidence`、`reason` 过滤。候选、`uncertain[]` 与框架/反射用途仍只是线索，需核验后处理。
+- `jcode_routes` 证据包含 `http_method`、`full_path`、`java_method`、`handler`。零结果在答案中直接说明 `negative_claim_safe` 及依据；`summary_only` 的 `counts` 区分匹配总数与本次返回，游标可跨 `verbose` 投影切换。
 
 ### 工作区路由、低噪提示与自适应冷却
 
@@ -83,7 +89,7 @@ core brief 返回 `answer`、`evidence[]`（最多 5 条 file:line）、`verify[
 
 ### 本地采用度量
 
-度量只在本机（`metricsEnabled` 默认开）：`DSH_HOME/jcodeindex/metrics.json` 最多 200 个哈希会话键，只存计数、工具名、分类和时间；**不存源码**、项目、路径、查询或参数。跟踪 JCodeIndex 调用（core facade 与 full 底层工具）与字节 `jcodeBytes`（返回文本字节，不是精确 tokenizer 计数）、`summary_only`、原生 `grep`/`read`、`nativeFollowup`（jcode 调用后 3 轮内的原生跟随）、3 轮内证据到同文件 `read` 的采纳、审计报告等。1.7.0 新增 `hintsByType`（`trigger:facade:reason`）、`byTrigger`/`byFacade`/`byReason`、`facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`：区分「无证据可采纳」与错误，并暴露从不转化的提示；仍不存项目名。**代码索引**面板分「项目与索引」「AI 使用统计」，未知值显示 `—`，可离线导出 JSON；`metricsEnabled:false` 停止采集和写入。详见 [看板设计](docs/statistics-dashboard-design.md)。
+度量只在本机（`metricsEnabled` 默认开）：`DSH_HOME/jcodeindex/metrics.json` 最多 200 个哈希会话键，只存计数、工具名、分类和时间；**不存源码**、项目、路径、查询或参数。跟踪调用（core facade 与 full）与字节 `jcodeBytes`（返回文本字节，不是精确 tokenizer 计数）、`summary_only`、原生 `grep`/`read`、`nativeFollowup`（调用后 3 轮内的原生跟随）、3 轮内证据到同文件 `read` 的采纳、审计报告等。1.7.0 起提供 `hintsByType`（`trigger:facade:reason`）、`byTrigger`/`byFacade`/`byReason`、`facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`，1.8.0 沿用；仍不存项目名。**代码索引**面板分「项目与索引」「AI 使用统计」，未知值显示 `—`，可离线导出 JSON；`metricsEnabled:false` 停止采集和写入。
 
 ### 省 token 路由与证据安全
 
@@ -105,7 +111,7 @@ brief 默认 5 条 / 12 KB。先用 facade（brief 或 `summary_only:true`），
 | `projects` | 多项目模式 `{ name, root }` 列表；非空时优先于 `projectRoot`。 |
 | `runtimeMode` | `auto`（默认）、`java` 或 `native`；自动优先 Java 21+，再兼容原生。 |
 | `javaPath` / `nativePath` | 可选：首选 Java 或已有的原生可执行文件。 |
-| `toolProfile` | `core`（默认）6 个 facade；`full` 全部底层工具。自定义 jar 应兼容 `3.5.x` 契约。 |
+| `toolProfile` | `core`（默认）6 个 facade；`full` 全部底层工具。自定义 jar 应兼容 `3.6.x` 契约。 |
 | `toolLoading` | `on-demand` 或 `eager`；留空跟随档位默认（core→eager，full→on-demand）。 |
 | `jarPath` | 可选覆盖随包核心，一般留空。 |
 | `metricsEnabled` | 默认 `true`：仅本机、有界计数；`false` 停止采集与写入。 |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0 — 2026-12-26
+
+- **升级内置核心到 JCodeIndex 3.6.0**（`vendor/java-code-indexer-3.6.0.jar`）：由核心仓库 3.6.0 源码经离线 `mvn -o package` 构建，字节数 `25,742,137`，SHA-256 `7578e5b8929546097119009141dc7546df30cb7a46699e14a9245265970129c2`，`--version` 输出 `java-code-indexer v3.6.0`。旧 3.5.0 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。
+- **证据可核验（核心 3.6.0）**：`jcode_config(mode:"trace")` 的 brief `evidence[]` 保留命中的绑定、`file:line`、`field_path`（仅归属 `FIELD` 时给出完整限定名，不重复字段名；`Environment` 读取点只给 `METHOD` 归属）、`match_type`（`exact` / `parent_prefix` / `child_binding`）与 `matched_key` 等；answer 附 `字段路径示例`，`value_reads:0` 仅表示当前静态可解析的 `@Value` 读取点未发现命中，answer 与 `value_reads_note` 明示不能等同于字段未用，`environment_reads` 另计。`jcode_routes` 证据带 `http_method`、`full_path`（`path` 保留为完整路径别名）、`base_path`、`method_path`、`java_method`、`handler`、`handler_symbol_id`、`handler_resolved`、`signature`、`parameters`、`return_type` 与 `file:line`，`symbol` 优先为真实 handler 方法，解析降级时标 `handler_resolved:false`。
+- **审计可解释、可分档（核心 3.6.0）**：`jcode_audit` / `detect_dead_code` 每个候选带稳定 `reason_code`、`reason_label`、`review_priority` 与 `review_bucket` / `review_label` 三档（`likely_safe_to_delete` 仍需删除前 verify、`needs_review`、`probably_still_used`），摘要附候选/uncertain 原因分布与 top 占比；新增 `min_confidence`（low/medium/high）与 `reason` 精确过滤，非法置信度返回 `invalid_min_confidence`。三档只是证据强弱分层，**不是自动删除清单**；框架/反射、uncertain、空索引与不完整 AST 仍需人工核验。
+- **否定结论与 token 语义更诚实（核心 3.6.0）**：列表型 facade 零命中时 answer 直接说明 `negative_claim_safe`；仅索引 fresh 且 AST 用法完整才可作为静态否定证据，动态代理/反射/模板/未索引模块仍需 verify；stale/不完整时明示不可靠。非 summary_only 的空 evidence 附 `evidence_note`。`summary_only:true` 的 `counts` 是可展开总账（`total`、`returned:0`、`expanded:false`、`has_more`、`total_scope`），不返回 evidence/report/明细；`next.cursor` 绑定真实查询条件而允许 `summary_only` / `verbose` / 分页投影切换，不跳页或重复；`index_commit_line` 不再把未知脏文件数印成 `? 个`。
+- **插件适配与文档**：版本/UA/内置 JAR/客户端占位/License/基准脚本升至 1.8.0 + 3.6.0；更新中英文 locale（均 ≤600 字符）、精简 SKILL（≤4000 字符）、完整参考手册新增二·十七节、README/README.zh.md 当前契约。插件侧 facade 6 个、工具档位、原生/Java 回退、离线且不存源码的有界本地度量和默认值不变；本版未新增配置键。新的负向/审计字段由核心响应携带，原有解析器继续按 brief/verbose 渲染。
+- **验证**：核心全量离线测试 755 个通过（0 failures/errors）；插件 `npm test` 141/141 通过（0 fail），`node scripts/check-package.mjs` 156 项全部通过（打包 23 个文件），最终 JAR 的真实内置进程 `npm run smoke` 全部通过，`npm run benchmark` 已用最终 JAR 重测并写入结果 JSON。真实模型采用率、任务正确率收益与 jairouter 现场复测结果未由上述静态测试证明。
+
 ## 1.7.0 — 2026-12-26
 
 - **升级内置核心到官方 JCodeIndex 3.5.0**（`vendor/java-code-indexer-3.5.0.jar`）：官方 release v3.5.0 资产，字节数 `25,731,216`，SHA-256 `1bd55914e80ce7a1ce2bfc76edad0b8c1082f979c48f621372ebc6c5d9d19961`；`--version` 输出 `java-code-indexer v3.5.0`。旧 3.4.2 JAR 不再随包分发；索引格式仍为 4、AST 证据版本仍为 `"1"`，无需迁移。工具数量不变（core 档 6 个 facade，full 档单项目 32 / 多项目 34）。原生托管下载仍独立锁定 3.2.0。

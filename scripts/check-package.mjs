@@ -90,7 +90,7 @@ const required = [
   'docs/SKILL-REFERENCE.md',
   'docs/benchmark-report.md',
   'docs/benchmark-results.json',
-  'vendor/java-code-indexer-3.5.0.jar',
+  'vendor/java-code-indexer-3.6.0.jar',
   'docs/ai-adoption-analysis.md',
   'locale/en.json',
   'locale/zh.json',
@@ -106,13 +106,13 @@ for (const file of required) {
 check('发布清单不包含测试、脚本或 node_modules', ![...packed].some((file) => file.startsWith('test/') || file.startsWith('scripts/') || file.includes('node_modules')))
 
 // ---- bundled jar ----
-const JAR = 'vendor/java-code-indexer-3.5.0.jar'
-const EXPECTED_JAR_SHA256 = '1bd55914e80ce7a1ce2bfc76edad0b8c1082f979c48f621372ebc6c5d9d19961'
-const EXPECTED_JAR_BYTES = 25731216
+const JAR = 'vendor/java-code-indexer-3.6.0.jar'
+const EXPECTED_JAR_SHA256 = '7578e5b8929546097119009141dc7546df30cb7a46699e14a9245265970129c2'
+const EXPECTED_JAR_BYTES = 25742137
 if (existsSync(join(ROOT, JAR))) {
   const jarBytes = readFileSync(join(ROOT, JAR))
-  check('内置 jar 的 SHA-256 与已验证的官方 3.5.0 资产一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
-  check('内置 jar 大小与已验证的官方 3.5.0 资产一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
+  check('内置 jar 的 SHA-256 与已验证的核心 3.6.0 构建产物一致', createHash('sha256').update(jarBytes).digest('hex') === EXPECTED_JAR_SHA256)
+  check('内置 jar 大小与已验证的核心 3.6.0 构建产物一致', jarBytes.length === EXPECTED_JAR_BYTES, `实际 ${jarBytes.length} 字节`)
   check('内置 jar 是 zip 文件（PK 魔数）', jarBytes[0] === 0x50 && jarBytes[1] === 0x4b)
 }
 const jarNameMatch = /java-code-indexer-([0-9][0-9A-Za-z.+-]*)\.jar$/.exec(pkg.files?.find((f) => f.endsWith('.jar')) ?? '')
@@ -128,10 +128,10 @@ check('cordis.patch.yml 不包含动态 JS 表达式', !patch.includes('!!js'))
 check('宿主入口 export apply 与 inject', /export function apply\s*\(/.test(readText('lib/index.js')) && /export const inject = \['mcpManager'\]/.test(readText('lib/index.js')))
 check('宿主入口引入内置运行时模块', /from\s+['"]\.\/runtime\.js['"]/.test(readText('lib/index.js')))
 const runtimeSource = packed.has('lib/runtime.js') && existsSync(join(ROOT, 'lib/runtime.js')) ? readText('lib/runtime.js') : ''
-check('运行时模块内置核心 3.5.0、原生运行时锁定 3.2.0、最低兼容 2.2.0，并开启三平台已校验原生下载', runtimeSource.includes("JCODEINDEX_VERSION = '3.5.0'") && runtimeSource.includes("NATIVE_VERSION = '3.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({') && runtimeSource.includes('export const NATIVE_PUBLISHED = true') && ['win32-x64', 'linux-x64', 'darwin-arm64', '60ea845c6574e0a2c5d5bee5f722a8795dfc80b4b84b3eb0523496d4fb7af49b', '217643512dd02d55ef85a70b769513c4f09f4b5df2853092ecd2eb89c29cee1f', 'a0d3b44dee4a944f7be90e981b012ee2370905adcae2aa20a5fe947e2ab1e767'].every((token) => runtimeSource.includes(token)) && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
+check('运行时模块内置核心 3.6.0、原生运行时锁定 3.2.0、最低兼容 2.2.0，并开启三平台已校验原生下载', runtimeSource.includes("JCODEINDEX_VERSION = '3.6.0'") && runtimeSource.includes("NATIVE_VERSION = '3.2.0'") && runtimeSource.includes("CORE_MIN_VERSION = '2.2.0'") && runtimeSource.includes('export const NATIVE_TARGETS = Object.freeze({') && runtimeSource.includes('export const NATIVE_PUBLISHED = true') && ['win32-x64', 'linux-x64', 'darwin-arm64', '60ea845c6574e0a2c5d5bee5f722a8795dfc80b4b84b3eb0523496d4fb7af49b', '217643512dd02d55ef85a70b769513c4f09f4b5df2853092ecd2eb89c29cee1f', 'a0d3b44dee4a944f7be90e981b012ee2370905adcae2aa20a5fe947e2ab1e767'].every((token) => runtimeSource.includes(token)) && runtimeSource.includes('createHash(') && runtimeSource.includes('verify-checksum: false') === false)
 check('原生运行时只从官方 GitHub Releases v3.2.0 下载，且内置核心与原生版本解耦', runtimeSource.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/download/v3.2.0') && runtimeSource.includes('signal: aborted') === false && runtimeSource.includes('if (running) return running') && runtimeSource.includes('java-code-indexer-3.2.0-windows-amd64.zip'))
 const hostSource = readText('lib/index.js')
-check('Host 集成自带核心并通过回环客户端读取控制面，启动策略归核心', pkg.files.includes('lib/core-client.js') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && !hostSource.includes('--no-auto-index-on-start') && pkg.files.includes('vendor/java-code-indexer-3.5.0.jar'))
+check('Host 集成自带核心并通过回环客户端读取控制面，启动策略归核心', pkg.files.includes('lib/core-client.js') && hostSource.includes("from './core-client.js'") && hostSource.includes('createCoreControlClient(') && !hostSource.includes('--no-auto-index-on-start') && pkg.files.includes('vendor/java-code-indexer-3.6.0.jar'))
 check('Host 1.0.0 默认 core 档 + eager 加载，保留 full 覆盖并按 toolProfile 注入 JINDEX_TOOL_PROFILE', [
   "toolProfile: z.union(['core', 'full']).default('core')",
   "const toolProfile = input.toolProfile === undefined ? 'core' : input.toolProfile",
@@ -147,7 +147,7 @@ check('Host 1.0.0 提供 M2 主动能力配置与钩子（自动预热、路由�
 check('Host 1.0.0 提供后台审计任务、可读错误与报告读取动作并打包 proactive.js', pkg.files.includes('lib/proactive.js') && ['auditJobs', "action === 'audit'", 'readReport', "action === 'readReport'", 'auditCliArgs', 'ensureReportsIgnored', 'safeReportName'].every((token) => hostSource.includes(token)))
 check('Host 1.1.0 提供本地离线度量（可关、有界、快照/清空动作、提示展示与审计报告计数），并打包 metrics.js', pkg.files.includes('lib/metrics.js') && hostSource.includes("from './metrics.js'") && ['metricsEnabled', 'createMetricsStore', 'recordHintShown', 'recordAuditGenerated', 'recordReportOpened', "action === 'metrics'", 'metrics.clear()', 'metrics.snapshot()', 'setEnabled(config.metricsEnabled !== false)'].every((token) => hostSource.includes(token)))
 check('Host 1.3.0 度量 jcode 文本字节、summary_only、原生后续对比与证据安全/新鲜度指标（不存代码内容）', ['jcodeBytes', 'jcodeBytesByTool', 'summaryOnlyCalls', 'nativeFollowup', 'resultTextOf', 'argumentFlag'].every((token) => hostSource.includes(token) || (pkg.files.includes('lib/metrics.js') && readText('lib/metrics.js').includes(token))))
-check('Host 1.7.0 接入自适应冷却、高置信提示与结构化度量分面', ['hintAdaptiveCooldown', 'hintCooldownStep', 'hintMaxCooldownTurns'].every((token) => hostSource.includes(token)) && ['hintsByType', 'byTrigger', 'byFacade', 'byReason', 'facadeCalls', 'facadeErrors', 'facadeNoEvidenceCalls'].every((token) => readText('lib/metrics.js').includes(token)) && ['hintsByType', 'byTrigger', 'byFacade', 'byReason', 'facadeNoEvidenceCalls'].every((token) => readText('client.js').includes(token)))
+check('Host 1.8.0 接入自适应冷却、高置信提示与结构化度量分面', ['hintAdaptiveCooldown', 'hintCooldownStep', 'hintMaxCooldownTurns'].every((token) => hostSource.includes(token)) && ['hintsByType', 'byTrigger', 'byFacade', 'byReason', 'facadeCalls', 'facadeErrors', 'facadeNoEvidenceCalls'].every((token) => readText('lib/metrics.js').includes(token)) && ['hintsByType', 'byTrigger', 'byFacade', 'byReason', 'facadeNoEvidenceCalls'].every((token) => readText('client.js').includes(token)))
 check('Host 运行时技能注册同时提供 DSH 必需的正文与 source', /scope\.skills\.register\(\{[^}]*content:\s*skill\.content[^}]*source:\s*['"]runtime['"]/.test(hostSource))
 
 // ---- browser settings card (classic ModuleLoader module, no build step) ----
@@ -183,7 +183,7 @@ for (const locale of ['en', 'zh']) {
     const title = data?.meta?.title
     const description = data?.meta?.description
     check(`locale/${locale}.json 的 meta.title 为 JCodeIndex`, title === 'JCodeIndex')
-    check(`locale/${locale}.json 的 meta.description 说明功能、工具档位与 3.5.0/1.7.0 新契约（project 别名/后缀、changes/precheck、低噪/自适应提示与度量分面）`, typeof description === 'string' && ['Java 21+', 'projectRoot', 'projects', 'GraalVM', 'toolProfile', 'toolLoading', '3.5.0', '1.7.0', 'PROJECT_REQUIRED', 'precheck', 'changes', 'hintAdaptiveCooldown', 'hintsByType', '/v1/refresh', 'next.cursor', 'auto_refresh', 'index_notice', 'reportsDir', 'metricsEnabled', 'hintCooldownTurns', 'summary_only', 'verify', 'negative_claim_safe', 'jcodeBytes', 'nativeFollowup'].every((token) => description.includes(token)) && (locale === 'en' ? ['audit', 'low-noise hints', 'local metrics', 'Bounded'].every((token) => description.includes(token)) : ['审计', '低噪提示', '本地度量', '有界'].every((token) => description.includes(token))) && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
+    check(`locale/${locale}.json 的 meta.description 说明功能、工具档位与 3.6.0/1.8.0 契约（含配置证据、审计原因/分档、路由与否定证据边界）`, typeof description === 'string' && ['Java 21+', 'projectRoot', 'projects', 'GraalVM', 'toolProfile', 'toolLoading', '3.6.0', '1.8.0', 'PROJECT_REQUIRED', 'precheck', 'changes', 'hintAdaptiveCooldown', 'hintsByType', '/v1/refresh', 'next.cursor', 'auto_refresh', 'index_notice', 'reportsDir', 'metricsEnabled', 'hintCooldownTurns', 'summary_only', 'verify', 'negative_claim_safe', 'match_type', 'field_path', 'reason_code', 'review_bucket', 'jcodeBytes', 'nativeFollowup'].every((token) => description.includes(token)) && (locale === 'en' ? ['audit', 'low-noise hints', 'local metrics', 'Bounded'].every((token) => description.includes(token)) : ['审计', '低噪提示', '本地度量', '有界'].every((token) => description.includes(token))) && description.length >= 120 && description.length <= 600, `长度 ${description?.length}`)
   } catch (error) {
     check(`locale/${locale}.json 是合法 JSON`, false, error.message)
   }
@@ -221,7 +221,7 @@ if (skillText) {
     check('SKILL.md 指向完整参考手册 docs/SKILL-REFERENCE.md', body.includes('docs/SKILL-REFERENCE.md'))
     check('SKILL.md 说明 3.1.0 的 auto_refresh/index.refreshing/index_notice 语义', ['auto_refresh', 'index.refreshing', 'index_notice'].every((token) => body.includes(token)))
     check('SKILL.md 说明 3.2.0 / 1.1.0 本地离线度量可关且不存源码，并指向基准报告', ['metricsEnabled', '不存源码', '3 轮', 'docs/benchmark-report.md'].every((token) => body.includes(token)))
-    check('SKILL.md 说明 3.5.0 / 1.7.0 的工作区别名/后缀、changes 与 precheck、按工作区路由、自适应提示，保留 /v1/refresh、brief 省 token 与证据安全', ['核心 3.5.0', '插件 1.7.0', 'PROJECT_REQUIRED', 'precheck', 'changes', '别名', '唯一后缀', 'hintAdaptiveCooldown', 'hintMaxCooldownTurns', 'auto_refresh', '/v1/refresh', 'summary_only', 'counts', 'verify[]', 'index.fresh', 'negative_claim_safe', 'job.status', 'docs/ai-adoption-analysis.md'].every((token) => body.includes(token)))
+    check('SKILL.md 说明 3.6.0 / 1.8.0 的工作区别名/后缀、changes 与 precheck、按工作区路由、自适应提示，并覆盖配置/审计/路由证据与 cursor 投影边界', ['核心 3.6.0', '插件 1.8.0', 'PROJECT_REQUIRED', 'precheck', 'changes', '别名', '唯一后缀', 'hintAdaptiveCooldown', 'hintMaxCooldownTurns', 'auto_refresh', '/v1/refresh', 'summary_only', 'counts', 'verify[]', 'index.fresh', 'negative_claim_safe', 'job.status', 'docs/ai-adoption-analysis.md', 'match_type', 'field_path', 'reason_code', 'reason_label', 'review_bucket', 'min_confidence', 'java_method', 'handler'].every((token) => body.includes(token)))
     check('SKILL.md 不含待办占位符', !/\b(TODO|FIXME|TBD)\b/.test(skillText))
   }
 }
@@ -233,13 +233,13 @@ if (referenceText) {
   check('docs/SKILL-REFERENCE.md 覆盖 3.1.0 自动刷新、CLI 审计、报告 schema、gitignore 与插件 1.0.0 主动能力', ['auto_refresh', 'index_notice', 'report_schema_version=1', 'dead-code|config|half-wired|all', 'reportsDir', 'autoIndex', 'promptGuidance', 'proactiveHints'].every((token) => referenceText.includes(token)))
   check('docs/SKILL-REFERENCE.md 已更新为插件 1.1.0 / 核心 3.2.0 并覆盖本地度量、benchmark 与默认值定稿', ['插件 1.1.0', '核心 3.2.0', '## 二·十', 'metricsEnabled', 'metrics.json', 'benchmark-report.md', 'hintCooldownTurns', '不保存代码内容'].every((token) => referenceText.includes(token)))
   check('docs/SKILL-REFERENCE.md 已更新为插件 1.6.0 / 核心 3.4.2 并覆盖 /v1/refresh、#11/#12、1.5.2 热重载、1.6.0 工作区路由/precheck/自适应提示与度量分面', ['插件 1.6.0', '核心 3.4.2', '## 二·十一', '## 二·十二', '## 二·十三', '## 二·十四', '## 二·十五', '/v1/refresh', '#11', '#12', 'job.status', '等待数据库写锁重试', 'summary_only', 'negative_claim_safe', 'jcodeBytes', 'nativeFollowup', 'verify[]', 'summaryOnlyCalls', 'hintsByType', 'hintAdaptiveCooldown', 'facadeNoEvidenceCalls'].every((token) => referenceText.includes(token)))
-  check('docs/SKILL-REFERENCE.md 已更新为插件 1.7.0 / 核心 3.5.0 并覆盖别名/后缀、changes/precheck、工作区路由、分面度量与自适应退避', ['插件 1.7.0', '核心 3.5.0', '## 二·十六', '别名', '唯一后缀', 'mode:"changes"', 'precheck', 'PROJECT_REQUIRED', 'hintAdaptiveCooldown', 'hintCooldownStep', 'hintsByType', 'byTrigger', 'byFacade', 'byReason', 'facadeErrors', 'facadeNoEvidenceCalls', 'facadeCalls', 'docs/ai-adoption-analysis.md'].every((token) => referenceText.includes(token)))
+  check('docs/SKILL-REFERENCE.md 已更新为插件 1.8.0 / 核心 3.6.0 并覆盖配置/审计/路由证据、否定结论、summary_only 总账与 cursor 投影切换', ['插件 1.8.0', '核心 3.6.0', '## 二·十六', '## 二·十七', '别名', '唯一后缀', 'mode:"changes"', 'precheck', 'PROJECT_REQUIRED', 'hintAdaptiveCooldown', 'hintCooldownStep', 'hintsByType', 'byTrigger', 'byFacade', 'byReason', 'facadeErrors', 'facadeNoEvidenceCalls', 'facadeCalls', 'docs/ai-adoption-analysis.md', 'parent_prefix', 'child_binding', 'field_path', 'value_reads_note', 'environment_reads', 'reason_code', 'reason_label', 'review_priority', 'review_bucket', 'likely_safe_to_delete', 'needs_review', 'probably_still_used', 'invalid_min_confidence', 'dead_code_by_reason', 'uncertain_top_reasons', 'http_method', 'full_path', 'java_method', 'handler_resolved', 'negative_claim_safe', 'evidence_note', 'expanded', 'has_more', 'truncated', 'index_commit_line'].every((token) => referenceText.includes(token)))
 }
 
 // ---- license / changelog / readme ----
 const license = existsSync(join(ROOT, 'LICENSE')) ? readText('LICENSE') : ''
 check('LICENSE 为 MIT 且保留版权行', license.includes('MIT License') && license.includes('Copyright (c) 2026 Lincoln-cn'))
-check('LICENSE 注明内置 3.5.0 jar 的第三方许可来源', license.includes('java-code-indexer-3.5.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.5.0'))
+check('LICENSE 注明内置 3.6.0 jar 的第三方许可来源', license.includes('java-code-indexer-3.6.0.jar') && license.includes('https://github.com/Lincoln-cn/JCodeIndexer/releases/tag/v3.6.0'))
 const changelog = existsSync(join(ROOT, 'CHANGELOG.md')) ? readText('CHANGELOG.md') : ''
 check('CHANGELOG 记录了当前包版本', changelog.includes(pkg.version))
 const resultsPath = 'docs/benchmark-results.json'
@@ -256,15 +256,15 @@ if (benchmark) {
   check('benchmark 结论维持默认值（core+eager、提示冷却 3 轮、SKILL ≤4000）', Array.isArray(benchmark.conclusions) && benchmark.conclusions.length >= 3 && benchmark.simulated_replay?.default_thresholds?.hint_tracker_cooldown_turns === 3 && benchmark.conclusions.some((line) => line.includes('SKILL')) && benchmark.conclusions.some((line) => line.includes('core+eager')) && benchmark.schema_overhead?.core_eager?.schemaBytes > 0)
   if (existsSync(join(ROOT, JAR))) {
     const supportedBytes = readFileSync(join(ROOT, JAR))
-    check('benchmark-results.json 的环境 JAR（SHA-256/字节）与随包 3.5.0 官方 jar 实测一致', benchmark.environment?.jar?.sha256 === createHash('sha256').update(supportedBytes).digest('hex') && benchmark.environment?.jar?.bytes === supportedBytes.length && benchmark.environment?.routing_guidance?.estimated_tokens > 0 && benchmark.environment?.routing_guidance?.estimated_tokens <= 250)
-    check('benchmark-results.json 记录 3.5.0/1.7.0 的 schema、低噪提示分面、回放文本字节、后续原生调用与 summary_only 字段', benchmark.schema_overhead?.core_eager?.schemaBytes === 11551 && benchmark.schema_overhead?.core_eager?.schemaTokenEstimate === 3320 && benchmark.schema_overhead?.full_on_demand?.schemaBytes === 46702 && benchmark.simulated_replay?.core_eager?.totals?.jcodeBytes === 1817 && benchmark.simulated_replay?.core_eager?.totals?.summaryOnlyCalls === 0 && benchmark.simulated_replay?.core_eager?.totals?.nativeFollowup?.grep === 4 && benchmark.simulated_replay?.core_eager?.totals?.hintsShown === 2 && benchmark.simulated_replay?.core_eager?.totals?.hintsConverted === 2 && benchmark.simulated_replay?.core_eager?.totals?.hintsByType?.['unknown:jcode_impact:unknown']?.shown === 1 && benchmark.simulated_replay?.core_eager?.totals?.facadeCalls === 10 && benchmark.simulated_replay?.core_eager?.totals?.facadeNoEvidenceCalls === 2 && benchmark.simulated_replay?.full_on_demand?.totals?.jcodeBytes === 646 && benchmark.simulated_replay?.full_on_demand?.totals?.nativeFollowup?.read === 5 && benchmark.simulated_replay?.full_on_demand?.totals?.hintsShown === 0 && benchmark.environment?.routing_guidance?.estimated_tokens === 208)
+    check('benchmark-results.json 的环境 JAR（SHA-256/字节）与随包 3.6.0 构建产物实测一致', benchmark.environment?.jar?.sha256 === createHash('sha256').update(supportedBytes).digest('hex') && benchmark.environment?.jar?.bytes === supportedBytes.length && benchmark.environment?.routing_guidance?.estimated_tokens > 0 && benchmark.environment?.routing_guidance?.estimated_tokens <= 250)
+    check('benchmark-results.json 记录 3.6.0/1.8.0 的 schema、低噪提示分面、回放文本字节、后续原生调用与 summary_only 字段', benchmark.schema_overhead?.core_eager?.schemaBytes === 13338 && benchmark.schema_overhead?.core_eager?.schemaTokenEstimate === 3827 && benchmark.schema_overhead?.full_on_demand?.schemaBytes === 47102 && benchmark.schema_overhead?.full_on_demand?.schemaTokenEstimate === 13747 && benchmark.simulated_replay?.core_eager?.totals?.jcodeBytes === 1817 && benchmark.simulated_replay?.core_eager?.totals?.summaryOnlyCalls === 0 && benchmark.simulated_replay?.core_eager?.totals?.nativeFollowup?.grep === 4 && benchmark.simulated_replay?.core_eager?.totals?.hintsShown === 2 && benchmark.simulated_replay?.core_eager?.totals?.hintsConverted === 2 && benchmark.simulated_replay?.core_eager?.totals?.hintsByType?.['unknown:jcode_impact:unknown']?.shown === 1 && benchmark.simulated_replay?.core_eager?.totals?.facadeCalls === 10 && benchmark.simulated_replay?.core_eager?.totals?.facadeNoEvidenceCalls === 2 && benchmark.simulated_replay?.full_on_demand?.totals?.jcodeBytes === 646 && benchmark.simulated_replay?.full_on_demand?.totals?.nativeFollowup?.read === 5 && benchmark.simulated_replay?.full_on_demand?.totals?.hintsShown === 0 && benchmark.environment?.routing_guidance?.estimated_tokens === 208)
   }
 }
 const reportPath = 'docs/benchmark-report.md'
 if (existsSync(join(ROOT, reportPath))) {
   const report = readText(reportPath)
   check('docs/benchmark-report.md 记录方法、模拟口径、未测项、默认值定稿与复现命令', ['core+eager', 'full+on-demand', '模拟', '未测', '不编造', 'hintCooldownTurns=3', '≤4000', 'benchmark-results.json', 'scripts/benchmark/run.mjs'].every((token) => report.includes(token)))
-  check('docs/benchmark-report.md 已按 3.5.0 / 插件 1.7.0 口径重测、记录官方 3.5.0 资产哈希、低噪提示分面并写明默认值依据', ['插件 1.7.0', '内置 JCodeIndex 3.5.0', 'java-code-indexer-3.5.0.jar', '25,731,216', '1bd55914e80ce7a1ce2bfc76edad0b8c1082f979c48f621372ebc6c5d9d19961', '11,551', '3,320', '1/4.04', '208 tokens', '1,817', '646', 'summaryOnlyCalls', 'negative_claim_safe', 'hintsShown', 'hintsConverted', 'hintsByType', 'facadeCalls', 'facadeNoEvidenceCalls', '未测'].every((token) => report.includes(token)))
+  check('docs/benchmark-report.md 已按 3.6.0 / 插件 1.8.0 口径重测、记录 3.6.0 构建产物哈希、schema 重测数字、证据边界并写明默认值依据', ['插件 1.8.0', '内置 JCodeIndex 3.6.0', 'java-code-indexer-3.6.0.jar', '25,742,137', '7578e5b8929546097119009141dc7546df30cb7a46699e14a9245265970129c2', '13,338', '3,827', '47,102', '13,747', '1/3.53', '208 tokens', '1,817', '646', 'summaryOnlyCalls', 'negative_claim_safe', 'hintsShown', 'hintsConverted', 'hintsByType', 'facadeCalls', 'facadeNoEvidenceCalls', '未测'].every((token) => report.includes(token)))
 }
 const DOC_SCREENSHOTS = ['overview.png', 'settings.png', 'workspace-menu.png']
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -278,10 +278,10 @@ for (const readme of ['README.md', 'README.zh.md']) {
   if (existsSync(join(ROOT, readme))) {
     const text = readText(readme)
     check(`${readme} 保持精简（3–12 KB），避免把逐版契约堆回首页`, text.length >= 3000 && text.length <= 12000, `实际 ${text.length} 字符`)
-    check(`${readme} 覆盖安装、快速开始、核心 3.5.0、core/full 档位与 brief 信封`, ['dsh-jcodeindex', pkg.version, '3.5.0', 'Java 21', 'projectRoot', 'projects', 'runtimeMode', 'toolProfile', 'toolLoading', 'jcode_index', 'jcode_impact', 'next.cursor', 'verbose', 'mcp__jcodeindex__load_tools', 'detect_dead_code', 'CHANGELOG.md', 'skills/jcodeindex/SKILL.md', 'docs/SKILL-REFERENCE.md'].every((token) => text.includes(token)))
+    check(`${readme} 覆盖安装、快速开始、核心 3.6.0、core/full 档位与 brief 信封`, ['dsh-jcodeindex', pkg.version, '3.6.0', 'Java 21', 'projectRoot', 'projects', 'runtimeMode', 'toolProfile', 'toolLoading', 'jcode_index', 'jcode_impact', 'next.cursor', 'verbose', 'mcp__jcodeindex__load_tools', 'detect_dead_code', 'CHANGELOG.md', 'skills/jcodeindex/SKILL.md', 'docs/SKILL-REFERENCE.md'].every((token) => text.includes(token)))
     check(`${readme} 说明 1.0.0 的自动刷新、主动引导/提示、一键审计与报告路径/新配置`, ['3.2.0', 'auto_refresh', 'index_notice', 'autoIndex', 'proactiveHints', 'promptGuidance', 'reportsDir', 'audit', 'dead-code', 'half-wired', '.jindexer/reports', 'gitignore'].every((token) => text.includes(token)))
     check(`${readme} 说明 1.1.0 的本地离线度量（可关/有界/不存源码）、10 任务 benchmark 与默认值定稿/未测声明`, ['metricsEnabled', 'metrics.json', '200', 'benchmark', 'docs/benchmark-report.md', 'hintCooldownTurns', 'eager', ...(readme === 'README.md' ? ['within 3 turns', 'calls (core and full)', 'not measured', 'never source'] : ['3 轮', 'core facade 与 full', '未测', '不存源码'])].every((token) => text.includes(token)))
-    check(`${readme} 说明当前 ${pkg.version} / 核心 3.5.0 的别名/唯一后缀、changes/precheck、按工作区别名路由、自适应冷却与度量分面，并保留刷新策略/brief 证据安全`, [pkg.version, '3.5.0', 'PROJECT_REQUIRED', 'precheck', 'changes', ...(readme === 'README.md' ? ['aliases', 'unique relative suffix'] : ['别名', '唯一后缀']), 'hintCooldownStep', 'hintMaxCooldownTurns', 'hintsByType', 'byFacade', '/v1/refresh', '3.2.0', 'summary_only', 'verify', 'negative_claim_safe', 'counts', 'jcodeBytes', 'nativeFollowup', 'facadeErrors', 'facadeNoEvidenceCalls'].every((token) => text.includes(token)))
+    check(`${readme} 说明当前 ${pkg.version} / 核心 3.6.0 的别名/唯一后缀、changes/precheck、路由与冷却、度量分面及配置/审计/路由证据契约`, [pkg.version, '3.6.0', 'PROJECT_REQUIRED', 'precheck', 'changes', ...(readme === 'README.md' ? ['aliases', 'unique relative suffix'] : ['别名', '唯一后缀']), 'hintCooldownStep', 'hintMaxCooldownTurns', 'hintsByType', 'byFacade', '/v1/refresh', '3.2.0', 'summary_only', 'verify', 'negative_claim_safe', 'counts', 'match_type', 'field_path', 'reason_code', 'reason_label', 'review_bucket', 'min_confidence', 'java_method', 'handler', 'jcodeBytes', 'nativeFollowup', 'facadeErrors', 'facadeNoEvidenceCalls'].every((token) => text.includes(token)))
     const localImages = [...text.matchAll(/!\[[^\]]*\]\((docs\/screenshots\/[^)]+)\)/g)].map((match) => match[1])
     check(`${readme} 引用全部三张脱敏截图且所有相对图片均存在`, DOC_SCREENSHOTS.every((name) => localImages.includes(`docs/screenshots/${name}`)) && localImages.every((relative) => existsSync(join(ROOT, relative))))
   }
@@ -292,4 +292,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置官方核心 3.5.0；原生下载仍锁定已验证的 3.2.0，覆盖 win32-x64 / linux-x64 / darwin-arm64 三平台）`)
+console.log(`✓ 插件包检查通过：${passed} 项全部通过（${pkg.name}@${pkg.version}，打包 ${packed.size} 个文件，内置核心 3.6.0；原生下载仍锁定已验证的 3.2.0，覆盖 win32-x64 / linux-x64 / darwin-arm64 三平台）`)

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "experiment": "M3 core+eager vs full+on-demand（离线可复现；非真实模型评测）",
-  "generated_at": "2026-12-26T03:34:12.696Z",
+  "generated_at": "2026-12-26T06:41:16.075Z",
   "environment": {
     "node": "v24.11.1",
     "java": {
@@ -9,9 +9,9 @@
       "source": "JAVA_HOME"
     },
     "jar": {
-      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.5.0.jar",
-      "bytes": 25731216,
-      "sha256": "1bd55914e80ce7a1ce2bfc76edad0b8c1082f979c48f621372ebc6c5d9d19961"
+      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.6.0.jar",
+      "bytes": 25742137,
+      "sha256": "7578e5b8929546097119009141dc7546df30cb7a46699e14a9245265970129c2"
     },
     "routing_guidance": {
       "section": "dsh-jcodeindex-routing",
@@ -23,29 +23,29 @@
     "method": "真实 bundled JAR 启动 MCP 后 tools/list，统计当前返回的工具定义",
     "core_eager": {
       "toolCount": 6,
-      "schemaBytes": 11551,
-      "schemaTokenEstimate": 3320,
+      "schemaBytes": 13338,
+      "schemaTokenEstimate": 3827,
       "tokenEstimator": "lib/proactive.js estimateTokens (heuristic, not a real tokenizer)",
       "tools": [
         {
           "name": "jcode_impact",
-          "bytes": 2887
+          "bytes": 3118
         },
         {
           "name": "jcode_routes",
-          "bytes": 1663
+          "bytes": 1894
         },
         {
           "name": "jcode_beans",
-          "bytes": 2170
+          "bytes": 2401
         },
         {
           "name": "jcode_config",
-          "bytes": 1933
+          "bytes": 2164
         },
         {
           "name": "jcode_audit",
-          "bytes": 2060
+          "bytes": 2923
         },
         {
           "name": "jcode_index",
@@ -55,8 +55,8 @@
     },
     "full_on_demand": {
       "toolCount": 32,
-      "schemaBytes": 46702,
-      "schemaTokenEstimate": 13636,
+      "schemaBytes": 47102,
+      "schemaTokenEstimate": 13747,
       "tokenEstimator": "lib/proactive.js estimateTokens (heuristic, not a real tokenizer)",
       "tools": [
         {
@@ -161,7 +161,7 @@
         },
         {
           "name": "detect_dead_code",
-          "bytes": 4404
+          "bytes": 4804
         },
         {
           "name": "find_circular_deps",
