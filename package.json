@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "1.10.0",
-  "description": "JCodeIndex 3.8.0 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.10.0 bundles core 3.8.0 with jcode_impact mode=tests: from a name, files[] or a git diff, follow bounded call paths to JUnit 4/5 test methods with selector, direct/transitive bucket and path evidence; weak_candidates (name_only_path/name_pattern) stay out of strong tests; suggested_commands are never executed; breaking: old tests params and related_tests removed. Keeps paths multi-hop chains, precheck/changes, core/full profiles, workspace routing, auto-refresh and bounded local metrics.",
+  "version": "1.11.0",
+  "description": "JCodeIndex 3.8.1 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.11.0 bundles core 3.8.1 with jcode_impact mode=tests: from a name, files[] or a git diff, follow bounded call paths to JUnit 4/5 test methods with selector, direct/transitive bucket and path evidence; weak_candidates (name_only_path/name_pattern) stay out of strong tests; suggested_commands are never executed; breaking: old tests params and related_tests removed. 3.8.1 fixes: next is a {cursor} object again, summary_only never points at withheld detail, counts/report expose changes_analyzed on max_changes truncation, lifecycle methods strongly cover their test classes, and @Nested tests use runnable Outer$Inner names with enclosing-field call resolution (index format 5).",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -24,7 +24,7 @@
     "docs/SKILL-REFERENCE.md",
     "docs/benchmark-report.md",
     "docs/benchmark-results.json",
-    "vendor/java-code-indexer-3.8.0.jar",
+    "vendor/java-code-indexer-3.8.1.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",

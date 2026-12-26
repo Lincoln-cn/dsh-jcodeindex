@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.11.0 — 2026-12-26
+
+- **升级内置核心到 JCodeIndex 3.8.1**（`vendor/java-code-indexer-3.8.1.jar`）：由核心仓库 3.8.1 源码经离线 `mvn -o package` 构建，字节数 `25,815,558`，SHA-256 `76115b84ae493c57374ee336889354cad9609013922f352a6900c47896f537d2`，`--version` 输出 `java-code-indexer v3.8.1`。旧 3.8.0 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式升至 5、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。3.8.1 为 3.8.0 的缺陷修复版，修复 #38–#42。
+- **修复 `jcode_impact` 的 `next` 形状（核心 3.8.1，issue #38）**：`mode:"tests"` 与 `mode:"paths"` 的 `next` 由裸字符串改为 `{ "cursor": "..." }` 对象（与 `references`/`implementations`/`config` 等 facade 一致），`next:null` 不变；游标编码与解码保持原样，`next.cursor` 原样回传即可翻页。
+- **修复 `summary_only` 摘要文案引用未返回字段（核心 3.8.1，issue #42）**：`jcode_impact(mode:"tests")` 在 `summary_only:true` 且结果截断时不再提示“请查看 risks 与 report”；摘要模式改为“预计建议命令 N 条（摘要模式不返回，去掉 summary_only 后查看 suggested_commands；仅建议，未执行）”，并提示“请查看 risks；去掉 summary_only 后可查看 report 与 tests 明细”。`mode:"paths"` 的摘要不再声称“本页返回 N 条”，与 3.7.1 的摘要口径一致。
+- **修复 `max_changes` 截断时把“已分析”写成“命中总数”（核心 3.8.1，issue #40）**：`counts` 与 `report` 新增 `changes_analyzed`（实际分析的变更符号数）；`answer` 区分“命中 N 个变更符号”与“受 max_changes=K 上限仅分析前 K 个（方法 a、字段 b、类 c），其余 R 个未纳入本次测试选择（提高 max_changes，上限 50，可纳入剩余变更）”。`counts.covered_changes + weak_only_changes + uncovered_changes === changes_analyzed`；非摘要 `changes[]` 长度等于 `changes_analyzed`；`changes_total` 仍为发现总数。`max_changes` 参数说明同步为“最多分析的变更符号数”。
+- **修复生命周期方法被误判为 `no_test_found`（核心 3.8.1，issue #41）**：改动方法本身带 `@BeforeEach` / `@AfterEach` / `@BeforeAll` / `@AfterAll` / `@Before` / `@After` / `@BeforeClass` / `@AfterClass` 时，会以 `direct` / `exact`、`reason` = `lifecycle:@BeforeEach com.example.FooTest.setUp (...) → test com.example.FooTest.testX (...)` 覆盖同一测试类（含 `Outer$Inner` 嵌套类与子类）的全部 JUnit `@Test` 类方法，计入 `tests[]` 强测试并使改动状态为 `covered`、`suggested_commands[]` 非空；不再退化为弱候选。仅匹配“被改方法自身带生命周期注解”的情形；字段/类级改动仍不进调用图，也不能据此跳过测试。
+- **修复 `@Nested` 测试类名与外部类字段解析（核心 3.8.1，issue #39）**：嵌套类符号的限定名改为可运行二进制名 `pkg.Outer$Inner`（含嵌套枚举/记录），`test_class` 与 `selector` 因此可被 `-Dtest=Outer$Inner#method` 直接运行；调用图字段解析沿 `Outer$Inner → Outer` 外层链查找字段声明（`controller.getConfiguration()` 等），使外部类 `@InjectMocks` 字段调用成为 `inferred` 强覆盖边。索引格式版本由 4 升至 5，旧索引需重建（插件会自动刷新）；顶层类命名不变。
+- **插件适配与文档**：版本/UA/内置 JAR/客户端占位/License/基准脚本/基准结果/测试期望升至 1.11.0 + 3.8.1；README/README.zh.md 更新 3.8.1 亮点与测试数（11,998 / 9,881 字符）、locale（en 593 / zh 596 字符，均 ≤600）、SKILL（3,995 字符）、完整参考手册新增二·二十一节、门禁更新 JAR 哈希/字节、3.8.1/1.11.0 token 与 schema 数字断言。插件工具档位、原生/Java 回退、离线且不存源码的有界本地度量、提示冷却与默认值均不变。
+- **验证**：核心离线全量测试 772 个通过（0 failures/errors，含 `ImpactTestsFacadeTest` 7 个与 `ImpactPathsFacadeTest` 7 个）；插件 `npm test` 141/141 通过，`node scripts/check-package.mjs` 161 项全部通过（打包 23 个文件），真实内置核心 3.8.1 进程 `node scripts/smoke.mjs` 全部通过；`node scripts/benchmark/run.mjs --out docs/benchmark-results.json` 已用最终 3.8.1 JAR 重测（core schema 15,883 字节 / 4,595 tokens、`jcode_impact` 单项 5,663 字节、full 47,102 / 13,747、回放数字不变）。真实模型采用率与 `tests` 对模型行为的收益未测。
+
 ## 1.10.0 — 2026-12-26
 
 - **升级内置核心到 JCodeIndex 3.8.0**（`vendor/java-code-indexer-3.8.0.jar`）：由核心仓库 3.8.0 源码经离线 `mvn -o package` 构建，字节数 `25,812,416`，SHA-256 `b99d1a9971cdd9a067df005fe86de7062b689fd7fb5a04a4ff87285e64c8b015`，`--version` 输出 `java-code-indexer v3.8.0`。旧 3.7.1 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。

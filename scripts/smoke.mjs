@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.10.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.11.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.8.0', 'serverInfo.version 应为随包核心 3.8.0')
+    assert.equal(result.serverInfo.version, '3.8.1', 'serverInfo.version 应为随包核心 3.8.1')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.8.0', 'health.version 应为随包核心 3.8.0')
+    assert.equal(health.version, '3.8.1', 'health.version 应为随包核心 3.8.1')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -476,7 +476,8 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     assert.ok((status.symbols ?? 0) > 0, `index_status.symbols 应大于 0：${clip(JSON.stringify(status))}`)
     assert.ok((status.files ?? 0) >= 3, `index_status.files 应至少包含 3 个 Java 文件：${status.files}`)
     assert.equal(status.state, 'fresh')
-    assert.equal(status.index_format_version, '4')
+    // 3.8.1 起成员嵌套类符号改为 JVM 二进制名 Outer$Inner，索引格式常量由 4 升到 5；旧格式索引需重建。
+    assert.equal(status.index_format_version, '5')
     // 2.6.3 项目条目新增的 AST 用法证据元数据。
     assert.equal(String(status.ast_usage_version), '1', `ast_usage_version=${status.ast_usage_version}`)
     assert.equal(String(status.ast_usage_expected_version), '1', `ast_usage_expected_version=${status.ast_usage_expected_version}`)
@@ -1038,10 +1039,10 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
     const ready = await callTool(client, 'jcode_index', {}, REQUEST_TIMEOUT_MS, true)
     assert.equal(ready.index.state, 'fresh', `重建后 brief.index.state 应为 fresh：${ready.index?.state}`)
     assert.equal(ready.report.state, 'fresh', `重建后 brief.report.state 应为 fresh：${ready.report?.state}`)
-    assert.equal(String(ready.report.index_format_version), '4', `索引格式应仍为 4：${ready.report.index_format_version}`)
+    assert.equal(String(ready.report.index_format_version), '5', `索引格式应为 5：${ready.report.index_format_version}`)
     assert.equal(ready.report.ast_usage_complete, true, `重建后 AST 证据应完整：${ready.report.ast_usage_complete}`)
     assert.ok(Number(ready.report.symbols) > 0, `重建后 symbols 应 > 0：${ready.report.symbols}`)
-    console.log(`✓ core 档 jcode_index 通过：空索引 → reindex 任务 ${clip(jobId, 12)} succeeded → fresh/format 4/AST 完整；brief.answer=${clip(ready.answer, 72)}`)
+    console.log(`✓ core 档 jcode_index 通过：空索引 → reindex 任务 ${clip(jobId, 12)} succeeded → fresh/format 5/AST 完整；brief.answer=${clip(ready.answer, 72)}`)
 
     // jcode_impact：2 条引用，limit:1 时 next.cursor 原样回传取下一页；末页 next=null 且 answer 不再提示继续。
     const page1 = await callTool(client, 'jcode_impact', { name: 'find', limit: 1 })
@@ -1382,7 +1383,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.10.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.11.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1553,7 +1554,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.8.0 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.8.1 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1
