@@ -5,132 +5,144 @@
 
 [English](README.md) · [简体中文](README.zh.md)
 
-**Java/Spring code intelligence for DeepSeek Harness (DSH).** Query symbols, routes, beans, config or tests locally in the **Code Index** panel.
+**Java/Spring code intelligence for DeepSeek Harness (DSH).** Bundles JCodeIndex 3.6.1 core and a local MCP server: query symbols, routes, beans, config and change impact with evidence, and manage indexes and local metrics in the **Code Index** panel.
 
 ![Code Index overview in DSH](docs/screenshots/overview.png)
 
-## What you get
+*Real DSH window: a background rebuild is running. Session and workspace identifiers are mosaicked.*
 
-- **Navigate and audit code, not just text.** Definitions, references, routes, bean wiring, config, tests and evidence-based dead-code candidates.
-- **Usable, useful, worth calling.** A concise Java routing rule carries the current workspace's alias and entry points; hints are high-confidence and adaptive. **JCodeIndex 3.6.0 + plugin 1.8.0** accept an alias, workspace root or unique relative suffix; `jcode_impact(mode:"changes", summary_only:true)` starts from git edits.
-- **Cheap by default, deep on demand.** Eager `core` exposes 6 facades (`jcode_impact`, `jcode_routes`, `jcode_beans`, `jcode_config`, `jcode_audit`, `jcode_index`) returning brief `answer`/`evidence[]`/`next.cursor`; `summary_only:true` gives counts + verify; `toolProfile:"full"` gives 32/34 raw tools.
-- **See and improve adoption.** The **Code Index** panel shows freshness, storage and local metrics; hint breakdowns expose ineffective prompts.
-- **Local by default.** Indexing, queries and metrics run on this machine. Disable metrics any time; they never store source, paths, queries or arguments.
+## Why use it
+
+- **Beyond grep**: references, implementations, routes → handlers, bean wiring, config → read sites, related tests and impact — with `file:line`, `verify` and `negative_claim_safe` boundaries.
+- **Start from your edits**: `jcode_impact(mode:"changes", summary_only:true)` reads current git changes; `precheck` reviews before editing.
+- **Local by default**: indexing, queries and metrics stay here; metrics can be disabled and are **never source**, project names, paths, queries or arguments.
 
 ## Requirements
 
 | | |
 | --- | --- |
-| **DSH** | Desktop `0.3.0-rc.4` or newer |
-| **Java** | Java 21+ (bundled JCodeIndex 3.6.0 core). Set `javaPath` if your default JDK is older. |
-| **OS** | Windows verified; other desktops unverified. |
+| **DSH** | Desktop `0.3.0-rc.4` or newer (`engines.dsh`) |
+| **Java** | Java 21+ for the bundled JCodeIndex 3.6.1 core; set `javaPath` if the default JDK is older. |
+| **OS** | Windows verified; other DSH desktops are not yet end-to-end verified. |
 
-A native GraalVM executable is optional via `nativePath`. Managed downloads stay at official 3.2.0 while the bundled core is 3.6.0.
+Optional GraalVM via `nativePath`; managed native downloads stay at official 3.2.0, while the bundled core is 3.6.1.
 
 ## Install
 
-1. Install **JCodeIndex** from the DSH marketplace if listed, or from [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases).
-2. After an update, press DSH's top-right refresh button if the UI looks stale; conversations persist.
+1. Install from the DSH marketplace search (**JCodeIndex**; subject to listing) or [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases).
+2. If the UI looks old after updating, press DSH's top-right refresh once; running sessions persist.
+
+Version **1.8.1** bundles `java-code-indexer-3.6.1`; see [CHANGELOG.md](CHANGELOG.md) for changes and verification.
 
 ## Quick start
 
 1. Open **Code Index** in the DSH sidebar.
-2. Click **Add workspace**, or right-click a workspace and choose **Use JCodeIndex index**.
-3. Wait for **Ready**; rebuilds keep running in background.
-4. Ask the assistant in natural language:
+2. Click **Add workspace**, or right-click a workspace → **Use JCodeIndex index**.
+3. Wait for **Ready**; rebuilds keep running when you leave.
+4. Ask in natural language, for example:
 
 > Trace callers of `OrderService.createOrder` and what breaks if its signature changes.
 
 > I just edited these files. Show the changed symbols and what this uncommitted diff may affect.
 
-> Audit unused public methods and half-wired components with production/test/framework evidence. Which config keys are unbound, or bound but unread?
+> Audit unused public methods and half-wired components with production/test/framework evidence. Which config keys are unbound or unread?
 
 ![Workspace context menu](docs/screenshots/workspace-menu.png)
 
+*Right-click a workspace to hand it to JCodeIndex; background content is mosaicked.*
+
+The bundled [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md) is a facade-selection guide under 4000 characters; the full playbook is in [docs/SKILL-REFERENCE.md](docs/SKILL-REFERENCE.md).
+
 ### Tool profiles: core (default) or full
 
-| `toolProfile` | Tool loading when `toolLoading` is omitted | Tools exposed |
+| `toolProfile` | When `toolLoading` is omitted | Tools exposed |
 | --- | --- | --- |
-| `core` (default) | `eager`: directly callable, no `load_tools` step | 6 facades: `jcode_impact`, `jcode_routes`, `jcode_beans`, `jcode_config`, `jcode_audit`, `jcode_index` |
-| `full` | `on-demand`: preload with `mcp__jcodeindex__load_tools`, or set `toolLoading: "eager"` | all 32 single-project tools, 34 with multi-project routing |
+| `core` (default) | `eager`: directly callable | 6 task facades: `jcode_impact`, `jcode_routes`, `jcode_beans`, `jcode_config`, `jcode_audit`, `jcode_index` |
+| `full` | on-demand: preload with `mcp__jcodeindex__load_tools`, or set `toolLoading:"eager"` | all underlying tools: 32 single-project, 34 with multi-project routing |
 
-Core briefs return `answer`, `evidence[]` (≤5 `file:line`), `verify[]`, `next.cursor`, `index`, `truncated` and `report`. `summary_only:true` returns `counts`+`verify`+`answer`; `jcode_index` passes through. Reuse `next.cursor` unchanged; `verbose:true`/`detail:"full"` adds flat fields.
+A `core` brief returns `answer`, `evidence[]` (≤5 `file:line`), `verify[]`, `next.cursor`, `index`, `truncated` and `report`; default 5 items / 12 KB. `summary_only:true` returns only `answer`, `counts`, `verify` and `next`/`index`; `jcode_index` passes through; `verbose:true`/`detail:"full"` gives full fields.
 
-### Workspace-ready impact, changes and evidence (1.7.0–1.8.0)
+## What works now (JCodeIndex 3.6.1 + plugin 1.8.1)
 
-`project` matches aliases, normalized roots, then a unique relative suffix or directory name. Missing/ambiguous multi-project names are rejected (`PROJECT_REQUIRED` with candidates), never guessed; single-project callers may omit it.
+### Evidence first: config, audit and routes
 
-- `mode:"changes"` (`base`/`since`, default `HEAD`) reads tracked edits plus untracked non-ignored files: at most 6 changed symbols (`limit` ≤20) across ≤50 source files. Empty, resource-only, stale, unindexed and truncated cases become risks or next steps.
-- `mode:"precheck", name:"…"` aggregates direct references, implementations, related tests, `risks[]`, `verify[]` and `next_steps[]` before an edit.
+- `jcode_config(mode:"trace")` keeps matched bindings in brief `evidence[]` with `match_type` (`exact`/`parent_prefix`/`child_binding`) and full `field_path` where a field owns it. `value_reads:0` means no statically resolvable `@Value` read site, not an unused field.
+- `jcode_audit` candidates carry `reason_code`, `reason_label`, `review_priority`, `review_bucket` (`likely_safe_to_delete`/`needs_review`/`probably_still_used`) and `confidence_reason`; summaries add reason counts; filter via `min_confidence` (`medium`/`high`) and `reason`. Candidates, `uncertain[]` and framework uses need verification.
+- `jcode_routes` evidence: `http_method`, `full_path`, `java_method`, `handler`, `controller`, `signature`, `parameters`, `return_type`. Zero-hit answers state `negative_claim_safe` and its basis; only a `fresh` index with complete AST usage evidence supports static negatives.
+- **Omission describes itself**: brief `evidence[]` caps at 5; more listable items add `evidence_truncated:true`, `evidence_total`, `evidence_omitted` and `evidence_note`; `verbose:true`/`detail:"full"` returns all. `truncated` means page/byte truncation only.
+- **Cursors follow real matches**: `summary_only` `counts` separate matches from returned (`returned:0`, `expanded:false`, `detail_omitted:true`); brief and `summary_only` share `next.cursor`. Zero-hit audits return `next:null`, `truncated:false`, `counts.has_more:false`; `framework_usage[]` yields no cursor.
 
-Both modes are static leads, not runtime proof; `index.fresh`/`index.negative_claim_safe` bound negative conclusions. A 1–8-file stale index may wait 3 seconds on first query; otherwise `index.refreshing`/`index_notice` + `job_id` return. Self-heal uses `/v1/refresh`; **Rebuild index** forces a full rebuild.
+### Start from your workspace and current changes
 
-### Evidence-first config, audit and routes (1.8.0)
+- `jcode_impact(mode:"changes")` (`base`/`since` default `HEAD`): tracked uncommitted edits and untracked non-ignored files; at most 6 changed symbols (limit ≤ 20) across ≤ 50 source files, reusing the precheck summary. Empty, stale, unindexed or truncated cases become risks or next steps — never "no impact".
+- `jcode_impact(mode:"precheck", name:"…")`: direct references, implementations, related tests, `risks[]`, `verify[]` and `next_steps[]` in one summary.
+- `project`: configured aliases, normalized roots, then a unique relative suffix or path; ambiguity is rejected with candidates. Multi-project calls without it return `PROJECT_REQUIRED`.
+- `summary_only:true` stays compact; `index.fresh`/`index.negative_claim_safe` bound negatives. Both modes are static leads, not runtime proof.
 
-- `jcode_config(mode:"trace")` keeps matched bindings in brief `evidence[]`, with `match_type` (`exact`, `parent_prefix`, `child_binding`), `field_path` when owned by a field, and notes when `value_reads:0`: unproven reads do not mean the field is dead.
-- `jcode_audit` adds `reason_code`, `reason_label`, `review_bucket` and reason distributions; filter with `min_confidence` or `reason`. Candidates, `uncertain[]` and framework uses still need verification.
-- `jcode_routes` evidence includes `http_method`, `full_path` and `java_method`、`handler`. Zero-hit answers explain `negative_claim_safe`; `summary_only` counts separate total matches from returned items; cursors survive `verbose` projection changes.
+### Workspace routing and low-noise hints
 
-### Routing, low-noise hints and adaptive cooldown
+For Java/Spring tasks the injected routing rule (≤250 tokens) names the `project` alias: structure → facade, current edits → `changes`, review → `precheck`, single-point lookups → native.
 
-The injected ≤250-token Java routing rule names the current workspace's `project` and when to start with a facade: structural questions, current edits (`changes`), planning/review (`precheck`). Single-point lookups stay native.
+Native hints fire only on high-confidence signals in tracked Java projects (routes, bindings, bean injection, implementations, cross-file symbols; ≥2 production grep hits). Each carries `project` and a `summary_only:true` next step; tool results are never rewritten. `hintCooldownTurns` defaults to 3; `hintAdaptiveCooldown` (`true`) adds `hintCooldownStep` (0–10, default 1) per unconverted window up to `hintMaxCooldownTurns` (0 = 4× base, or 1–200), reset on conversion or facade use.
 
-Post-tool hints fire only on high-confidence structural signals in tracked Java projects (routes, bindings, beans, implementations, cross-file symbols; grep needs ≥2 production hits). Each carries the project and a `summary_only:true` call. Cooldown starts at `hintCooldownTurns` (3); with `hintAdaptiveCooldown:true`, each unconverted window adds `hintCooldownStep` (0–10, default 1) up to `hintMaxCooldownTurns` (0 = 4× base, or 1–200); conversion or explicit facade use resets it. Hints never rewrite results.
+### Auto refresh and background jobs
+
+`auto_refresh` (default `true`) lets the core refresh single-flight in the background when a query hits a stale/empty/legacy index; responses still return with `index.refreshing:true` and `index_notice` (`job_id`). First queries on 1–8-file increments wait ≤3 s, then return non-blocking; stale results are not current facts. Self-heal calls `/v1/refresh`; **Rebuild index** forces a full rebuild.
+
+`autoIndex` warm-up, `promptGuidance` routing and `proactiveHints` default on. One-click audits (`dead-code`, `half-wired`, `config`, `all`) run the core `audit` CLI (underlying `detect_dead_code`) and write MD/JSON to `reportsDir` (default `.jindexer/reports`, added to `.gitignore`). Jobs show real phases and survive leaving the panel.
 
 ### Local adoption metrics
 
-Metrics stay local (`metricsEnabled`, default on): ≤200 hashed-key sessions in `DSH_HOME/jcodeindex/metrics.json`; counters, tool names, categories and timestamps only — never source, path, query or argument. It tracks calls (core and full)/bytes (`jcodeBytes`, returned text bytes), `summary_only`, native `grep`/`read`, evidence → same-file `read` adoption within 3 turns, and `nativeFollowup` within 3 turns. Version 1.7.0 added `hintsByType`, `byTrigger`/`byFacade`/`byReason`, `facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`; 1.8.0 inherits them. **Code Index** has **Projects & index** and **AI adoption** views with offline JSON export. `metricsEnabled:false` stops collection and writing.
+Local only (`metricsEnabled`, default on): ≤200 hashed-session keys in `DSH_HOME/jcodeindex/metrics.json` store counters, tool names, categories and timestamps — **never source**, project, path, query or argument. Tracks calls (core and full), `jcodeBytes` (returned text bytes, not exact tokenizer count), `summary_only`, native `grep`/`read`, `nativeFollowup` (follow-ups within 3 turns), evidence → same-file `read` adoption within 3 turns, and audit reports. Facets: `hintsByType`, `byFacade`, `facadeErrors`, `facadeNoEvidenceCalls`. **Code Index** renders `—` for unknown values and exports JSON offline; `metricsEnabled:false` stops collection and writing.
 
-### Token-saving routing and evidence safety
-
-Core briefs default to 5 items / 12 KB. Call a facade first (brief or `summary_only:true`), then drill down with `limit`/`max_result_bytes`/`detail:"full"`. Do not repeat `grep`/`read` on returned evidence; run `verify[]` only when stale, zero or insufficient. When `index.fresh` or `index.negative_claim_safe` is false, zero results and "unused" are unreliable. One-click `dead-code`, `half-wired`, `config` and `all` audits write MD/JSON reports to `.jindexer/reports` (`reportsDir`, added to `.gitignore`).
-
-`node scripts/benchmark/run.mjs` compares `core+eager` vs `full+on-demand` offline on 10 fixed tasks (real MCP schema bytes, scripted plan and replay). Real-model success and real adoption are **not measured**; see [docs/benchmark-report.md](docs/benchmark-report.md).
+`node scripts/benchmark/run.mjs` compares `core+eager` vs `full+on-demand` offline on 10 fixed tasks (real MCP schema sizes, scripted call plan, fixed-event replay). Real-model success and real-user adoption are **not measured**; see [docs/benchmark-report.md](docs/benchmark-report.md).
 
 ## Configuration
 
-Open **DSH → Plugins → JCodeIndex** to configure projects, runtime, tool loading and advanced options.
+Open **DSH → Plugins → JCodeIndex**; the settings card covers projects, runtime, tool loading and advanced options.
 
 ![JCodeIndex settings card](docs/screenshots/settings.png)
 
+*Multi-project and on-demand loading options; project names and paths are mosaicked.*
+
 | Field | Purpose |
 | --- | --- |
-| `projectRoot` | Single project root. The index lives in its `.jindexer/` directory. |
-| `projects` | List of `{ name, root }` projects; when non-empty it takes precedence over `projectRoot`. |
-| `runtimeMode` | `auto` (default), `java`, or `native`. Auto prefers Java 21+ then native. |
-| `javaPath` / `nativePath` | Preferred Java executable or existing native executable, when needed. |
-| `toolProfile` | `core` (default): 6 task facades. `full`: all underlying tools. Custom jars should be `3.6.x`-compatible. |
-| `toolLoading` | `on-demand` or `eager`; omit to follow the profile default (`core` → `eager`, `full` → `on-demand`). |
-| `jarPath` | Optional override for the bundled JCodeIndex core. Usually leave empty. |
-| `metricsEnabled` | Default `true`: bounded local counters; `false` stops collection and writes. |
-| `auto_refresh` | Core-side refresh setting (default `true`); `/v1/refresh` decides incremental/full, single-flight and cooldown. `index_notice` reports deferred work. |
-| `autoIndex` / `promptGuidance` / `proactiveHints` | Default `true`: warm-up, workspace routing and high-confidence hints. Cooldown: `hintCooldownTurns` (3), `hintAdaptiveCooldown` (`true`), `hintCooldownStep` (1), `hintMaxCooldownTurns` (0 = 4× base). |
-| `reportsDir` | Report directory relative to the project root; defaults to `.jindexer/reports`. |
+| `projectRoot` | Project root; index in its `.jindexer/`. |
+| `projects` | `{ name, root }` list; overrides `projectRoot`. |
+| `runtimeMode` | `auto` (default), `java` or `native`; auto prefers Java 21+. |
+| `javaPath` / `nativePath` | Preferred Java or existing native executable. |
+| `toolProfile` | `core` (default): 6 facades; `full`: all tools (custom jars `3.6.x`). |
+| `toolLoading` | `eager` or `on-demand`; omitted uses the profile default. |
+| `jarPath` | Optional bundled-core override. |
+| `metricsEnabled` | Default `true`: bounded local counters; `false` stops them. |
+| `auto_refresh` | Core refresh (default `true`); `/v1/refresh` handles mode/cooldown; `index_notice` reports deferral. |
+| `autoIndex` / `promptGuidance` / `proactiveHints` | Default `true`: warm-up, routing, hints. `hintCooldownTurns` 3, `hintCooldownStep` 1, `hintMaxCooldownTurns` 0 (4× base). |
+| `reportsDir` | Report dir relative to project root; default `.jindexer/reports`. |
 
-The plugin passes `JINDEX_TOOL_PROFILE=core|full`; advanced settings expose timeouts, paths and env vars. Selecting workspaces syncs `projects`; removal only stops tracking — source and `.jindexer/` stay untouched.
+The plugin passes `JINDEX_TOOL_PROFILE=core|full`; advanced settings expose timeouts, paths and env vars. Workspace selection syncs `projects`; removal only stops tracking.
 
 ## Accuracy and privacy
 
-- **Indexes stay local.** Each project writes only to its `.jindexer/`; the backend never uploads source.
-- **Ready means usable.** Ready requires a fresh index and complete AST usage evidence; stale/incomplete/error states are explicit. Rebuild after major refactors or branch switches.
-- **No invented progress.** Jobs show the core's real phase, counts, elapsed time and logs; leaving the panel does not cancel work and running jobs are reused.
-- **WAL space is measurable.** The panel shows database, WAL and shared-memory storage. **Merge WAL** checkpoints/truncates releasable frames and returns a receipt without deleting files or promising a smaller main DB.
-- **Results are clues, not truth.** `jcode_audit` (underlying `detect_dead_code`) findings need verification for reflection, generated code, wiring and callbacks; `uncertain[]` items are not candidates.
+- **Local indexes**: only under each project's `.jindexer/`; the backend never uploads source.
+- **Ready means fresh**: fresh index plus complete AST usage evidence; stale/incomplete/error states are explicit. Rebuild after major refactors or branch switches.
+- **Honest progress**: jobs show real phases, counts and logs; leaving does not cancel them and running jobs are reused.
+- **Measurable WAL**: **Merge WAL** checkpoints/truncates releasable frames with a real receipt; never deletes files or promises a smaller main DB.
+- **Leads, not truth**: `jcode_audit` (`detect_dead_code`) candidates need checks for reflection, generated code, wiring and callbacks; `uncertain[]` is not a candidate list. `changes`/`precheck` are static leads, not runtime proof.
 
 ## Troubleshooting
 
-- **No projects yet:** add a workspace from the panel or context menu. The MCP server stays stopped until a project is configured.
-- **Project is stale:** the core refresh policy decides automatic repair; click **Rebuild index** to force a full rebuild.
-- **Java runtime not found:** install Java 21+ or set `javaPath` in plugin settings, then refresh the panel.
-- **Facades or raw tools are missing:** check `toolProfile` and `toolLoading`. Core exposes only the 6 `jcode_*` facades; `full` exposes raw tools (load with `mcp__jcodeindex__load_tools`, or set `toolLoading:"eager"`). Within `core`, `verbose:true` returns complete flat fields.
-- **AI rarely calls JCodeIndex:** check workspace routing and **AI adoption** breakdowns. Unconverted hints are throttled automatically; workspace-aware routing is the primary path. Real adoption is measured locally, not assumed.
+- **No projects yet**: add one from the panel or context menu; MCP stays stopped until configured.
+- **Stale project**: self-heal follows core policy; **Rebuild index** forces a full rebuild.
+- **Java missing**: install Java 21+ or set `javaPath`, then refresh.
+- **Missing facades/tools**: check `toolProfile`/`toolLoading`; `core` exposes only the 6 facades (raw calls return `tool_not_available_in_core_profile`); `full` has no facades; use `verbose:true` in `core` for full fields.
+- **Low AI usage**: check routing and **AI adoption** facets; unconverted hints back off automatically.
 
 ## Development and links
 
 ```bash
-npm test                       # unit and contract tests
-node scripts/check-package.mjs # package, assets, docs and self-check gates
-npm run smoke                  # real MCP smoke test; needs Java 21+ and the bundled jar
+npm test                       # unit + contract tests
+node scripts/check-package.mjs # package/docs/contract gates
+npm run smoke                  # real MCP smoke (needs Java 21+)
 ```
 
-See [CHANGELOG.md](CHANGELOG.md) for changes and verification records, [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md) for the slim facade guide, [docs/SKILL-REFERENCE.md](docs/SKILL-REFERENCE.md) for the full playbook, [docs/ai-adoption-analysis.md](docs/ai-adoption-analysis.md) for necessity and adoption analysis, and [LICENSE](LICENSE) for licensing.
+Changes and verification: [CHANGELOG.md](CHANGELOG.md). Slim skill: [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md); full playbook: [docs/SKILL-REFERENCE.md](docs/SKILL-REFERENCE.md). Adoption analysis: [docs/ai-adoption-analysis.md](docs/ai-adoption-analysis.md). License: [LICENSE](LICENSE).
