@@ -75,7 +75,7 @@ A `core` brief returns `answer`, `evidence[]` (≤5 `file:line`), `verify[]`, `n
 ### Start from your workspace and current changes
 
 - `jcode_impact(mode:"changes")` (`base`/`since` default `HEAD`): tracked uncommitted edits and untracked non-ignored files; at most 6 changed symbols (limit ≤ 20) across ≤ 50 source files, reusing the precheck summary. Empty, stale, unindexed or truncated cases become risks or next steps — never "no impact".
-- `jcode_impact(mode:"precheck", name:"…")`: direct references, implementations, related tests, `risks[]`, `verify[]` and `next_steps[]` in one summary. `mode:"paths"` adds bounded multi-hop chains (direction `callers|callees|both`; `depth` default 3, max 5; ≤200 nodes): per-edge `kind`/`confidence`/`file:line`, `cycles[]`, `unresolved[]`, `boundary_nodes[]`, `entry_points[]`, `truncated_reason`.
+- `jcode_impact(mode:"precheck", name:"…")`: direct references, implementations, related tests, `risks[]`, `verify[]` and `next_steps[]` in one summary. `mode:"paths"` adds bounded multi-hop chains (direction `callers|callees|both`; `depth` default 3, max 5; ≤200 nodes): hops carry `kind`/`confidence`/`file:line` via `edges[]`; `cycles[]`, `unresolved[]`, `entry_points[]`; `boundary_nodes[]` only when depth-limited; `truncated_reason`.
 - `project`: configured aliases, normalized roots, then a unique relative suffix or path; ambiguity is rejected with candidates. Multi-project calls without it return `PROJECT_REQUIRED`.
 - `summary_only:true` stays compact; `index.fresh`/`index.negative_claim_safe` bound negatives. Both modes are static leads, not runtime proof.
 

@@ -75,7 +75,7 @@
 ### 从当前工作区与改动开工
 
 - `jcode_impact(mode:"changes")`（`base`/`since` 默认 `HEAD`）：读取已跟踪文件的未提交改动及未跟踪且未忽略的文件；默认聚焦最多 6 个变更符号（`limit` 上限 20），最多扫描 50 个变更源码文件，并复用 precheck 摘要。纯资源改动、空结果、索引过期、未索引源码或截断都会明示为风险/下一步，不能读成“无影响”。
-- `jcode_impact(mode:"precheck", name:"…")`：改动前一次汇总直接引用、实现类、相关测试、`risks[]`、`verify[]` 与 `next_steps[]`。 `mode:"paths"` 走有界多跳调用链（`direction` 为 `callers|callees|both`，`depth` 默认 3 最大 5，最多 200 个节点）：每跳带 `kind`/`confidence`/`file:line`，并返回 `cycles[]`、`unresolved[]`、`boundary_nodes[]`、`entry_points[]` 与 `truncated_reason`。
+- `jcode_impact(mode:"precheck", name:"…")`：改动前一次汇总直接引用、实现类、相关测试、`risks[]`、`verify[]` 与 `next_steps[]`。 `mode:"paths"` 走有界多跳调用链（`direction` 为 `callers|callees|both`，`depth` 默认 3 最大 5，最多 200 个节点）：`edges[]` 每跳带 `kind`/`confidence`/`file:line`，并返回 `cycles[]`、`unresolved[]`、`entry_points[]`（`http_route`/`scheduled`/`event_listener`/`messaging_listener`/`test`），仅深度截断时给 `boundary_nodes[]`；`truncated_reason` 标截断。
 - `project` 先匹配配置别名，再匹配规范化根路径，最后接受唯一后缀/目录名或唯一相对路径；同名或歧义一律拒绝并列出候选。多项目省略 `project` 返回 `PROJECT_REQUIRED`；单项目可省略。
 - `summary_only:true` 保持紧凑；`index.fresh` 与 `index.negative_claim_safe` 限定负面结论边界。两者都是静态线索，不是运行期证明。
 
