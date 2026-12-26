@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "DSH 本地 Java/Spring 有界索引。Java 21+、GraalVM、projectRoot、projects、toolProfile、toolLoading、reportsDir、metricsEnabled、hintCooldownTurns、hintAdaptiveCooldown。JCodeIndex 3.7.0 + 插件 1.9.0：project 根路径/唯一后缀、多项目须传 project（PROJECT_REQUIRED）、precheck/changes；低噪提示、summary_only；paths 传递链（direction/depth、direct_call/interface_impl/override/name_only、entry_points、cycles、unresolved）；/v1/refresh、auto_refresh、index_notice、next.cursor、verify、negative_claim_safe；config match_type/field_path/parent_prefix_only，audit 审计 reason_code/review_bucket，evidence_truncated 披露省略。本地度量有界：jcodeBytes/nativeFollowup/hintsByType。"
+    "description": "DSH 本地 Java/Spring 有界索引。Java 21+、GraalVM、projectRoot、projects、toolProfile、toolLoading、reportsDir、metricsEnabled、hintCooldownTurns、hintAdaptiveCooldown。JCodeIndex 3.7.1 + 插件 1.9.1：project 根路径/唯一后缀、多项目须传 project（PROJECT_REQUIRED）、precheck/changes；低噪提示、summary_only；paths 传递链（direction/depth、direct_call/interface_impl/override/name_only、entry_points、cycles、unresolved）；/v1/refresh、auto_refresh、index_notice、next.cursor、verify、negative_claim_safe；config match_type/field_path/parent_prefix_only，audit 审计 reason_code/review_bucket，evidence_truncated 披露省略。本地度量有界：jcodeBytes/nativeFollowup/hintsByType。"
   }
 }

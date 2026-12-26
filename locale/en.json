@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Bounded Java/Spring DSH index. Java 21+,GraalVM,projectRoot,projects,toolProfile,toolLoading,reportsDir,metricsEnabled,hintCooldownTurns,hintAdaptiveCooldown. JCodeIndex 3.7.0/plugin 1.9.0: project(PROJECT_REQUIRED),precheck/changes,low-noise hints;paths(direction/depth):direct_call/interface_impl/override/name_only,entry_points,cycles,unresolved;summary_only,/v1/refresh,auto_refresh,index_notice,next.cursor,verify;config match_type/field_path/parent_prefix_only,audit reason_code/review_bucket,negative_claim_safe,evidence_truncated;local metrics:jcodeBytes/nativeFollowup/hintsByType."
+    "description": "Bounded Java/Spring DSH index. Java 21+,GraalVM,projectRoot,projects,toolProfile,toolLoading,reportsDir,metricsEnabled,hintCooldownTurns,hintAdaptiveCooldown. JCodeIndex 3.7.1/plugin 1.9.1: project(PROJECT_REQUIRED),precheck/changes,low-noise hints;paths(direction/depth):direct_call/interface_impl/override/name_only,entry_points,cycles,unresolved;summary_only,/v1/refresh,auto_refresh,index_notice,next.cursor,verify;config match_type/field_path/parent_prefix_only,audit reason_code/review_bucket,negative_claim_safe,evidence_truncated;local metrics:jcodeBytes/nativeFollowup/hintsByType."
   }
 }

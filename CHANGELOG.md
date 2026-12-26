@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.1 — 2026-12-26
+
+- **升级内置核心到 JCodeIndex 3.7.1**（`vendor/java-code-indexer-3.7.1.jar`）：由核心仓库 3.7.1 源码经离线 `mvn -o package` 构建，字节数 `25,781,637`，SHA-256 `90f435978c420c7679d0e6f2328a563b2fe1688c555802e05451e8d67be6e3ff`，`--version` 输出 `java-code-indexer v3.7.1`。旧 3.7.0 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。3.7.1 是缺陷修复版，`jcode_impact` 工具定义与 schema 字节未变。
+- **修复 `jcode_impact paths` 摘要模式 answer 与 counts 不一致（核心 3.7.1，issue #35）**：`summary_only:true` 时 `answer` 不再声称“本页返回 N 条”（此前用的是局部页大小，而该模式不返回 paths 明细、`counts.returned`/`paths_returned` 为 0），改为提示“摘要模式（summary_only=true）不返回 paths 明细（counts.returned=0），去掉 summary_only 后用同一参数或 next.cursor 展开”；非摘要模式保留“本页返回 N 条”，分页游标、`expanded:false` 与 `detail_omitted:true` 语义不变。
+- **修复 `jcode_impact(mode:"precheck")` 仅传别名时返回 JsonNull（核心 3.7.1，issue #36）**：仅传 `symbol_name` / `interface_name` / `class_name` 而不传通用 `name` 时，原先入口校验接受四种别名，但三个子查询只回看各自别名与 `name`，缺失值被写成 `JsonNull`，导致 `find_implementations` 抛 `UnsupportedOperationException: JsonNull` 并以 JSON-RPC -32603 返回；现在缺失的寻址值回退到入口已校验的 `name`，结果与直接传 `name` 等价。该缺口在 v3.6.1 源码已有，不是 3.7.0 的回归。
+- **插件适配与文档**：版本/UA/内置 JAR/客户端占位/License/基准脚本/基准结果/测试期望升至 1.9.1 + 3.7.1；更新中英文 README、locale（均 ≤600 字符，长度未变）、精简 SKILL（≤4000 字符）、完整参考手册（二·十九节新增 3.7.1 修复说明）与门禁对 JAR 哈希/字节、3.7.1/1.9.1 token 的断言。插件工具档位、原生/Java 回退、离线且不存源码的有界本地度量、提示冷却与默认值均不变。
+- **验证**：核心离线全量测试 765 个通过（0 failures/errors，含 `ImpactPathsFacadeTest` 7 个与 `ImpactPrecheckFacadeTest` 4 个）；插件 `npm test` 141/141 通过，`node scripts/check-package.mjs` 158 项全部通过（打包 23 个文件），真实内置核心 3.7.1 进程 `node scripts/smoke.mjs` 全部通过；`node scripts/benchmark/run.mjs --out docs/benchmark-results.json` 已用最终 3.7.1 JAR 重测（core schema 13,967 字节 / 4,007 tokens、full 47,102 / 13,747、`jcode_impact` 单项 3,747 字节、回放数字与 3.7.0 一致）。
+
 ## 1.9.0 — 2026-12-26
 
 - **升级内置核心到 JCodeIndex 3.7.0**（`vendor/java-code-indexer-3.7.0.jar`）：由核心仓库 3.7.0 源码经离线 `mvn -o package` 构建，字节数 `25,781,507`，SHA-256 `347250c26f052d766487b0972b0684c87e5050ed4dd3405b1a17bdca8e6d541c`，`--version` 输出 `java-code-indexer v3.7.0`。旧 3.6.1 JAR 不再随包分发；core 6 个 facade、full 单项目 32 / 多项目 34 个工具、索引格式 4、AST 证据版本 `"1"`、数据库 schema 与控制面均未改变；原生托管下载仍独立锁定 3.2.0。

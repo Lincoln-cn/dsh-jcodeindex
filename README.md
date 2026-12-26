@@ -5,7 +5,7 @@
 
 [English](README.md) · [简体中文](README.zh.md)
 
-**Java/Spring code intelligence for DeepSeek Harness (DSH).** Bundles JCodeIndex 3.7.0 core and a local MCP server: query symbols, routes, beans, config and change impact with evidence, and manage indexes and local metrics in **Code Index**.
+**Java/Spring code intelligence for DeepSeek Harness (DSH).** Bundles JCodeIndex 3.7.1 core and a local MCP server: query symbols, routes, beans, config and change impact with evidence, and manage indexes and local metrics in **Code Index**.
 
 ![Code Index overview in DSH](docs/screenshots/overview.png)
 
@@ -22,17 +22,17 @@
 | | |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` or newer (`engines.dsh`) |
-| **Java** | Java 21+ for the bundled JCodeIndex 3.7.0 core; set `javaPath` if the default JDK is older. |
+| **Java** | Java 21+ for the bundled JCodeIndex 3.7.1 core; set `javaPath` if the default JDK is older. |
 | **OS** | Windows verified; other DSH desktops are not yet end-to-end verified. |
 
-Optional GraalVM via `nativePath`; managed native downloads stay at official 3.2.0; bundled core is 3.7.0.
+Optional GraalVM via `nativePath`; managed native downloads stay at official 3.2.0; bundled core is 3.7.1.
 
 ## Install
 
 1. Install from the DSH marketplace search (**JCodeIndex**; subject to listing) or [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases).
 2. If the UI looks old after updating, press DSH's top-right refresh once; running sessions persist.
 
-Version **1.9.0** bundles `java-code-indexer-3.7.0`; see [CHANGELOG.md](CHANGELOG.md) for changes and verification.
+Version **1.9.1** bundles `java-code-indexer-3.7.1`; see [CHANGELOG.md](CHANGELOG.md) for changes and verification.
 
 ## Quick start
 
@@ -62,7 +62,7 @@ Bundled [skills/jcodeindex/SKILL.md](skills/jcodeindex/SKILL.md) is a <4000-char
 
 A `core` brief returns `answer`, `evidence[]` (≤5 `file:line`), `verify[]`, `next.cursor`, `index`, `truncated` and `report`; default 5 items/12 KB. `summary_only:true` returns only `answer`, `counts`, `verify` and `next`/`index`; `verbose:true`/`detail:"full"` gives full fields.
 
-## What works now (JCodeIndex 3.7.0 + plugin 1.9.0)
+## What works now (JCodeIndex 3.7.1 + plugin 1.9.1)
 
 ### Evidence first: config, audit and routes
 

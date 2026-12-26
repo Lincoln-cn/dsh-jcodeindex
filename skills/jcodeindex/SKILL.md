@@ -2,7 +2,7 @@
 name: jcodeindex
 description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：先按工作区路由，再用 6 个任务型 facade 查改动前影响、路由、Bean、配置、误删审计与索引状态；优先读 answer、evidence、verify 与 next.cursor。
 ---
-# JCodeIndex（核心 3.7.0 · 插件 1.9.0 · 6 个 facade；承接核心 3.6.1 / 插件 1.8.1、核心 3.6.0 / 插件 1.8.0）
+# JCodeIndex（核心 3.7.1 · 插件 1.9.1 · 6 个 facade；承接核心 3.6.1 / 插件 1.8.1、核心 3.6.0 / 插件 1.8.0）
 
 默认 `tool_profile=core`（`toolProfile=core`），直接暴露 6 个 `mcp__jcodeindex__jcode_*`，无需 `load_tools`。有实际 Java/Spring 改动、调用链、路由、Bean、配置或审计任务先调结构工具；纯讨论或单点字面量仍用原生 `grep`/`read`。
 
