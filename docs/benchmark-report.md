@@ -1,13 +1,13 @@
-# 实验报告：core+eager vs full+on-demand（10 任务，3.8.1 / 插件 1.11.0 口径）
+# 实验报告：core+eager vs full+on-demand（10 任务，3.8.2 / 插件 1.12.0 口径）
 
-日期：2026-12-26。本报告对应插件 **1.11.0**（内置 JCodeIndex 3.8.1），沿用 M3 的 10 任务方法，使用随包真实 JAR 与真实 metrics/hint 管线重新测量。脚本与原始 JSON 见 [scripts/benchmark/run.mjs](../scripts/benchmark/run.mjs)、[docs/benchmark-results.json](benchmark-results.json)。
+日期：2026-12-28。本报告对应插件 **1.12.0**（内置 JCodeIndex 3.8.2），沿用 M3 的 10 任务方法，使用随包真实 JAR 与真实 metrics/hint 管线重新测量。脚本与原始 JSON 见 [scripts/benchmark/run.mjs](../scripts/benchmark/run.mjs)、[docs/benchmark-results.json](benchmark-results.json)。
 
-> 结论先行：**没有真实模型/用户评测条件，不编造成功率或真实转化率，也不据此声称采用率已经改善**。3.6.0 保持 6 个 core facade / 32 个单项目 full 工具和索引格式不变，重点修正证据与结论边界：配置 brief 保留命中绑定、精确/父键前缀/子绑定及 `value_reads:0` 的限度；死代码候选给出稳定原因码、三档复核分层与置信度/原因过滤；路由证据带 HTTP 方法、完整路径和真实 handler 方法；零结果直接说明 `negative_claim_safe`，`summary_only.counts` 区分匹配总数和返回项，游标可跨投影切换。3.7.0 新增 `jcode_impact(mode:"paths")` 有界多跳调用链（每跳 `kind`/`confidence`/`file:line`，附 `cycles`/`unresolved` 边界与 `entry_points` 入口汇总），不新增 facade、不改变 6 facade / 32 单项目 full 工具数量与索引格式；core 档 schema 因该 mode 的说明与参数由 13,338 字节增至 13,967 字节，full 档不变，默认档位与下述回放口径不变，所有数字以 3.7.1/1.9.1 随包 JAR 重新测量。3.7.1 / 插件 1.9.1 是缺陷修复版：修正 `jcode_impact paths` 在 `summary_only` 下的 answer/counts 不一致（#35）与 `precheck` 仅传 `symbol_name`/`interface_name`/`class_name` 时返回 JsonNull（#36），不改变工具数量、schema 与下述回放数字。3.8.0 / 插件 1.10.0 原地升级 `jcode_impact mode:"tests"` 为最小测试选择（breaking：移除旧 `related_tests` 字段与旧 tests 参数 `class_name`/`symbol_name`/`symbol_id`/`direction`；新增 `tests[]`/`selector`/`bucket`/`confidence`/`covers[]`/`weak_candidates[]`/`suggested_commands[]`），不新增 facade、full 工具数量与索引格式，core 档 schema 由 13,967 字节增至 15,576 字节（估算 4,007→4,500 token），full 档不变，默认档位与下述回放口径不变，所有数字以 3.8.1/1.11.0 随包 JAR 重新测量。3.8.1 / 插件 1.11.0 修复 #38–#42（`next` 恢复为 `{cursor}` 对象、`summary_only` 文案不再指向未返回字段、`changes_analyzed` 标记 `max_changes` 截断、生命周期（lifecycle）方法强覆盖测试类、`@Nested` 用 `Outer$Inner` 二进制名并沿外层类解析字段），索引格式升至 5；core 档 schema 由 15,576 字节增至 15,883 字节（估算 4,500→4,595 token），`jcode_impact` 单项由 5,356 增至 5,663 字节，full 档不变。真实模型与用户数据仍未测。下列“实测”只指可直接测量的 MCP schema 与固定脚本回放；“人工计划/模拟回放”均显式标注，不能证明真实任务成功率、采纳率提升或 jairouter 的现场复测结果。
+> 结论先行：**没有真实模型/用户评测条件，不编造成功率或真实转化率，也不据此声称采用率已经改善**。3.6.0 保持 6 个 core facade / 32 个单项目 full 工具和索引格式不变，重点修正证据与结论边界：配置 brief 保留命中绑定、精确/父键前缀/子绑定及 `value_reads:0` 的限度；死代码候选给出稳定原因码、三档复核分层与置信度/原因过滤；路由证据带 HTTP 方法、完整路径和真实 handler 方法；零结果直接说明 `negative_claim_safe`，`summary_only.counts` 区分匹配总数和返回项，游标可跨投影切换。3.7.0 新增 `jcode_impact(mode:"paths")` 有界多跳调用链（每跳 `kind`/`confidence`/`file:line`，附 `cycles`/`unresolved` 边界与 `entry_points` 入口汇总），不新增 facade、不改变 6 facade / 32 单项目 full 工具数量与索引格式；core 档 schema 因该 mode 的说明与参数由 13,338 字节增至 13,967 字节，full 档不变，默认档位与下述回放口径不变，所有数字以 3.7.1/1.9.1 随包 JAR 重新测量。3.7.1 / 插件 1.9.1 是缺陷修复版：修正 `jcode_impact paths` 在 `summary_only` 下的 answer/counts 不一致（#35）与 `precheck` 仅传 `symbol_name`/`interface_name`/`class_name` 时返回 JsonNull（#36），不改变工具数量、schema 与下述回放数字。3.8.0 / 插件 1.10.0 原地升级 `jcode_impact mode:"tests"` 为最小测试选择（breaking：移除旧 `related_tests` 字段与旧 tests 参数 `class_name`/`symbol_name`/`symbol_id`/`direction`；新增 `tests[]`/`selector`/`bucket`/`confidence`/`covers[]`/`weak_candidates[]`/`suggested_commands[]`），不新增 facade、full 工具数量与索引格式，core 档 schema 由 13,967 字节增至 15,576 字节（估算 4,007→4,500 token），full 档不变，默认档位与下述回放口径不变，所有数字以 3.8.1/1.11.0 随包 JAR 重新测量。3.8.1 / 插件 1.11.0 修复 #38–#42（`next` 恢复为 `{cursor}` 对象、`summary_only` 文案不再指向未返回字段、`changes_analyzed` 标记 `max_changes` 截断、生命周期（lifecycle）方法强覆盖测试类、`@Nested` 用 `Outer$Inner` 二进制名并沿外层类解析字段），索引格式升至 5；core 档 schema 由 15,576 字节增至 15,883 字节（估算 4,500→4,595 token），`jcode_impact` 单项由 5,356 增至 5,663 字节，full 档不变。3.8.2 / 插件 1.12.0 修复 #43–#46 与插件 #6–#8：控制面 overview 降级快照与只读超时 503 `control_timeout`、`snapshot_kind`/`commit_verified` 与收紧后的 `negative_claim_safe`、增量首查等待与 `stale_reason`/`waited_ms`/`next_retry_after_ms`、参数错误改 JSON-RPC -32602；插件自动索引有界退避重试、提示去重、`@Autowired` 等字段注入不再触发提示，度量 `facadeErrors` 细分为 `facadeParamErrors`/`facadeServerErrors`/`facadeTimeouts`。工具数量、schema 字节与回放口径均不变，仍以 3.8.2 随包 JAR 重测。真实模型与用户数据仍未测。下列“实测”只指可直接测量的 MCP schema 与固定脚本回放；“人工计划/模拟回放”均显式标注，不能证明真实任务成功率、采纳率提升或 jairouter 的现场复测结果。
 
 ## 1. 方法与环境
 
 - 完全离线、可复现：`node scripts/benchmark/run.mjs --out docs/benchmark-results.json`（JDK 21；不调用 LLM、不存代码内容、不上传数据）。
-- 基准核心：随包 `java-code-indexer-3.8.1.jar`（由核心仓库 3.8.1 源码经离线 `mvn -o package` 构建，字节数 **25,815,558**；SHA-256 `76115b84ae493c57374ee336889354cad9609013922f352a6900c47896f537d2`；与插件 vendor 内 JAR 相同）。
+- 基准核心：随包 `java-code-indexer-3.8.2.jar`（由核心仓库 3.8.2 源码经离线 `mvn -o package` 构建，字节数 **25,820,682**；SHA-256 `ef9b1d2c9e658f719642aadcdd5d51299d2af8e1936d08382fff03e2f8249e65`；与插件 vendor 内 JAR 相同）。
 - 10 个代表性任务（内嵌于脚本）：① 符号引用影响面；② 接口实现与重写；③ 路由冲突排查；④ 单条路由处理函数定位；⑤ Bean 依赖注入关系；⑥ 条件装配评估；⑦ 配置键绑定与读取点；⑧ 配置绑定字段核对；⑨ 死代码候选审计；⑩ 半接线组件审计。
 
 | 对比档位 | 启动策略 | 暴露工具 |
@@ -24,11 +24,11 @@
 | `core+eager` | 6 | 15,883 | 4,595 |
 | `full+on-demand`（完整清单） | 32 | 47,102 | 13,747 |
 
-- 3.8.1 在 3.8.0 tests 契约之上补充 3.8.1 修复说明与参数口径：core 档 schema 由 15,576 增至 **15,883** 字节（估算 4,500→4,595 token），`jcode_impact` 单项由 5,356 增至 **5,663** 字节，其余 facade 不变；full 档 schema 未变（47,102 字节 / 13,747 token）。
-- 完整清单下，core 档 schema 体积约为 full 档的 **1/2.97**（字节口径，full 为 core 的 2.97 倍）。相较 3.8.0，core schema 由 15,576 字节增至 **15,883** 字节（估算 4,500→4,595 token）：`jcode_impact` 的 mode/参数说明在 3.8.1 补充了 `changes_analyzed`、生命周期与 `@Nested` 口径及 `next` 对象形状（该 facade 单项由 5,356 增至 5,663 字节），其余 facade 不变。full 档 schema 未变，仍为 47,102 字节（估算 13,747 token）。
+- 3.8.1 在 3.8.0 tests 契约之上补充 3.8.1 修复说明与参数口径：core 档 schema 由 15,576 增至 **15,883** 字节（估算 4,500→4,595 token），`jcode_impact` 单项由 5,356 增至 **5,663** 字节，其余 facade 不变；full 档 schema 未变（47,102 字节 / 13,747 token）。3.8.2 未改动任何工具说明或参数 schema，本次用 3.8.2 JAR 重测，两项数字与 3.8.1 完全一致（15,883 / 4,595 与 5,663；full 仍 47,102 / 13,747）。
+- 完整清单下，core 档 schema 体积约为 full 档的 **1/2.97**（字节口径，full 为 core 的 2.97 倍）。相较 3.8.0，core schema 由 15,576 字节增至 **15,883** 字节（估算 4,500→4,595 token）：`jcode_impact` 的 mode/参数说明在 3.8.1 补充了 `changes_analyzed`、生命周期与 `@Nested` 口径及 `next` 对象形状（该 facade 单项由 5,356 增至 5,663 字节），其余 facade 不变。full 档 schema 未变，仍为 47,102 字节（估算 13,747 token）。3.8.2 未改动工具 schema，仍为 15,883 / 47,102 字节。
 - `estimateTokens` 来自 `lib/proactive.js`，是粗略启发式而非真实 tokenizer；字节数是精确测量值。
 - 对 `full+on-demand`：DSH 按需加载时初始上下文中的 schema 通常更小；上表衡量的是“若加载全部工具定义”的开销。宿主 `load_tools` 加载器自身提示未计入。
-- 路由规则（`buildRoutingGuidance()`）估算 **208 tokens**（≤250 预算），section 名为 `dsh-jcodeindex-routing`。1.7.0 写入当前工作区真实 `project`、`changes`/`precheck` 入口与低噪提示约束，1.8.0 保留同一路由规则且仍低于 250 token；1.9.0 新增 paths 指引后路由规则仍未改动，1.9.1 同样未改动；3.8.0/1.10.0 与 3.8.1/1.11.0 的 tests 模式指引未改动路由规则，仍为 208 tokens。
+- 路由规则（`buildRoutingGuidance()`）估算 **208 tokens**（≤250 预算），section 名为 `dsh-jcodeindex-routing`。1.7.0 写入当前工作区真实 `project`、`changes`/`precheck` 入口与低噪提示约束，1.8.0 保留同一路由规则且仍低于 250 token；1.9.0 新增 paths 指引后路由规则仍未改动，1.9.1 同样未改动；3.8.0/1.10.0 与 3.8.1/1.11.0 的 tests 模式指引未改动路由规则，仍为 208 tokens；3.8.2/1.12.0 同样未改动。
 
 ## 3. 人工计划（oracle plan）：10 任务调用次数
 
@@ -48,21 +48,21 @@
 | `core+eager` | 10；文本共 1,817 字节 | grep 5 / read 8 | 2 → 2（模拟；1.5.x 固定脚本为 5 → 4） | 4 / 8（构造性） |
 | `full+on-demand` | 17（含 full 底层工具）；文本共 646 字节 | grep 5 / read 5 | 0（无 hint 语义） | 0 / 0（不可同口径比较） |
 
-- core 会话的关键实测指标：`jcodeCalls=10`、`jcodeBytes=1817`、`summaryOnlyCalls=0`、`nativeFollowup` grep 4 / read 8、`hintsShown=2`、`hintsConverted=2`、`facadeCalls=10`、`facadeErrors=0`、`facadeNoEvidenceCalls=2`、`adoptionEligible=8`、`adoptionAdopted=4`。这里“实测”指在真实 metrics/tracker 代码上运行固定回放，**不是线上模型行为**；2/2 的模拟转化率不能外推为真实效果，也不表示采用了 1.7.0 新提示后真实转化率有所提高。
+- core 会话的关键实测指标：`jcodeCalls=10`、`jcodeBytes=1817`、`summaryOnlyCalls=0`、`nativeFollowup` grep 4 / read 8、`hintsShown=2`、`hintsConverted=2`、`facadeCalls=10`、`facadeErrors=0`（3.8.2 起另有 `facadeParamErrors=0`、`facadeServerErrors=0`、`facadeTimeouts=0` 三个细分）、`facadeNoEvidenceCalls=2`、`adoptionEligible=8`、`adoptionAdopted=4`。这里“实测”指在真实 metrics/tracker 代码上运行固定回放，**不是线上模型行为**；2/2 的模拟转化率不能外推为真实效果，也不表示采用了 1.7.0 新提示后真实转化率有所提高。
 - `hintsByType` 记录了两个高置信提示桶：`unknown:jcode_impact:unknown -> {shown:1, converted:1}` 与 `unknown:jcode_config:unknown -> {shown:1, converted:1}`；`byFacade`、`byTrigger`、`byReason` 同步聚合。回放事件不含真实 DSH 的 `exec.tool` 元数据，因此 trigger/reason 为 `unknown`；真实会话的归因与脱敏单测覆盖 grep/read/配置读等形状。旧版把多次探针都提示，1.6.0 的 `classifyHint` 仅对高置信结构信号提示，所以固定脚本中的展示数下降；这不是生产环境的对照实验。
 - full 会话：`jcodeCalls=17`、`jcodeBytes=646`、`nativeFollowup` grep 4 / read 5、`hintsShown=0`、`facadeCalls=0`；full 档没有 facade brief 的 hint/evidence 语义，其 0 是定义差异，不可与 core 同口径比较。
 - `jcodeBytes` 是估量级文本字节数而非真实 tokenizer 计数；两档模拟返回内容不同，字节数不能推断哪档更省。
 
 ## 5. 真实本地度量（可选）
 
-`node scripts/benchmark/run.mjs --metrics-file <path>` 可读取本机 `DSH_HOME\jcodeindex\metrics.json` 聚合成 `real_local_metrics`。本次写报告的命令未读取或上传真实用户遥测，因此结果仍为 `real_local_metrics.measured=false`，**真实提示转化率、采纳率与 3.8.1/1.11.0 上线后的采用率变化均未测**。`metrics.json` 只在本机、有界保留（默认 200 会话）；保留旧字段并继续记录 `hintsByType`、`byTrigger`/`byFacade`/`byReason` 与 `facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`，不保存 `project`、路径、源码、查询或参数。1.10.0 与 1.11.0 不新增采集字段，也不修改度量默认值。
+`node scripts/benchmark/run.mjs --metrics-file <path>` 可读取本机 `DSH_HOME\jcodeindex\metrics.json` 聚合成 `real_local_metrics`。本次写报告的命令未读取或上传真实用户遥测，因此结果仍为 `real_local_metrics.measured=false`，**真实提示转化率、采纳率与 3.8.1/1.11.0、3.8.2/1.12.0 上线后的采用率变化均未测**。`metrics.json` 只在本机、有界保留（默认 200 会话）；保留旧字段并继续记录 `hintsByType`、`byTrigger`/`byFacade`/`byReason` 与 `facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`，不保存 `project`、路径、源码、查询或参数。1.10.0 与 1.11.0 不新增采集字段，也不修改度量默认值；1.12.0 在 `facadeErrors` 基础上新增 `facadeParamErrors`/`facadeServerErrors`/`facadeTimeouts` 三个细分计数（仍不保存源码、项目名、路径、查询或参数），默认值不变。
 
 ## 6. 未测项（不编造结论）
 
 - 真实 LLM 在 10 任务上的成功率、返工率、首答质量；
 - 真实 tokenizer 下的上下文 token 消耗（仅给出实测 JSON 字节与启发式估算）；
 - 端到端延迟、费用、生成耗时（包括首查 3 秒等待对真实任务时延的影响）；
-- 真实用户会话的提示转化率、同文件证据采纳率，以及 3.7.0/1.9.0、3.7.1/1.9.1、3.8.0/1.10.0、3.8.1/1.11.0 改动上线后的采用率增量（需真实遥测）；jairouter 开发 agent 的现场复测也尚未执行；
+- 真实用户会话的提示转化率、同文件证据采纳率，以及 3.7.0/1.9.0、3.7.1/1.9.1、3.8.0/1.10.0、3.8.1/1.11.0、3.8.2/1.12.0 改动上线后的采用率增量（需真实遥测）；jairouter 开发 agent 的现场复测也尚未执行；
 - `on-demand` 模式宿主加载器的实际注入体积与加载次数；
 - full 档的同文件证据采纳/提示转化（full 工具没有 brief evidence 与 hint 语义）。
 
@@ -70,11 +70,11 @@
 
 | 项 | 定稿 | 依据 |
 | --- | --- | --- |
-| 默认档位/加载 | `core` + `eager` | 实测 6 个 facade schema 字节 15,883，仍明显小于 full 完整清单 47,102（2.97×）；人工计划中 core 每任务 1 次调用覆盖 10 类任务；full 保留为显式覆盖。3.8.1 的 schema 增量来自 `jcode_impact` 的 3.8.1 契约补充（`changes_analyzed`、生命周期/`@Nested` 口径、`next` 对象），仍保持 brief 默认 5 条 / 12 KB，无实测理由改变默认档位。 |
-| 路由规则 | `promptGuidance=true` | 文本估算 208 tokens（≤250）；在 core 档+Java 工作区才注入，可关且注销。1.7.0 起带当前工作区真实 `project` 并前移到计划/评审/改动前，同时保留单点 grep/read 边界；1.8.0/1.9.0/1.9.1/1.10.0/1.11.0 保留，无真实数据表明需关闭。 |
+| 默认档位/加载 | `core` + `eager` | 实测 6 个 facade schema 字节 15,883，仍明显小于 full 完整清单 47,102（2.97×）；人工计划中 core 每任务 1 次调用覆盖 10 类任务；full 保留为显式覆盖。3.8.1 的 schema 增量来自 `jcode_impact` 的 3.8.1 契约补充（`changes_analyzed`、生命周期/`@Nested` 口径、`next` 对象），仍保持 brief 默认 5 条 / 12 KB，无实测理由改变默认档位；3.8.2/1.12.0 的修复不触及 MCP schema，core 仍 15,883 字节、full 仍 47,102 字节。 |
+| 路由规则 | `promptGuidance=true` | 文本估算 208 tokens（≤250）；在 core 档+Java 工作区才注入，可关且注销。1.7.0 起带当前工作区真实 `project` 并前移到计划/评审/改动前，同时保留单点 grep/read 边界；1.8.0/1.9.0/1.9.1/1.10.0/1.11.0/1.12.0 保留，无真实数据表明需关闭。 |
 | 原生提示 | `proactiveHints=true`，`hintCooldownTurns=3` 为基础冷却；`hintAdaptiveCooldown=true`、`hintCooldownStep=1`、`hintMaxCooldownTurns=0`（表示基础值×4=12 轮） | 仅在受跟踪项目高置信信号上展示，带 `project` 与 `summary_only:true`；忽略未转化时退避，转化或恢复后回到基础值。回放验证分类、项目参数、冷却与分面计数按设计工作；真实效果未测，不据模拟数字宣称采用率提升。 |
 | 本地度量 | `metricsEnabled=true`（仅本机、可关、有界） | 只记录计数/工具名/原因/时间/哈希会话键，不含源码、项目名、路径、查询或参数；证据采纳采用 3 轮窗口；分面字段向后兼容。 |
-| SKILL | 保持 ≤4000 字符 | 门禁与测试强制；1.9.0 增补 `paths` 指引、1.9.1 更新版本口径与修复说明、1.10.0 增补 tests 最小测试选择指引、1.11.0 增补 3.8.1 修复口径并精简后仍为紧凑版（3,995 字符）。 |
+| SKILL | 保持 ≤4000 字符 | 门禁与测试强制；1.9.0 增补 `paths` 指引、1.9.1 更新版本口径与修复说明、1.10.0 增补 tests 最小测试选择指引、1.11.0 增补 3.8.1 修复口径并精简后仍为紧凑版（3,995 字符）；1.12.0 增补 3.8.2 的 overview 降级/超时、快照来源、等待提示、-32602 与提示/度量变化并继续精简至 3,967 字符（≤4000）。 |
 
 ## 8. 复现命令
 

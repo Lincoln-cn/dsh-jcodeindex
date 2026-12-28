@@ -599,12 +599,12 @@ test('M2 自动预热：重建中先注入提示，就绪后再次注入；控�
   }
 })
 
-test('M2 自动预热：核心的冷却/关闭/人工处理裁决只提示一次，不排队也不自建重试', { skip: skipNoJava }, async () => {
+test('M2 自动预热：冷却按核心 retry_after 有界重试；关闭/人工处理只提示一次且不重试', { skip: skipNoJava }, async () => {
   const cases = [
     {
       name: 'cooldown',
       reply: { status: 'cooldown', decision: 'cooldown', retry_after_ms: 45000, message: '最近刚刷新过' },
-      expects: [/自动刷新冷却中/, /约 45 秒后由核心策略重试/, /手动重建/],
+      expects: [/自动刷新冷却中/, /约 45 秒后自动重试（第 1\/3 次）/, /手动重建/],
     },
     {
       name: 'disabled',
@@ -642,6 +642,184 @@ test('M2 自动预热：核心的冷却/关闭/人工处理裁决只提示一次
     } finally {
       f.cleanup()
     }
+  }
+})
+
+test('M2 自动预热：失败后有界退避重试，恢复后补跑就绪并注入恢复提示', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 30,
+    })
+    await sleep(30) // 启动初始化完成后再切换控制面响应
+    let overviewCalls = 0
+    f.setOverview(async () => {
+      overviewCalls += 1
+      if (overviewCalls === 1) throw new Error('control plane down')
+      return {
+        version: '3.4.1',
+        projects: [{ name: 'demo', root: f.root, state: 'fresh', head_commit: 'abcdef1234567890' }],
+      }
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 2)
+    assert.equal(ok, true, `应注入失败与恢复两条状态，实际 ${injected.length} 条`)
+    assert.match(injected[0].content[0].text, /JCodeIndex 自动索引失败/)
+    assert.match(injected[0].content[0].text, /control plane down/)
+    assert.match(injected[0].content[0].text, /自动重试（第 1\/2 次）/)
+    assert.match(injected[1].content[0].text, /JCodeIndex 自动索引恢复/)
+    assert.match(injected[1].content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    assert.equal(overviewCalls, 2, '首次失败后应自动重试并重新查询控制面')
+    assert.equal(f.calls.refresh, 0)
+    assert.equal(f.calls.reindex, 0)
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 自动预热：失败重试有上限，达到上限后停止并保留最终失败提示', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+    })
+    await sleep(30)
+    let overviewCalls = 0
+    f.setOverview(async () => {
+      overviewCalls += 1
+      throw new Error('still down')
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 3)
+    assert.equal(ok, true, `共 3 次尝试应各注入一条失败提示，实际 ${injected.length} 条`)
+    assert.match(injected[0].content[0].text, /自动重试（第 1\/2 次）/)
+    assert.match(injected[1].content[0].text, /自动重试（第 2\/2 次）/)
+    assert.match(injected[2].content[0].text, /已重试 2 次仍失败，已停止自动重试/)
+    for (const message of injected) assert.match(message.content[0].text, /JCodeIndex 自动索引失败/)
+    assert.equal(overviewCalls, 3, '初次 + 两次重试后不再发起自动预热')
+    const countAfterLimit = overviewCalls
+    await sleep(80)
+    assert.equal(overviewCalls, countAfterLimit, '达到重试上限后不应再安排退避重试')
+    assert.equal(injected.length, 3)
+    assert.equal(f.calls.refresh, 0)
+    assert.equal(f.calls.reindex, 0)
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 自动预热：cooldown 按 retry_after 自动重试后进入重建并恢复就绪', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+    })
+    await sleep(30)
+    let state = 'empty'
+    let refreshCalls = 0
+    f.setOverview(async () => ({
+      version: '3.4.1',
+      default_project: 'demo',
+      projects: [{ name: 'demo', root: f.root, state, head_commit: 'abcdef1234567890' }],
+    }))
+    f.setRefresh(async () => {
+      refreshCalls += 1
+      if (refreshCalls === 1) {
+        return { status: 'cooldown', decision: 'cooldown', retry_after_ms: 20, message: '最近刚刷新过' }
+      }
+      state = 'indexing'
+      setTimeout(() => { state = 'fresh' }, 25)
+      return {
+        status: 'accepted',
+        decision: 'full_rebuild',
+        mode: 'full',
+        trigger: 'control_refresh',
+        job_id: 'job-warmup-1',
+        job: { job_id: 'job-warmup-1', project: 'demo', trigger: 'control_refresh', mode: 'full', state: 'running', status: 'running', phase: 'queued' },
+      }
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 3)
+    assert.equal(ok, true, `应注入冷却、重建中、恢复三条状态，实际 ${injected.length} 条`)
+    assert.match(injected[0].content[0].text, /自动刷新冷却中：约 1 秒后自动重试（第 1\/2 次）/)
+    assert.match(injected[1].content[0].text, /索引重建中/)
+    assert.match(injected[2].content[0].text, /JCodeIndex 自动索引恢复/)
+    assert.match(injected[2].content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    assert.equal(refreshCalls, 2, '冷却后应自动重试并只再申请一次刷新')
+    assert.equal(f.calls.reindex, 0)
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 自动预热：agent dispose 与插件卸载都会清理待触发的重试定时器', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 80,
+      autoIndexRetryMaxMs: 80,
+    })
+    await sleep(30)
+    f.setOverview(async () => {
+      throw new Error('control plane down')
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    assert.equal(await waitUntil(() => injected.length >= 1), true)
+    assert.match(injected[0].content[0].text, /自动重试（第 1\/2 次）/)
+    const callsBeforeDispose = f.calls.overview
+    emit(f.state, 'agent/disposed', { agent })
+    await sleep(160)
+    assert.equal(f.calls.overview, callsBeforeDispose, 'agent dispose 后不应再触发自动预热重试')
+    assert.equal(injected.length, 1)
+    assert.equal(f.calls.refresh, 0)
+  } finally {
+    f.cleanup()
+  }
+
+  const g = fixture({})
+  try {
+    apply(g.ctx, g.rawConfig, {
+      ...g.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+    })
+    await sleep(30)
+    g.setOverview(async () => ({
+      version: '3.4.1',
+      default_project: 'demo',
+      projects: [{ name: 'demo', root: g.root, state: 'empty', head_commit: 'abcdef1234567890' }],
+    }))
+    g.setRefresh(async () => ({ status: 'cooldown', decision: 'cooldown', retry_after_ms: 80, message: '最近刚刷新过' }))
+    const { agent, injected } = makeAgent(g.root)
+    emit(g.state, 'agent/created', { agent })
+    assert.equal(await waitUntil(() => injected.length >= 1), true)
+    assert.match(injected[0].content[0].text, /自动刷新冷却中/)
+    const callsBeforeUnload = { ...g.calls }
+    disposeAll(g.state) // 模拟插件卸载：effect cleanup 清理等待中的定时器与监听
+    await sleep(160)
+    assert.deepEqual(g.calls, callsBeforeUnload, '插件卸载后不应再触发冷却重试')
+    assert.equal(injected.length, 1)
+  } finally {
+    g.cleanup()
   }
 })
 

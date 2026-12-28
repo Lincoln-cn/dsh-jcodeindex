@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.11.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.12.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.8.1', 'serverInfo.version 应为随包核心 3.8.1')
+    assert.equal(result.serverInfo.version, '3.8.2', 'serverInfo.version 应为随包核心 3.8.2')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.8.1', 'health.version 应为随包核心 3.8.1')
+    assert.equal(health.version, '3.8.2', 'health.version 应为随包核心 3.8.2')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -735,7 +735,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     const backslashHit = await callTool(client, 'search_config', { query: '\\' }, REQUEST_TIMEOUT_MS, true)
     assert.equal(backslashHit.total, 4, `2.9.0 search_config query=反斜杠 应字面命中 properties 原文的 4 个条目：${clip(JSON.stringify({ total: backslashHit.total, keys: backslashHit.config_entries?.map((entry) => entry.key) }))}`)
     assert.deepEqual(backslashHit.config_entries.map((entry) => entry.key).sort(), ['first', 'second', 'third', 'unicode'], '2.9.0 反斜杠字面量只应命中 application-demo.properties 的条目')
-    // 2.8.0：非法参数返回 JSON-RPC 顶层 error（-32603，message 以 "Tool execution failed: " 开头并含可读的参数错误），不再是 result.isError。
+    // 2.8.0：非法参数返回 JSON-RPC 顶层 error；核心 3.8.2 起 IllegalArgumentException 映射为 -32602 Invalid params（message 含可读的参数错误），不再是 result.isError 或 -32603。
     const rpcErrorCases = [
       ['find_dependencies', { query: '*', dep_type: 'NPM' }, /dep_type 必须是 POM、GRADLE 或 IVY/],
       ['find_dependencies', { query: '*', limit: 0 }, /参数无效: limit/],
@@ -746,36 +746,47 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
         () => client.request('tools/call', { name, arguments: args }),
         (error) => {
           const message = String(error?.message ?? '')
-          return /JSON-RPC 错误 -32603/.test(message) && /Tool execution failed:/.test(message) && pattern.test(message)
+          return /JSON-RPC 错误 -32602/.test(message) && /Invalid params:/.test(message) && !/-32603|Tool execution failed:/.test(message) && pattern.test(message)
         },
         `2.8.0 非法参数应返回 JSON-RPC 顶层 error（可读 error.message）：${name} ${JSON.stringify(args)}`,
       )
     }
     console.log(`✓ 2.8.0/2.9.0 依赖/配置/错误语义通过：find_dependencies total=${depsAll.total}（POM ${pomDeps.total} + GRADLE ${gradleDeps.total} + IVY ${ivyDeps.total}，命名参数 named-args@${depByArtifact.get('named-args').version}，属性版本 property-version@${depByArtifact.get('property-version').version}，runtimeOnly→${depByArtifact.get('runtime-only').scope} / compileOnly→${depByArtifact.get('compile-only').scope} / testImplementation→${depByArtifact.get('test-only').scope}，IVY conf→scope：compile→${depByArtifact.get('ivy-compile').scope} / test→${depByArtifact.get('ivy-test').scope} / runtime→${depByArtifact.get('ivy-runtime').scope} / provided→${depByArtifact.get('ivy-provided').scope}，缺 org 回退 ${depByArtifact.get('ivy-default-org').group_id}@${depByArtifact.get('ivy-default-org').version}，notice 说明 Ant 静态解析限制），分页 limit=2 → total=${depsPage.total}、next_offset=${depsPage.next_offset}；search_config query=server total=${configFirst.total}，两页 returned=${configFirst.returned}+${configSecond.returned}，next_offset=${configFirst.next_offset}，content=整份原文；2.9.0 YAML 同名叶子行号 first.name=${yamlEntries.get('first.name').line}/second.name=${yamlEntries.get('second.name').line}，.properties 续行="${propEntries.get('first').value}"(line ${propEntries.get('first').line})、\\uXXXX→${propEntries.get('unicode').value}，.env export/#片段/引号内 #/空值解析正确；非法 dep_type 与 limit 均返回顶层 JSON-RPC error 且 message 可读`)
 
-    // 2.7.0 工作区变更端到端：修改已跟踪文件 → index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）。
+    // 2.7.0/3.8.2 工作区变更端到端：修改已跟踪文件后，若 watcher 尚未完成增量，index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）；
+    // 若 watcher 已完成增量（snapshot_kind=watcher_incremental），核心 3.8.2 会同步 dirty digest 与提交元数据，此时必须报 fresh、摘要一致且提交可核对。两种状态都必须自洽。
     writeFileSync(join(demoDir, calculatorRel), calculatorSource.replace('return a + b;', 'return a + b + 1;'), 'utf8')
     let dirtyStatus = null
     for (let attempt = 0; attempt < 12; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 700))
       dirtyStatus = await callTool(client, 'index_status', {}, REQUEST_TIMEOUT_MS, true)
-      if (dirtyStatus.state === 'stale' && dirtyStatus.detection === 'worktree_changed') break
+      if ((dirtyStatus.state === 'stale' && dirtyStatus.detection === 'worktree_changed') || (dirtyStatus.state === 'fresh' && dirtyStatus.snapshot_kind === 'watcher_incremental')) break
     }
-    assert.equal(dirtyStatus?.state, 'stale', `修改文件后 index_status.state 应为 stale：${clip(JSON.stringify(dirtyStatus))}`)
-    assert.equal(dirtyStatus?.detection, 'worktree_changed', `未提交的工作区修改应被识别为 worktree_changed：detection=${dirtyStatus?.detection}`)
-    assert.equal(typeof dirtyStatus.index_worktree_digest, 'string', 'stale 时应返回建索引时的脏文件摘要')
-    assert.equal(typeof dirtyStatus.current_worktree_digest, 'string', 'stale 时应返回当前脏文件摘要')
-    assert.notEqual(dirtyStatus.index_worktree_digest, dirtyStatus.current_worktree_digest, '工作区变更后建索引摘要与当前摘要应不同')
-    assert.ok(Number(dirtyStatus.current_worktree_dirty_files) >= 1, `current_worktree_dirty_files=${dirtyStatus.current_worktree_dirty_files}`)
-    assert.ok(dirtyStatus.index_commit_line.includes('索引状态 stale'), `stale 时 index_commit_line 应带过期提示：${dirtyStatus.index_commit_line}`)
     const dirtyHealth = await callTool(client, 'health')
     const dirtyHealthStats = Array.isArray(dirtyHealth.project_stats) ? dirtyHealth.project_stats[0] : null
-    assert.equal(dirtyHealthStats?.state, 'stale', `工作区变更后 health.project_stats[].state 应为 stale：${dirtyHealthStats?.state}`)
-    assert.equal(dirtyHealthStats?.detection, 'worktree_changed', `工作区变更后 health.project_stats[].detection 应为 worktree_changed：${dirtyHealthStats?.detection}`)
-    assert.ok(Number(dirtyHealth.stale_projects) >= 1, `工作区变更后 health.stale_projects 应 >= 1：${dirtyHealth.stale_projects}`)
-    assert.equal(Number(dirtyHealth.ready_projects), 0, `工作区变更后 health.ready_projects 应为 0：${dirtyHealth.ready_projects}`)
-    assert.equal(typeof dirtyHealthStats?.index_commit_line, 'string', 'health.project_stats[] 应带 index_commit_line')
-    assert.ok(dirtyHealthStats.index_commit_line.includes('索引状态 stale'), `health index_commit_line 应带过期提示：${dirtyHealthStats.index_commit_line}`)
+    if (dirtyStatus?.state === 'stale') {
+      assert.equal(dirtyStatus.detection, 'worktree_changed', `未提交的工作区修改应被识别为 worktree_changed：detection=${dirtyStatus?.detection}`)
+      assert.equal(typeof dirtyStatus.index_worktree_digest, 'string', 'stale 时应返回建索引时的脏文件摘要')
+      assert.equal(typeof dirtyStatus.current_worktree_digest, 'string', 'stale 时应返回当前脏文件摘要')
+      assert.notEqual(dirtyStatus.index_worktree_digest, dirtyStatus.current_worktree_digest, '工作区变更后建索引摘要与当前摘要应不同')
+      assert.ok(Number(dirtyStatus.current_worktree_dirty_files) >= 1, `current_worktree_dirty_files=${dirtyStatus.current_worktree_dirty_files}`)
+      assert.ok(dirtyStatus.index_commit_line.includes('索引状态 stale'), `stale 时 index_commit_line 应带过期提示：${dirtyStatus.index_commit_line}`)
+      assert.equal(dirtyHealthStats?.state, 'stale', `工作区变更后 health.project_stats[].state 应为 stale：${dirtyHealthStats?.state}`)
+      assert.equal(dirtyHealthStats?.detection, 'worktree_changed', `工作区变更后 health.project_stats[].detection 应为 worktree_changed：${dirtyHealthStats?.detection}`)
+      assert.ok(Number(dirtyHealth.stale_projects) >= 1, `工作区变更后 health.stale_projects 应 >= 1：${dirtyHealth.stale_projects}`)
+      assert.equal(Number(dirtyHealth.ready_projects), 0, `工作区变更后 health.ready_projects 应为 0：${dirtyHealth.ready_projects}`)
+      assert.equal(typeof dirtyHealthStats?.index_commit_line, 'string', 'health.project_stats[] 应带 index_commit_line')
+      assert.ok(dirtyHealthStats.index_commit_line.includes('索引状态 stale'), `health index_commit_line 应带过期提示：${dirtyHealthStats.index_commit_line}`)
+    } else {
+      assert.equal(dirtyStatus?.state, 'fresh', `修改文件后 index_status.state 应为 stale（watcher 未追上，detection=worktree_changed）或 fresh（watcher 增量已同步，snapshot_kind=watcher_incremental）：${clip(JSON.stringify(dirtyStatus))}`)
+      assert.equal(dirtyStatus?.snapshot_kind, 'watcher_incremental', `watcher 增量后应标记 snapshot_kind=watcher_incremental：${dirtyStatus?.snapshot_kind}`)
+      assert.equal(dirtyStatus?.commit_verified, true, `watcher 增量保留 last_indexed_commit 且 HEAD 未变，commit_verified 应为 true：${clip(JSON.stringify(dirtyStatus))}`)
+      assert.equal(typeof dirtyStatus.index_worktree_digest, 'string', 'fresh 时应返回建索引时的脏文件摘要')
+      assert.equal(dirtyStatus.index_worktree_digest, dirtyStatus.current_worktree_digest, 'watcher 增量同步后建索引摘要与当前摘要应一致')
+      assert.equal(Number(dirtyStatus.changed_files), 0, `watcher 增量同步后 changed_files 应为 0：${dirtyStatus?.changed_files}`)
+      assert.equal(dirtyHealthStats?.state, 'fresh', `watcher 增量同步后 health.project_stats[].state 应为 fresh：${dirtyHealthStats?.state}`)
+      assert.ok(Number(dirtyHealth.ready_projects) >= 1, `watcher 增量同步后 health.ready_projects 应 >= 1：${dirtyHealth.ready_projects}`)
+    }
     // 恢复 fixture 并重建 → 工作区摘要重新一致，恢复 fresh。
     writeFileSync(join(demoDir, calculatorRel), calculatorSource, 'utf8')
     const reindexedAfterDirty = await reindexWithRetry(client, {})
@@ -783,8 +794,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     const recovered = await callTool(client, 'index_status', {}, REQUEST_TIMEOUT_MS, true)
     assert.equal(recovered.state, 'fresh', `恢复并重建后 index_status.state 应为 fresh：${clip(JSON.stringify(recovered))}`)
     assert.equal(recovered.index_worktree_digest, recovered.current_worktree_digest, '重建后建索引摘要与当前摘要应重新一致')
-  console.log(`✓ 2.6.x/2.7.0/2.8.0 契约通过：format 引用 exact=${refs.references[0].resolution} basis=${refs.references[0].basis}；compact 提示=${compactRefs.hint_codes.join(',')}；分页 next=${firstPage.next_offset}→${secondPage.next_offset}；死代码候选 ${dead.dead_code.length} 个，AST usage=${dead.summary.usages_indexed}，usage_status=${dead.summary.usage_status}/evidence_complete=${dead.summary.usage_evidence_complete}，未展开不确定项默认统计；framework_usage=${dead.summary.framework_usage_total}，read_write_asymmetry=${dead.summary.read_write_asymmetry_total}，export=${exported.export.bytes}B；audit_config_tree 未绑定键=${audit.summary.unbound_config_keys_total}（返回 ${audit.summary.unbound_config_keys_returned}），audit.pagination.has_more=${audit.pagination.unbound_config_keys.has_more}`)
-  console.log(`✓ 2.7.0 工作区观测通过：clean snapshot=${status.index_worktree_digest}；修改后 stale/worktree_changed，indexed=${dirtyStatus.index_worktree_digest} vs current=${dirtyStatus.current_worktree_digest}（脏文件 ${dirtyStatus.current_worktree_dirty_files} 个），health stale_projects=${dirtyHealth.stale_projects}/ready_projects=${dirtyHealth.ready_projects}；重建后恢复 fresh`)
+  console.log(`✓ 2.7.0 工作区观测通过：clean snapshot=${status.index_worktree_digest}；修改后 ${dirtyStatus.state === 'stale' ? `stale/worktree_changed，indexed=${dirtyStatus.index_worktree_digest} vs current=${dirtyStatus.current_worktree_digest}（脏文件 ${dirtyStatus.current_worktree_dirty_files} 个），health stale_projects=${dirtyHealth.stale_projects}/ready_projects=${dirtyHealth.ready_projects}` : `watcher 增量已同步（snapshot_kind=${dirtyStatus.snapshot_kind}, commit_verified=${dirtyStatus.commit_verified}, digest=${dirtyStatus.index_worktree_digest}），health ready_projects=${dirtyHealth.ready_projects}`}；重建后恢复 fresh`)
 
     const progressCount = client.notifications.filter((method) => method === 'notifications/progress').length
     if (client.stray.length > 0) console.warn(`  ! 忽略了 ${client.stray.length} 行非 JSON 输出：${clip(client.stray[0], 120)}`)
@@ -1273,7 +1283,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       fieldsError = error
     }
     assert.ok(fieldsError, 'fields 含未知字段应抛错')
-    assert.ok(fieldsError.message.includes('-32603') && fieldsError.message.includes('invalid_fields') && fieldsError.message.includes('nope_xyz'), `fields 错误应为可读的顶层 JSON-RPC error：${clip(fieldsError.message)}`)
+    assert.ok(fieldsError.message.includes('-32602') && fieldsError.message.includes('Invalid params') && fieldsError.message.includes('invalid_fields') && fieldsError.message.includes('nope_xyz'), `fields 错误应为可读的顶层 JSON-RPC error（-32602 Invalid params）：${clip(fieldsError.message)}`)
     let rawToolError = null
     try {
       await callTool(client, 'find_symbol', { query: 'find' })
@@ -1383,7 +1393,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.11.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.12.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1554,7 +1564,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.8.1 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.8.2 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

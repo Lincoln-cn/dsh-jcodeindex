@@ -5,7 +5,7 @@
 
 [English](README.md) · **简体中文**
 
-**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.8.1 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
+**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.8.2 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
 
 ![DSH 中的代码索引面板](docs/screenshots/overview.png)
 
@@ -22,17 +22,17 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上（`engines.dsh`） |
-| **Java** | Java 21+（内置 JCodeIndex 3.8.1 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
+| **Java** | Java 21+（内置 JCodeIndex 3.8.2 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.8.1。
+原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.8.2。
 
 ## 安装
 
 1. 在 DSH 插件市场搜索 **JCodeIndex** 安装（以实际上架状态为准），或使用 [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases) 中的发布包。
 2. 更新后若界面仍是旧版，按一次 DSH 右上角的刷新按钮；运行中的会话会保留。
 
-当前包版本为 **1.11.0**（随包 `java-code-indexer-3.8.1`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前包版本为 **1.12.0**（随包 `java-code-indexer-3.8.2`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速开始
 
@@ -62,7 +62,7 @@
 
 `core` brief 默认返回 `answer`、`evidence[]`（最多 5 条 `file:line`）、`verify[]`、`next.cursor`、`index`、`truncated` 与 `report` 计数，默认 5 条 / 12 KB。`summary_only:true` 只返回 `answer`、`counts`、`verify` 与 `next`/`index`，不带证据列表；`jcode_index` 透传给索引状态结果。把 `next.cursor` 原样回传同一 facade 并保持查询条件不变；`verbose:true` 或 `detail:"full"` 获取完整平铺字段。
 
-## 当前版本能力（JCodeIndex 3.8.1 + 插件 1.11.0）
+## 当前版本能力（JCodeIndex 3.8.2 + 插件 1.12.0）
 
 ### 先证据、后结论：配置、审计与路由
 
@@ -76,8 +76,9 @@
 
 - `jcode_impact(mode:"changes")`（`base`/`since` 默认 `HEAD`）：读取已跟踪文件的未提交改动及未跟踪且未忽略的文件；默认聚焦最多 6 个变更符号（`limit` 上限 20），最多扫描 50 个变更源码文件，并复用 precheck 摘要。纯资源改动、空结果、索引过期、未索引源码或截断都会明示为风险/下一步，不能读成“无影响”。
 - `jcode_impact(mode:"precheck", name:"…")`：改动前一次汇总直接引用、实现类、相关测试、`risks[]`、`verify[]` 与 `next_steps[]`。 `mode:"paths"` 走有界多跳调用链（`direction` 为 `callers|callees|both`，`depth` 默认 3 最大 5，最多 200 个节点）：`edges[]` 每跳带 `kind`/`confidence`/`file:line`，并返回 `cycles[]`、`unresolved[]`、`entry_points[]`（`http_route`/`scheduled`/`event_listener`/`messaging_listener`/`test`），仅深度截断时给 `boundary_nodes[]`；`truncated_reason` 标截断。
-- `jcode_impact(mode:"tests")`（核心 3.8.1 / 插件 1.11.0，破坏性）：原地升级测试选择——传 `name`（方法/类）、`files[]` 或 `base`/`head`（-U0 diff 行级定位，`max_changes` 默认 20 最大 50）；旧 `related_tests` 字段与 `class_name`/`symbol_name`/`symbol_id`/`direction` 旧参数已移除，传入旧参数会明确报错。只识别 Java 方法上的 JUnit 4/5 注解：`tests[]` 每项带 `selector`、`bucket`（`direct`/`transitive`）、`confidence`、`depth` 与 `covers[]`；`changes[]` 的 `status` 为 `covered`/`weak_only`/`no_test_found`。`name_only` 路径与类名 `name_pattern` 只进 `weak_candidates[]`（`name_only_path`/`name_pattern`），不算强测试；`suggested_commands[]` 仅建议（`executed:false`、`covers_tests`），不自动执行。不推断 MockMvc 路由、配置键或 Bean 名的语义；零强关联时明确提示不能据此跳过测试。
+- `jcode_impact(mode:"tests")`（核心 3.8.2 / 插件 1.12.0，破坏性）：原地升级测试选择——传 `name`（方法/类）、`files[]` 或 `base`/`head`（-U0 diff 行级定位，`max_changes` 默认 20 最大 50）；旧 `related_tests` 字段与 `class_name`/`symbol_name`/`symbol_id`/`direction` 旧参数已移除，传入旧参数会明确报错。只识别 Java 方法上的 JUnit 4/5 注解：`tests[]` 每项带 `selector`、`bucket`（`direct`/`transitive`）、`confidence`、`depth` 与 `covers[]`；`changes[]` 的 `status` 为 `covered`/`weak_only`/`no_test_found`。`name_only` 路径与类名 `name_pattern` 只进 `weak_candidates[]`（`name_only_path`/`name_pattern`），不算强测试；`suggested_commands[]` 仅建议（`executed:false`、`covers_tests`），不自动执行。不推断 MockMvc 路由、配置键或 Bean 名的语义；零强关联时明确提示不能据此跳过测试。
 - **3.8.1 补丁修复（#38–#42）**：`tests`/`paths` 分页的 `next` 恢复为 `{cursor}` 对象；`summary_only` 不再指向未返回的 `report`/`suggested_commands`；`max_changes` 截断时 `counts`/`report` 暴露 `changes_analyzed`，answer 区分命中总数与已分析数；被改动的生命周期方法（`@BeforeEach`/`@AfterEach`/`@BeforeAll`/`@AfterAll`/`@Before`/`@After`）强关联所在测试类（`covers[].reason` 以 `lifecycle:` 开头）；`@Nested` 测试类使用可运行二进制名 `Outer$Inner`，并能解析外层字段调用（索引格式升至 5，升级后需重建索引）。
+- **3.8.2 补丁修复（#43–#46，插件 #6–#8）**：SQLite 忙碌时 `/v1/overview` 与 `jcode_index(status)` 改用内存快照降级（`degraded:true`、`degraded_reason`，不阻塞读）；控制面单请求 3 秒读超时后返回 `503 control_timeout`，不再无限挂起；`snapshot_kind` 与 `commit_verified` 决定 `negative_claim_safe`（无法确认快照来源或提交时返回 false，刷新后不再写空的 `last_indexed_commit`）；任意规模的增量刷新都进入等待预算（默认 3 秒，`coreIncrementalWaitMs` 0–30,000）并回传 `waited_ms`、`stale_reason` 与 `next_retry_after_ms`；参数错误（如 `PROJECT_REQUIRED`）改返回标准 `-32602 Invalid params`，携带 `error.data`（含可用项目），不再包成 -32603；自动索引失败按 1s→2s→4s 退避重试 3 次，失败、冷却与恢复都有明确提示；同一 facade+文件集合的提示 200 轮内去重，`@Autowired`/`@Resource`/`@Inject` 不再触发 Bean 提示，未转化提示不再因无关调用延长冷却；`facadeErrors` 细分 `facadeParamErrors`、`facadeServerErrors` 与 `facadeTimeouts`。
 - `project` 先匹配配置别名，再匹配规范化根路径，最后接受唯一后缀/目录名或唯一相对路径；同名或歧义一律拒绝并列出候选。多项目省略 `project` 返回 `PROJECT_REQUIRED`；单项目可省略。
 - `summary_only:true` 保持紧凑；`index.fresh` 与 `index.negative_claim_safe` 限定负面结论边界。两者都是静态线索，不是运行期证明。
 
@@ -85,17 +86,17 @@
 
 对 Java/Spring 任务，插件注入不超过 250 token 的路由规则，带当前工作区的真实 `project` 别名：结构性问题先用 facade；当前改动用 `changes`；计划/评审用 `precheck`；单点查找保留原生 `grep`/`read`。
 
-原生提示只在受跟踪 Java 项目出现高置信结构信号时触发（Spring 路由、配置绑定、Bean 注入、接口实现、跨文件符号；grep 至少两处生产命中）。每条提示自带 `project` 与 `summary_only:true` 的下一步，不改写原始工具结果。基础冷却 `hintCooldownTurns` 默认 3；`hintAdaptiveCooldown` 默认 `true`，每个未转化窗口增加 `hintCooldownStep`（0–10，默认 1），上限 `hintMaxCooldownTurns`（默认 0 表示基础值×4，或 1–200）；被采纳或显式使用 facade 后复位。
+原生提示只在受跟踪 Java 项目出现高置信结构信号时触发（Spring 路由、配置绑定、Bean 注入、接口实现、跨文件符号；grep 至少两处生产命中）。每条提示自带 `project` 与 `summary_only:true` 的下一步，不改写原始工具结果。基础冷却 `hintCooldownTurns` 默认 3；`hintAdaptiveCooldown` 默认 `true`，每个未转化窗口增加 `hintCooldownStep`（0–10，默认 1），上限 `hintMaxCooldownTurns`（默认 0 表示基础值×4，或 1–200）；提示默认 200 轮内按 `facade` + 文件集合去重（`dedupeTtlTurns` 可调），`@Autowired`/`@Resource`/`@Inject` 不再触发 Bean 提示，grep 命中类型名（大写开头）才触发 references 提示；未转化计数只在提示被 facade 采纳后清零。
 
 ### 自动刷新与后台任务
 
-`auto_refresh` 默认 `true`：查询入口遇到过期/空/旧格式索引时按核心策略在后台单飞刷新，本次结果照常返回并带 `index.refreshing:true` 与 `index_notice`（含 `job_id`）；首查遇到 1–8 个文件的小增量最多等待 3 秒，超时则非阻塞返回，旧的 `stale` 结果不可当作当前事实。自愈只调用核心 `/v1/refresh`；显式「重建索引」仍强制全量。后台任务显示真实阶段、已处理/总数、耗时与日志，离开面板不取消任务。
+`auto_refresh` 默认 `true`：查询入口遇到过期/空/旧格式索引时按核心策略在后台单飞刷新，本次结果照常返回并带 `index.refreshing:true` 与 `index_notice`（含 `job_id`）；任意规模的增量刷新（含进行中增量任务的单飞复用，受 `coreIncrementalWaitMs` 预算控制，默认 3 秒）最多等待 3 秒，超时则非阻塞返回并带 `waited_ms`；`stale` 结果不可当作当前事实，`stale_reason` 与 `next_retry_after_ms` 给出来源与建议重试时间。自愈只调用核心 `/v1/refresh`；显式「重建索引」仍强制全量。后台任务显示真实阶段、已处理/总数、耗时与日志，离开面板不取消任务。
 
-`autoIndex` 预热、`promptGuidance` 路由规则与 `proactiveHints` 原生提示默认都开启，可单独关闭。面板的「一键审计」支持 `dead-code`、`half-wired`、`config` 与 `all`，调用核心 `audit` CLI（底层 `detect_dead_code`）把 MD/JSON 报告写入 `reportsDir`（默认 `.jindexer/reports`，自动加入 `.gitignore`）。
+`autoIndex` 预热、`promptGuidance` 路由规则与 `proactiveHints` 原生提示默认都开启，可单独关闭；自动索引预热失败按 1s→2s→4s 退避重试 3 次（`autoIndexRetry` 可调），恢复与最终失败都会提示。面板的「一键审计」支持 `dead-code`、`half-wired`、`config` 与 `all`，调用核心 `audit` CLI（底层 `detect_dead_code`）把 MD/JSON 报告写入 `reportsDir`（默认 `.jindexer/reports`，自动加入 `.gitignore`）。
 
 ### 本地采用度量
 
-度量只在本机（`metricsEnabled` 默认开）：`DSH_HOME/jcodeindex/metrics.json` 最多 200 个哈希会话键，只存计数、工具名、分类与时间，**不存源码**、项目、路径、查询或参数。跟踪调用（core facade 与 full）、字节 `jcodeBytes`（返回文本字节，不是精确 tokenizer 计数）、`summary_only`、原生 `grep`/`read`、`nativeFollowup`（调用后 3 轮内的原生跟随）、3 轮内证据到同文件 `read` 的采纳，以及审计报告等。分面含 `hintsByType`（`trigger:facade:reason`）、`byTrigger`/`byFacade`/`byReason`、`facadeCalls`/`facadeErrors`/`facadeNoEvidenceCalls`；仍不存项目名。**代码索引**面板分「项目与索引」「AI 使用统计」，未知值显示 `—`，可离线导出 JSON；`metricsEnabled:false` 停止采集和写入。
+度量只在本机（`metricsEnabled` 默认开）：`DSH_HOME/jcodeindex/metrics.json` 最多 200 个哈希会话键，只存计数、工具名、分类与时间，**不存源码**、项目、路径、查询或参数。跟踪调用（core facade 与 full）、字节 `jcodeBytes`（返回文本字节，不是精确 tokenizer 计数）、`summary_only`、原生 `grep`/`read`、`nativeFollowup`（调用后 3 轮内的原生跟随）、3 轮内证据到同文件 `read` 的采纳，以及审计报告等。分面含 `hintsByType`（`trigger:facade:reason`）、`byTrigger`/`byFacade`/`byReason`、`facadeCalls`/`facadeErrors`（细分 `facadeParamErrors`/`facadeServerErrors`/`facadeTimeouts`）/`facadeNoEvidenceCalls`；仍不存项目名。**代码索引**面板分「项目与索引」「AI 使用统计」，未知值显示 `—`，可离线导出 JSON；`metricsEnabled:false` 停止采集和写入。
 
 `node scripts/benchmark/run.mjs` 在 10 个固定任务上离线比较 `core+eager` 与 `full+on-demand`：记录真实 MCP schema 大小、人工最小调用计划与固定事件回放。真实模型成功率与真实用户采纳率**未测**；数字、局限与默认值依据见 [docs/benchmark-report.md](docs/benchmark-report.md)。
 
@@ -126,7 +127,7 @@
 ## 准确性与隐私
 
 - **索引留在本机**：每个项目只写入自己的 `.jindexer/`；索引后端不上传源码。
-- **就绪才可信**：只有新鲜且 AST 用法证据完整才算 Ready；过期/不完整/错误都会明示，大重构或切换分支后按需重建。
+- **就绪才可信**：只有新鲜、AST 用法证据完整且来源可核对（`snapshot_kind` / `commit_verified`）才算 Ready，`negative_claim_safe` 随之为 true；来源未确认、过期/不完整/错误都会明示，大重构或切换分支后按需重建。
 - **不伪造进度**：后台任务显示真实阶段、已处理/总数、耗时和日志；离开面板不取消任务，已有任务会复用。
 - **空间可核对**：「合并 WAL」checkpoint 并截断可释放帧，返回实际回执；不删除文件，不承诺缩小主库。
 - **结果是线索**：`jcode_audit`（底层 `detect_dead_code`）候选需核对反射、生成代码、接线与回调；`uncertain[]` 不是死代码候选。`changes`/`precheck` 也不保证运行期影响。

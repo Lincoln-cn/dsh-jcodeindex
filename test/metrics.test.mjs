@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import {
   METRICS_SCHEMA_VERSION,
   MAX_METRICS_SESSIONS,
+  classifyFacadeError,
   comparableMetricPath,
   createMetricsStore,
   extractEvidenceFiles,
@@ -117,6 +118,9 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     assert.equal(alpha.hintsConverted, 1)
     assert.equal(alpha.facadeCalls, 5)
     assert.equal(alpha.facadeErrors, 1)
+    assert.equal(alpha.facadeParamErrors, 0)
+    assert.equal(alpha.facadeServerErrors, 0)
+    assert.equal(alpha.facadeTimeouts, 0)
     assert.equal(alpha.facadeNoEvidenceCalls, 3)
     assert.deepEqual(alpha.hintsByType, {
       'unknown:jcode_impact:unknown': { shown: 1, converted: 1 },
@@ -125,6 +129,9 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     assert.equal(snap.totals.hintsUnconverted, 1)
     assert.equal(snap.totals.facadeCalls, 6)
     assert.equal(snap.totals.facadeErrors, 1)
+    assert.equal(snap.totals.facadeParamErrors, 0)
+    assert.equal(snap.totals.facadeServerErrors, 0)
+    assert.equal(snap.totals.facadeTimeouts, 0)
     assert.equal(snap.totals.facadeNoEvidenceCalls, 4)
     assert.deepEqual(snap.totals.byTrigger, { unknown: { shown: 2, converted: 1 } })
     assert.deepEqual(snap.totals.byReason, { unknown: { shown: 2, converted: 1 } })
@@ -134,7 +141,8 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     })
     assert.equal(snap.sessions[0].session, sessionMetricKey('secret-session-alpha')) // 最近一次提示后 alpha 的 lastSeenAt 最新
     assert.deepEqual(Object.keys(snap.sessions[0]).sort(), [
-      'adoptionAdopted', 'adoptionEligible', 'facadeCalls', 'facadeErrors', 'facadeNoEvidenceCalls', 'firstSeenAt',
+      'adoptionAdopted', 'adoptionEligible', 'facadeCalls', 'facadeErrors', 'facadeNoEvidenceCalls',
+      'facadeParamErrors', 'facadeServerErrors', 'facadeTimeouts', 'firstSeenAt',
       'hintsByType', 'hintsConverted', 'hintsShown', 'jcodeBytes',
       'jcodeBytesByTool', 'jcodeCalls', 'jcodeTools', 'lastSeenAt', 'native', 'nativeFollowup',
       'session', 'summaryOnlyCalls', 'toolLoading', 'toolProfile',
@@ -338,6 +346,9 @@ test('metrics：按 trigger:facade:reason 记录提示展示/转化，并区分 
     const session = s.sessions[0]
     assert.equal(session.facadeCalls, 3)
     assert.equal(session.facadeErrors, 1)
+    assert.equal(session.facadeParamErrors, 0)
+    assert.equal(session.facadeServerErrors, 0)
+    assert.equal(session.facadeTimeouts, 0)
     assert.equal(session.facadeNoEvidenceCalls, 1)
     assert.equal(session.adoptionEligible, 1)
     assert.deepEqual(session.hintsByType, {
@@ -481,6 +492,9 @@ test('metrics：会话数与待转化队列有界；计数饱和；损坏/篡改
     assert.deepEqual(s.hintsByType, { 'grep:jcode_impact:references': { shown: 1, converted: 1 } })
     assert.equal(s.facadeCalls, 0)
     assert.equal(s.facadeErrors, 0)
+    assert.equal(s.facadeParamErrors, 0)
+    assert.equal(s.facadeServerErrors, 0)
+    assert.equal(s.facadeTimeouts, 0)
     assert.equal(s.facadeNoEvidenceCalls, 0)
     assert.equal(s.adoptionAdopted <= s.adoptionEligible, true)
     assert.equal(JSON.stringify(loaded).includes('Leak.java'), false)
@@ -492,6 +506,62 @@ test('metrics：会话数与待转化队列有界；计数饱和；损坏/篡改
     assert.equal(createMetricsStore({ filePath: file }).snapshot().totals.sessions, 0)
     writeFileSync(file, JSON.stringify({ schema_version: 99, sessions: [{ session: 'x' }] }))
     assert.equal(createMetricsStore({ filePath: file }).snapshot().totals.sessions, 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('metrics：facade 错误区分参数错误/服务端错误/超时，facadeErrors 保留总量（兼容 -32602 迁移）', () => {
+  const dir = freshDir()
+  const file = join(dir, 'errors.json')
+  try {
+    // 纯分类函数：JSON-RPC 错误码与错误文本（含核心迁移前后的 IllegalArgumentException/PROJECT_REQUIRED）。
+    assert.equal(classifyFacadeError({ value: {} }), null)
+    assert.equal(classifyFacadeError({ isError: true, content: [{ type: 'text', text: JSON.stringify({ jsonrpc: '2.0', error: { code: -32602, message: 'Invalid params' } }) }] }), 'param')
+    assert.equal(classifyFacadeError({ isError: true, error: { code: -32602, message: 'No project specified' } }), 'param')
+    assert.equal(classifyFacadeError({ isError: true, content: [{ type: 'text', text: '-32603: Tool execution failed: PROJECT_REQUIRED: project is required' }] }), 'param')
+    assert.equal(classifyFacadeError({ isError: true, value: { error: '-32603: Tool execution failed: java.lang.IllegalArgumentException: Invalid argument' } }), 'param')
+    assert.equal(classifyFacadeError({ isError: true, content: [{ type: 'text', text: '缺少必填参数 project' }] }), 'param')
+    assert.equal(classifyFacadeError({ isError: true, error: { code: -32603, message: 'Internal error: boom' } }), 'server')
+    assert.equal(classifyFacadeError({ isError: true, content: [{ type: 'text', text: '-32603: Tool execution failed: java.lang.NullPointerException: boom' }] }), 'server')
+    assert.equal(classifyFacadeError({ isError: true, value: { error: 'Tool execution failed: java.lang.RuntimeException: boom' } }), 'server')
+    assert.equal(classifyFacadeError({ isError: true, value: { error: '访问 JCodeIndex 控制面超时（pid 1，GET /v1/overview）。' } }), 'timeout')
+    assert.equal(classifyFacadeError({ isError: true, content: [{ type: 'text', text: 'Request timed out after 4000ms' }] }), 'timeout')
+    assert.equal(classifyFacadeError({ isError: true, error: { code: -32000, message: 'AbortError: The operation was aborted' } }), 'timeout')
+    // 无法判定的错误仍只计入总量，不臆测归类。
+    assert.equal(classifyFacadeError({ isError: true, value: { error: 'boom' } }), 'unknown')
+    assert.equal(classifyFacadeError({ isError: true, value: { error: '-32603' } }), 'server')
+
+    const store = createMetricsStore({ filePath: file, now: () => 1_790_000_000_000 })
+    const a = makeAgent('facade-error-kinds')
+    const meta = { tracked: true, root: ROOT, toolProfile: 'core', toolLoading: 'eager' }
+    const results = [
+      { isError: true, content: [{ type: 'text', text: JSON.stringify({ jsonrpc: '2.0', error: { code: -32602, message: 'Invalid params' } }) }] },
+      { isError: true, content: [{ type: 'text', text: '-32603: Tool execution failed: PROJECT_REQUIRED: project is required' }] },
+      { isError: true, value: { error: 'Tool execution failed: java.lang.NullPointerException: boom' } },
+      { isError: true, value: { error: '访问 JCodeIndex 控制面超时（pid 1，GET /v1/overview）。' } },
+      { isError: true, value: { error: 'boom' } },
+    ]
+    for (const result of results) store.observe(step(a, FACADE('jcode_routes')), result, meta)
+    const session = store.snapshot().sessions[0]
+    assert.equal(session.facadeCalls, 5)
+    assert.equal(session.facadeErrors, 5)
+    assert.equal(session.facadeParamErrors, 2)
+    assert.equal(session.facadeServerErrors, 1)
+    assert.equal(session.facadeTimeouts, 1)
+    assert.equal(session.facadeNoEvidenceCalls, 0)
+    assert.equal(session.adoptionEligible, 0)
+    const t = store.snapshot().totals
+    assert.equal(t.facadeErrors, 5)
+    assert.equal(t.facadeParamErrors, 2)
+    assert.equal(t.facadeServerErrors, 1)
+    assert.equal(t.facadeTimeouts, 1)
+    // 细分是总量的子集，未知错误留在总量里（total = param + server + timeout + 未归类）。
+    assert.equal(t.facadeParamErrors + t.facadeServerErrors + t.facadeTimeouts <= t.facadeErrors, true)
+    // 持久化与重载保持新字段。
+    const reloaded = createMetricsStore({ filePath: file, now: () => 1_790_000_000_000 }).snapshot()
+    assert.deepEqual(reloaded.totals, store.snapshot().totals)
+    assert.equal(readFileSync(file, 'utf8').includes('project is required'), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -248,6 +248,9 @@ test('classifyHint：高置信路由、项目透传与 precheck/summary_only 建
   assert.equal(classifyHint('grep', { pattern: 'OrderService' }, { matches: [{ path: 'README.md', lineNumber: 1, line: 'OrderService' }] }), null)
   assert.equal(classifyHint('grep', { pattern: 'OrderService' }, {}), null)
   assert.equal(classifyHint('grep', { pattern: 'orderService' }, { matches: [] }, scope), null)
+  // 小写标识符跨多个 Java 文件命中（变量名、方法名等）不是类型引用，降噪不提示。
+  assert.equal(classifyHint('grep', { pattern: 'orderService' }, grepValue, scope), null)
+  assert.equal(classifyHint('grep', { pattern: 'import' }, grepValue, scope), null)
 })
 
 test('classifyHint：read 仅在明确路由/配置绑定/Bean/接口/配置键/结构时给具体 facade', () => {
@@ -261,7 +264,11 @@ test('classifyHint：read 仅在明确路由/配置绑定/Bean/接口/配置键/
   assert.deepEqual(readService.suggested.arguments, { mode: 'dependencies', name: 'OrderService', summary_only: true, project: 'shop' })
 
   const beanField = classifyHint('read', { file_path: '/repo/OrderService.java' }, { path: '/repo/OrderService.java', lines: [{ text: '@Autowired' }, { text: 'private OrderRepository repo;' }] })
-  assert.equal(beanField.facade, 'jcode_beans')
+  // 仅有字段注入注解（@Autowired/@Resource/@Inject）太常见，不再单独触发 Bean 提示。
+  assert.equal(beanField, null)
+  const componentClass = classifyHint('read', { file_path: '/repo/ShopGateway.java' }, { path: '/repo/ShopGateway.java', lines: [{ text: '@Component' }, { text: 'class ShopGateway {}' }] })
+  assert.equal(componentClass.facade, 'jcode_beans')
+  assert.equal(componentClass.suggested.arguments.name, 'ShopGateway')
 
   const props = classifyHint('read', { file_path: '/repo/src/ShopProperties.java' }, { path: '/repo/src/ShopProperties.java', lines: [{ text: '@ConfigurationProperties(prefix = "shop.pay")' }, { text: 'class ShopProperties {}' }] })
   assert.equal(props.facade, 'jcode_config')
@@ -298,37 +305,43 @@ test('hint tracker：同一轮去重、冷却后忽视则退避、匹配 facade 
   const tracker = createHintTracker({ cooldownTurns: 2, cooldownStep: 1, conversionWindow: 3 })
   const agent = { id: 'a1' }
   const args = { pattern: 'OrderService' }
-  const value = { matches: [
-    { path: 'src/main/java/demo/App.java', lineNumber: 1, line: 'OrderService s' },
-    { path: 'src/main/java/demo/OrderController.java', lineNumber: 4, line: 'OrderService service;' },
-  ] }
+  // 每次调用换一组文件，避免同文件+facade 的长 TTL 去重干扰冷却/退避断言。
+  let v = 0
+  const value = () => {
+    v += 1
+    return { matches: [
+      { path: `src/main/java/demo/App${v}.java`, lineNumber: 1, line: 'OrderService s' },
+      { path: `src/main/java/demo/OrderController${v}.java`, lineNumber: 4, line: 'OrderService service;' },
+    ] }
+  }
   let n = 0
   const javaGrep = (extra = {}) => ({ agent, name: 'grep', arguments: args, toolStep: { round: ++n }, rootCallId: 'r1', ...extra })
 
+  const firstValue = value()
   const round1 = { round: ++n }
-  const first = tracker.observe({ agent, name: 'grep', arguments: args, toolStep: round1, rootCallId: 'r1' }, { value }, { project: 'shop' })
+  const first = tracker.observe({ agent, name: 'grep', arguments: args, toolStep: round1, rootCallId: 'r1' }, { value: firstValue }, { project: 'shop' })
   assert.equal(first.facade, 'jcode_impact')
   assert.equal(first.project, 'shop')
   // 同一 toolStep 对象（同一模型步骤）内的另一次工具调用不重复提示。
   const sameStep = { agent, name: 'grep', arguments: args, toolStep: round1, rootCallId: 'r1' }
-  assert.equal(tracker.observe(sameStep, { value }), null)
+  assert.equal(tracker.observe(sameStep, { value: firstValue }), null)
   // round2 冷却中；round3 允许第二次提示；round4 冷却中。
-  assert.equal(tracker.observe(javaGrep(), { value }), null)
-  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
-  assert.equal(tracker.observe(javaGrep(), { value }), null)
+  assert.equal(tracker.observe(javaGrep(), { value: value() }), null)
+  assert.equal(tracker.observe(javaGrep(), { value: value() }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value: value() }), null)
   // round5：第一次提示超窗未转化 → ignoredStreak=1，有效冷却从 2 退避到 3；diff=2 被抑制。
-  assert.equal(tracker.observe(javaGrep(), { value }), null)
+  assert.equal(tracker.observe(javaGrep(), { value: value() }), null)
   // round6：diff=3 达到退避后的冷却 → 重新展示；此前未转化使退避保持，但新提示开启窗口。
-  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value: value() }).facade, 'jcode_impact')
   assert.deepEqual(tracker.snapshot(), { hintsShown: 3, hintsConverted: 0, facadeCalls: 0, byFacade: { jcode_impact: { shown: 3, converted: 0 } } })
   // round7 调用匹配 facade：只转化仍有效的最近提示；清零退避并恢复基础冷却。
   assert.equal(tracker.observe({ agent, name: 'mcp__jcodeindex__jcode_impact', arguments: {}, toolStep: { round: ++n }, rootCallId: 'r9' }, { value: {} }), null)
   assert.deepEqual(tracker.snapshot(), { hintsShown: 3, hintsConverted: 1, facadeCalls: 1, byFacade: { jcode_impact: { shown: 3, converted: 1 } } })
   // 转化已清零退避并恢复基础冷却：上一提示在 round6，round8 diff=2 达到门槛即可再次提示；
   // 紧随其后的 round9 diff=1 仍处于冷却期。
-  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value: value() }).facade, 'jcode_impact')
   assert.equal(tracker.snapshot().hintsShown, 4)
-  assert.equal(tracker.observe(javaGrep(), { value }), null)
+  assert.equal(tracker.observe(javaGrep(), { value: value() }), null)
 
   // 不相干 facade 不计转化但仍算 facade 调用；已有未转化提示不重置退避。
   assert.equal(tracker.observe({ agent, name: 'mcp__jcodeindex__jcode_routes', toolStep: { round: ++n }, rootCallId: 'r10' }, { value: {} }), null)
@@ -339,24 +352,24 @@ test('hint tracker：同一轮去重、冷却后忽视则退避、匹配 facade 
   const noise = createHintTracker({ cooldownTurns: 0 })
   const noiseAgent = { id: 'noise' }
   const noisy = (extra = {}) => ({ agent: noiseAgent, name: 'grep', arguments: args, toolStep: {}, rootCallId: 'n', ...extra })
-  assert.equal(noise.observe(noisy({ parent: {} }), { value }), null)
-  assert.equal(noise.observe(noisy(), { value, isError: true }), null)
+  assert.equal(noise.observe(noisy({ parent: {} }), { value: firstValue }), null)
+  assert.equal(noise.observe(noisy(), { value: firstValue, isError: true }), null)
   assert.equal(noise.observe(noisy({ name: 'read' }), { value: { path: '/repo/README.md', lines: [] } }), null)
   assert.equal(noise.observe(noisy(), { value: { matches: [{ path: 'src/One.java', lineNumber: 1, line: 'OrderService' }] } }), null)
   assert.deepEqual(noise.snapshot(), { hintsShown: 0, hintsConverted: 0, facadeCalls: 0, byFacade: {} })
 
   // 每 agent 独立；forget 清理状态与退避后重新计数。
   const other = { id: 'a2' }
-  assert.equal(tracker.observe({ ...javaGrep(), agent: other }, { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe({ ...javaGrep(), agent: other }, { value: value() }).facade, 'jcode_impact')
   assert.equal(tracker.snapshot().hintsShown, 5)
   tracker.forget(other)
-  assert.equal(tracker.observe({ ...javaGrep(), agent: other }, { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe({ ...javaGrep(), agent: other }, { value: value() }).facade, 'jcode_impact')
   assert.equal(tracker.snapshot().hintsShown, 6)
   tracker.reset()
   assert.deepEqual(tracker.snapshot(), { hintsShown: 0, hintsConverted: 0, facadeCalls: 0, byFacade: {} })
   tracker.setCooldown(0)
-  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
-  assert.equal(tracker.observe(javaGrep(), { value }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value: value() }).facade, 'jcode_impact')
+  assert.equal(tracker.observe(javaGrep(), { value: value() }).facade, 'jcode_impact')
 
   // 退避上限可配：连续忽视最多把有效冷却推进到 maxCooldownTurns，而不是无限增长。
   const capped = createHintTracker({ cooldownTurns: 1, cooldownStep: 1, maxCooldownTurns: 2, conversionWindow: 1 })
@@ -364,8 +377,93 @@ test('hint tracker：同一轮去重、冷却后忽视则退避、匹配 facade 
   let r = 0
   const capGrep = () => ({ agent: cagent, name: 'grep', arguments: args, toolStep: { round: ++r }, rootCallId: 'c' })
   const shownRounds = []
-  for (let i = 0; i < 12; i += 1) if (capped.observe(capGrep(), { value })) shownRounds.push(r)
+  for (let i = 0; i < 12; i += 1) if (capped.observe(capGrep(), { value: value() })) shownRounds.push(r)
   assert.deepEqual(shownRounds.slice(0, 5), [1, 2, 4, 6, 8])
+})
+
+test('hint tracker：同一文件+facade 长 TTL 去重，不同 facade 或文件仍可提示，TTL 到期后可再次提示', () => {
+  const tracker = createHintTracker({ cooldownTurns: 0, dedupeTtlTurns: 2 })
+  const agent = { id: 'dedupe' }
+  let r = 0
+  const observe = (name, args, value) => tracker.observe(
+    { agent, name, arguments: args, toolStep: { round: ++r }, rootCallId: `d-${r}` },
+    { value },
+  )
+  const grepArgs = { pattern: 'OrderService' }
+  const groupA = { matches: [
+    { path: 'src/main/java/demo/A.java', lineNumber: 1, line: 'OrderService s' },
+    { path: 'src/main/java/demo/B.java', lineNumber: 2, line: 'OrderService t' },
+  ] }
+  const groupB = { matches: [
+    { path: 'src/main/java/demo/C.java', lineNumber: 1, line: 'OrderService u' },
+    { path: 'src/main/java/demo/D.java', lineNumber: 2, line: 'OrderService v' },
+  ] }
+  const readA = { path: 'src/main/java/demo/A.java', lines: [{ text: '@Service' }, { text: 'class A {}' }] }
+
+  const first = observe('grep', grepArgs, groupA)
+  assert.equal(first.facade, 'jcode_impact')
+  assert.equal(first.dedupeKey, 'jcode_impact:src/main/java/demo/A.java|src/main/java/demo/B.java')
+  // round2：同一文件组 + 同一 facade，即使冷却为 0 也被去重。
+  assert.equal(observe('grep', grepArgs, groupA), null)
+  // round3：TTL（2 轮）到期，同一文件组可再次提示。
+  assert.equal(observe('grep', grepArgs, groupA).facade, 'jcode_impact')
+  // round4：同一文件但不同 facade（read @Service → jcode_beans）仍提示一次，round5 去重。
+  assert.equal(observe('read', { file_path: 'src/main/java/demo/A.java' }, readA).facade, 'jcode_beans')
+  assert.equal(observe('read', { file_path: 'src/main/java/demo/A.java' }, readA), null)
+  // round6：不同文件组仍可提示。
+  assert.equal(observe('grep', grepArgs, groupB).facade, 'jcode_impact')
+  assert.equal(tracker.snapshot().hintsShown, 4)
+  assert.deepEqual(tracker.snapshot().byFacade, {
+    jcode_impact: { shown: 3, converted: 0 },
+    jcode_beans: { shown: 1, converted: 0 },
+  })
+})
+
+test('hint tracker：ignoredStreak 不被无关调用/pending 清空重置，只有真正转化才清零', () => {
+  const tracker = createHintTracker({ cooldownTurns: 1, cooldownStep: 3, maxCooldownTurns: 10, conversionWindow: 1, dedupeTtlTurns: 100 })
+  const agent = { id: 'adaptive' }
+  let r = 0
+  let v = 0
+  const group = () => {
+    v += 1
+    return { matches: [
+      { path: `src/main/java/demo/X${v}.java`, lineNumber: 1, line: 'OrderService x' },
+      { path: `src/main/java/demo/Y${v}.java`, lineNumber: 2, line: 'OrderService y' },
+    ] }
+  }
+  const grep = () => ({
+    agent, name: 'grep', arguments: { pattern: 'OrderService' }, toolStep: { round: ++r }, rootCallId: `a-${r}`,
+  })
+  const observeGrep = () => tracker.observe(grep(), { value: group() })
+  const observeOther = (name, value) => tracker.observe(
+    { agent, name, arguments: {}, toolStep: { round: ++r }, rootCallId: `o-${r}` },
+    { value },
+  )
+
+  // round1、round2：基础冷却 1，连续展示两条（窗口分别到 round2、round3）。
+  assert.equal(observeGrep().facade, 'jcode_impact')
+  assert.equal(observeGrep().facade, 'jcode_impact')
+  // round3：第一条提示过期 → ignoredStreak=1，有效冷却 1+3=4；diff=1 被抑制。
+  assert.equal(observeGrep(), null)
+  // round4：无关 facade 调用，第二条提示也过期 → ignoredStreak=2（有效冷却 7）。
+  // pending 已空但没有任何转化：这里不得把退避重置回基础冷却。
+  assert.equal(observeOther('mcp__jcodeindex__jcode_routes', { answer: 'ok' }), null)
+  // round5：新文件组 diff=3 < 7 仍被抑制（若 round4 错误清零退避，此处 diff=3 >= 1 会被错误展示）。
+  assert.equal(observeGrep(), null)
+  // round6~round8：diff=4/5/6 仍低于退避后的冷却 7。
+  assert.equal(observeGrep(), null)
+  assert.equal(observeGrep(), null)
+  assert.equal(observeGrep(), null)
+  // round9：diff=7 达到退避后的冷却 → 展示并开启新窗口（到 round10），退避保持。
+  assert.equal(observeGrep().facade, 'jcode_impact')
+  // round10：匹配 facade 转化 → 清零退避并恢复基础冷却 1。
+  assert.equal(observeOther('mcp__jcodeindex__jcode_impact', { answer: 'ok' }), null)
+  assert.equal(tracker.snapshot().hintsConverted, 1)
+  // round11：diff=2 >= 基础冷却 1 → 再次展示（若未清零，冷却仍为 7，diff=2 会被抑制）。
+  assert.equal(observeGrep().facade, 'jcode_impact')
+  assert.equal(tracker.snapshot().hintsShown, 4)
+  assert.equal(tracker.snapshot().hintsConverted, 1)
+  assert.equal(tracker.snapshot().facadeCalls, 2)
 })
 
 test('notice message builders produce user-role notice sources with bounded summaries', () => {

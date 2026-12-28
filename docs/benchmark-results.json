@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "experiment": "M3 core+eager vs full+on-demand（离线可复现；非真实模型评测）",
-  "generated_at": "2026-12-26T15:43:20.810Z",
+  "generated_at": "2026-12-28T13:19:59.694Z",
   "environment": {
     "node": "v24.11.1",
     "java": {
@@ -9,9 +9,9 @@
       "source": "JAVA_HOME"
     },
     "jar": {
-      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.8.1.jar",
-      "bytes": 25815558,
-      "sha256": "76115b84ae493c57374ee336889354cad9609013922f352a6900c47896f537d2"
+      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.8.2.jar",
+      "bytes": 25820682,
+      "sha256": "ef9b1d2c9e658f719642aadcdd5d51299d2af8e1936d08382fff03e2f8249e65"
     },
     "routing_guidance": {
       "section": "dsh-jcodeindex-routing",
@@ -344,6 +344,9 @@
         },
         "facadeCalls": 10,
         "facadeErrors": 0,
+        "facadeParamErrors": 0,
+        "facadeServerErrors": 0,
+        "facadeTimeouts": 0,
         "facadeNoEvidenceCalls": 2,
         "adoptionEligible": 8,
         "adoptionAdopted": 4,
@@ -521,6 +524,9 @@
         "byReason": {},
         "facadeCalls": 0,
         "facadeErrors": 0,
+        "facadeParamErrors": 0,
+        "facadeServerErrors": 0,
+        "facadeTimeouts": 0,
         "facadeNoEvidenceCalls": 0,
         "adoptionEligible": 0,
         "adoptionAdopted": 0,
