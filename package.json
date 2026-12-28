@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
   "version": "1.12.0",
-  "description": "JCodeIndex 3.8.1 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.11.0 bundles core 3.8.1 with jcode_impact mode=tests: from a name, files[] or a git diff, follow bounded call paths to JUnit 4/5 test methods with selector, direct/transitive bucket and path evidence; weak_candidates (name_only_path/name_pattern) stay out of strong tests; suggested_commands are never executed; breaking: old tests params and related_tests removed. 3.8.1 fixes: next is a {cursor} object again, summary_only never points at withheld detail, counts/report expose changes_analyzed on max_changes truncation, lifecycle methods strongly cover their test classes, and @Nested tests use runnable Outer$Inner names with enclosing-field call resolution (index format 5).",
+  "description": "JCodeIndex 3.8.2 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.12.0 bundles core 3.8.2 with jcode_impact mode=tests (selector, direct/transitive bucket, weak_candidates, suggested_commands never executed) and bounded call paths. 3.8.2 fixes: control-plane read timeout and degraded overview while indexing; snapshot_kind/commit_verified provenance and honest negative_claim_safe; incremental wait hints (waited_ms/stale_reason/next_retry_after_ms); JSON-RPC -32602 for PROJECT_REQUIRED. Plugin 1.12.0: bounded auto-index retry, hint dedup, facadeParamErrors.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
