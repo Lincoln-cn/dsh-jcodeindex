@@ -767,6 +767,172 @@ test('M2 自动预热：cooldown 按 retry_after 自动重试后进入重建并�
   }
 })
 
+test('M2 自动预热：控制面 control_timeout 前 3 次后恢复并完成索引，不误报三次失败', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+    })
+    await sleep(30) // 启动初始化完成后再切换控制面响应
+    let overviewCalls = 0
+    f.setOverview(async () => {
+      overviewCalls += 1
+      if (overviewCalls <= 3) {
+        throw Object.assign(new Error('control_timeout：控制面只读查询超过 3000 ms 未完成（索引写入期间 SQLite 读锁可能被占用）；请稍后重试。'), {
+          code: 'CONTROL_OVERLOADED', httpStatus: 503, serviceCode: 'control_timeout', retryable: true, retryAfterMs: 500,
+        })
+      }
+      if (overviewCalls === 4) {
+        return {
+          version: '3.4.1',
+          projects: [{ name: 'demo', root: f.root, state: 'indexing', indexing: true, head_commit: 'abcdef1234567890' }],
+        }
+      }
+      return {
+        version: '3.4.1',
+        projects: [{ name: 'demo', root: f.root, state: 'fresh', head_commit: 'abcdef1234567890' }],
+      }
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 2)
+    assert.equal(ok, true, `控制面恢复后应注入繁忙提示与就绪提示，实际 ${injected.length} 条`)
+    assert.match(injected[0].content[0].text, /控制面暂时繁忙/)
+    assert.match(injected[0].content[0].text, /不会重复提交重建/)
+    assert.doesNotMatch(injected[0].content[0].text, /自动索引失败|手动重建/)
+    assert.match(injected[1].content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    await sleep(80)
+    assert.equal(injected.length, 2, '不得注入三次失败或重试耗尽提示')
+    for (const message of injected) {
+      assert.doesNotMatch(message.content[0].text, /自动索引失败|已重试 \d+ 次仍失败|手动重建/)
+    }
+    assert.ok(overviewCalls >= 5, `应轮询越过 control_timeout、indexing 直到 fresh，实际查询 ${overviewCalls} 次`)
+    assert.equal(f.calls.refresh, 0, '核心过载期间不得额外申请刷新')
+    assert.equal(f.calls.reindex, 0, '自动预热绝不调用强制全量 /v1/reindex')
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 自动预热：核心降级总览（degraded stale 快照）按过载等待，不申请刷新', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+    })
+    await sleep(30)
+    let overviewCalls = 0
+    f.setOverview(async () => {
+      overviewCalls += 1
+      if (overviewCalls <= 2) {
+        return {
+          version: '3.8.2',
+          projects: [{
+            name: 'demo', root: f.root, state: 'stale', indexing: false, degraded: true, degraded_reason: 'overview_timeout',
+            error: '控制面只读查询暂时超时', job: null, head_commit: 'abcdef1234567890',
+          }],
+        }
+      }
+      return {
+        version: '3.8.2',
+        projects: [{ name: 'demo', root: f.root, state: 'fresh', indexing: false, head_commit: 'abcdef1234567890' }],
+      }
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.length >= 2)
+    assert.equal(ok, true, `降级快照恢复后应注入繁忙提示与就绪提示，实际 ${injected.length} 条`)
+    assert.match(injected[0].content[0].text, /控制面暂时繁忙/)
+    assert.match(injected[1].content[0].text, /JCodeIndex 已就绪：abcdef12 fresh/)
+    await sleep(60)
+    assert.equal(injected.length, 2)
+    assert.ok(overviewCalls >= 3)
+    assert.equal(f.calls.refresh, 0, 'degraded 快照不是 stale 需要重建，不得发出 /v1/refresh')
+    assert.equal(f.calls.reindex, 0)
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 自动预热：控制面持续超时仍会在等待上限后结束，不无限轮询', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 1,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+      indexWaitTimeoutMs: 60,
+    })
+    await sleep(30)
+    f.setOverview(async () => {
+      throw Object.assign(new Error('control_timeout：控制面只读查询超过 3000 ms 未完成；请稍后重试。'), {
+        code: 'CONTROL_OVERLOADED', httpStatus: 503, serviceCode: 'control_timeout', retryable: true,
+      })
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    const ok = await waitUntil(() => injected.some((message) => /已重试 1 次仍失败，已停止自动重试/.test(message.content[0].text)), 4000)
+    assert.equal(ok, true, '持续过载应在有界等待与重试后停止，实际未出现最终失败提示')
+    const texts = injected.map((message) => message.content[0].text)
+    assert.ok(texts.some((text) => /控制面持续繁忙（等待只读查询恢复超时）/.test(text)), texts.join('\n'))
+    assert.ok(texts.some((text) => /自动重试（第 1\/1 次）/.test(text)), texts.join('\n'))
+    assert.equal(texts.filter((text) => /已停止自动重试/.test(text)).length, 1, '只保留一条最终停止提示')
+    const overviewAfterLimit = f.calls.overview
+    await sleep(100)
+    assert.equal(f.calls.overview, overviewAfterLimit, '达到上限后不应继续轮询控制面')
+    assert.equal(f.calls.refresh, 0)
+    assert.equal(f.calls.reindex, 0)
+    emit(f.state, 'agent/disposed', { agent })
+  } finally {
+    f.cleanup()
+  }
+})
+
+test('M2 自动预热：等待控制面恢复期间 dispose 会中止轮询且不再注入', { skip: skipNoJava }, async () => {
+  const f = fixture({})
+  try {
+    apply(f.ctx, f.rawConfig, {
+      ...f.options,
+      autoIndexRetryAttempts: 2,
+      autoIndexRetryBaseMs: 10,
+      autoIndexRetryMaxMs: 20,
+      indexWaitTimeoutMs: 600,
+      indexPollMs: 15,
+    })
+    await sleep(30)
+    f.setOverview(async () => {
+      throw Object.assign(new Error('control_timeout：控制面只读查询超过 3000 ms 未完成'), {
+        code: 'CONTROL_OVERLOADED', httpStatus: 503, serviceCode: 'control_timeout', retryable: true,
+      })
+    })
+    const { agent, injected } = makeAgent(f.root)
+    emit(f.state, 'agent/created', { agent })
+    assert.equal(await waitUntil(() => injected.length >= 1), true, '应进入过载等待并注入一条繁忙提示')
+    assert.match(injected[0].content[0].text, /控制面暂时繁忙/)
+    // 让 waitForIndex 至少轮询一次后再 dispose
+    await waitUntil(() => f.calls.overview >= 3)
+    emit(f.state, 'agent/disposed', { agent })
+    const overviewAfterDispose = f.calls.overview
+    const injectedAfterDispose = injected.length
+    await sleep(120)
+    assert.equal(f.calls.overview, overviewAfterDispose, 'dispose 后应中止 waitForIndex 轮询')
+    assert.equal(injected.length, injectedAfterDispose, '中止后不得再注入失败或结束提示')
+    assert.equal(f.calls.refresh, 0)
+    assert.equal(f.calls.reindex, 0)
+  } finally {
+    f.cleanup()
+  }
+})
+
 test('M2 自动预热：agent dispose 与插件卸载都会清理待触发的重试定时器', { skip: skipNoJava }, async () => {
   const f = fixture({})
   try {

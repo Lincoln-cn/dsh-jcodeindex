@@ -11,6 +11,7 @@ import {
   createCoreControlClient,
   isControlBusyError,
   isControlFallbackError,
+  isControlOverloadedError,
   readControlMeta,
   waitForCoreOverview,
 } from '../lib/core-client.js'
@@ -108,7 +109,7 @@ test('client surfaces authentication, HTTP, malformed response, timeout and conn
 
 test('only missing, unreachable or incompatible control planes allow legacy CLI fallback', () => {
   for (const code of ['CONTROL_UNAVAILABLE', 'CONTROL_UNREACHABLE', 'CONTROL_INCOMPATIBLE']) assert.equal(isControlFallbackError({ code }), true)
-  for (const code of ['CONTROL_UNAUTHORIZED', 'CONTROL_HTTP', 'CONTROL_TIMEOUT', undefined]) assert.equal(isControlFallbackError({ code }), false)
+  for (const code of ['CONTROL_UNAUTHORIZED', 'CONTROL_HTTP', 'CONTROL_TIMEOUT', 'CONTROL_OVERLOADED', undefined]) assert.equal(isControlFallbackError({ code }), false)
   assert.equal(isControlFallbackError(null), false)
 })
 
@@ -173,4 +174,58 @@ test('waitForCoreOverview retries transient control errors then returns the read
   await assert.rejects(waitForCoreOverview(denied, '/ignored', { intervalMs: 1 }), (error) => error.code === 'CONTROL_UNAUTHORIZED')
   assert.equal(calls, 1)
   await assert.rejects(waitForCoreOverview({ async overview() { throw Object.assign(new Error('missing'), { code: 'CONTROL_UNAVAILABLE' }) } }, '/ignored', { timeoutMs: 12, intervalMs: 4 }), (error) => error.code === 'CONTROL_UNAVAILABLE')
+})
+
+test('503 control_timeout is a retryable control-plane overload, not unavailability or a second-writer conflict', async () => {
+  const meta = controlMeta(5003, 'overload-token', { version: '3.8.2' })
+  const payload = {
+    error: 'control_timeout',
+    timeout_ms: 3000,
+    retryable: true,
+    retry_after_ms: 500,
+    message: '控制面只读查询超过 3000 ms 未完成（索引写入期间 SQLite 读锁可能被占用）；请稍后重试。',
+  }
+  const response = (status, body) => async () => ({ ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) })
+  const overloaded = createCoreControlClient({ readMeta: () => meta, fetchImpl: response(503, payload) })
+  await assert.rejects(overloaded.overview('/ignored'), (error) => {
+    assert.equal(error.code, 'CONTROL_OVERLOADED')
+    assert.equal(error.serviceCode, 'control_timeout')
+    assert.equal(error.httpStatus, 503)
+    assert.equal(error.retryable, true)
+    assert.equal(error.retryAfterMs, 500)
+    assert.equal(error.payload.timeout_ms, 3000)
+    assert.equal(isControlOverloadedError(error), true)
+    assert.equal(isControlFallbackError(error), false, '活着但繁忙的核心绝不能回退到第二个 CLI 索引进程')
+    assert.equal(isControlBusyError(error), false, '过载不是 409 第二写入者冲突')
+    assert.ok(!error.message.includes(meta.token))
+    return true
+  })
+  // Older cores may omit retryable; control_timeout alone is still enough to classify overload.
+  const legacyShape = createCoreControlClient({
+    readMeta: () => meta,
+    fetchImpl: response(503, { error: 'control_timeout', timeout_ms: 3000, message: '索引写入中' }),
+  })
+  await assert.rejects(legacyShape.overview('/ignored'), (error) => error.code === 'CONTROL_OVERLOADED' && error.retryable === true && error.retryAfterMs === undefined)
+  assert.equal(isControlOverloadedError({ code: 'CONTROL_TIMEOUT' }), true)
+  assert.equal(isControlOverloadedError({ code: 'CONTROL_HTTP' }), false)
+  assert.equal(isControlOverloadedError(null), false)
+})
+
+test('waitForCoreOverview keeps polling through control-plane overload and client timeouts within its deadline', async () => {
+  let calls = 0
+  const client = {
+    async overview() {
+      calls += 1
+      if (calls <= 3) {
+        const overload = new Error('control_timeout：控制面只读查询超过 3000 ms 未完成')
+        overload.code = calls === 2 ? 'CONTROL_TIMEOUT' : 'CONTROL_OVERLOADED'
+        overload.httpStatus = 503
+        throw overload
+      }
+      return { service: { available: true }, projects: [{ name: 'demo', state: 'indexing', indexing: true }] }
+    },
+  }
+  const overview = await waitForCoreOverview(client, '/ignored', { timeoutMs: 500, intervalMs: 5 })
+  assert.equal(calls, 4)
+  assert.deepEqual(overview.projects[0], { name: 'demo', state: 'indexing', indexing: true })
 })
