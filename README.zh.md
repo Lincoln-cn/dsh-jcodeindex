@@ -5,7 +5,7 @@
 
 [English](README.md) · **简体中文**
 
-**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.8.2 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
+**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.9.0 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
 
 ![DSH 中的代码索引面板](docs/screenshots/overview.png)
 
@@ -22,17 +22,17 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上（`engines.dsh`） |
-| **Java** | Java 21+（内置 JCodeIndex 3.8.2 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
+| **Java** | Java 21+（内置 JCodeIndex 3.9.0 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.8.2。
+原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.9.0。
 
 ## 安装
 
 1. 在 DSH 插件市场搜索 **JCodeIndex** 安装（以实际上架状态为准），或使用 [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases) 中的发布包。
 2. 更新后若界面仍是旧版，按一次 DSH 右上角的刷新按钮；运行中的会话会保留。
 
-当前包版本为 **1.12.0**（随包 `java-code-indexer-3.8.2`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前包版本为 **1.13.0**（随包 `java-code-indexer-3.9.0`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速开始
 
@@ -58,15 +58,16 @@
 | `toolProfile` | 未填 `toolLoading` 时 | 暴露的工具 |
 | --- | --- | --- |
 | `core`（默认） | `eager`，直接可调，无需 `load_tools` | 6 个任务型 facade：`jcode_impact`、`jcode_routes`、`jcode_beans`、`jcode_config`、`jcode_audit`、`jcode_index` |
-| `full` | `on-demand`，用 `mcp__jcodeindex__load_tools` 预加载；或显式 `toolLoading:"eager"` | 全部底层工具：单项目 32 个，多项目 34 个 |
+| `full` | `on-demand`，用 `mcp__jcodeindex__load_tools` 预加载；或显式 `toolLoading:"eager"` | 全部底层工具：单项目 33 个，多项目 35 个 |
 
 `core` brief 默认返回 `answer`、`evidence[]`（最多 5 条 `file:line`）、`verify[]`、`next.cursor`、`index`、`truncated` 与 `report` 计数，默认 5 条 / 12 KB。`summary_only:true` 只返回 `answer`、`counts`、`verify` 与 `next`/`index`，不带证据列表；`jcode_index` 透传给索引状态结果。把 `next.cursor` 原样回传同一 facade 并保持查询条件不变；`verbose:true` 或 `detail:"full"` 获取完整平铺字段。
 
-## 当前版本能力（JCodeIndex 3.8.2 + 插件 1.12.0）
+## 当前版本能力（JCodeIndex 3.9.0 + 插件 1.13.0）
 
 ### 先证据、后结论：配置、审计与路由
 
 - `jcode_config(mode:"trace")` 在 brief `evidence[]` 中保留命中的绑定，逐条标注 `match_type`（`exact` / `parent_prefix` / `child_binding`）、可归属字段时的完整 `field_path` 与可读说明。`value_reads:0` 只表示未发现静态可解析的 `@Value` 读取点，不能据此断言字段未用。
+- **3.9.0 配置到行为链路**：`jcode_config(mode:"chain", config_key:"…")`（full 档：`trace_config_chain`）一次返回 `config_entries`、`bindings`、`chains`、`conditional_usages` 与 `gaps`；每个绑定给出 `value_reads`、`getter_refs`、`field_reads`、`environment_reads`。`parent_prefix` 不代表叶子键存在，零静态读取不代表未使用，反射/SpEL 标 unknown；只描述静态接线，不承诺运行期生效。
 - `jcode_audit` 候选新增稳定 `reason_code`、可读 `reason_label`、`review_priority`、`review_bucket`（`likely_safe_to_delete` / `needs_review` / `probably_still_used`）与 `confidence_reason`；摘要附原因分布；可按 `min_confidence`（`medium` / `high`）与 `reason` 过滤。候选、`uncertain[]` 与框架/反射用途都只是线索，需核验后处理。
 - `jcode_routes` 证据包含 `http_method`、`full_path`、`java_method`、`handler`、`controller`、`signature`、`parameters` 与 `return_type`；同一 controller 的多个路由可按 handler 方法区分。零结果在答案中直接说明 `negative_claim_safe` 及依据：只有索引 `fresh` 且 AST 用法证据完整才可作为静态否定证据。
 - **省略要自描述**：brief `evidence[]` 上限 5 条；条目多于实际列出时返回 `evidence_truncated:true`、`evidence_total`、`evidence_omitted` 与 `evidence_note`；`verbose:true` / `detail:"full"` 给出完整列表。`truncated` 只表示分页/结果字节截断，不表示展示省略。

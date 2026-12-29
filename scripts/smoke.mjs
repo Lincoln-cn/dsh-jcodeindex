@@ -157,12 +157,12 @@ async function initialize(client, label) {
   const result = await client.request('initialize', {
     protocolVersion: '2024-11-05',
     capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.12.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.13.0' },
   })
   assert.equal(result?.serverInfo?.name, 'java-code-indexer', 'serverInfo.name 应为 java-code-indexer')
   assert.equal(typeof result.serverInfo.version, 'string')
   assert.ok(result.serverInfo.version.length > 0, 'serverInfo.version 不应为空')
-    assert.equal(result.serverInfo.version, '3.8.2', 'serverInfo.version 应为随包核心 3.8.2')
+    assert.equal(result.serverInfo.version, '3.9.0', 'serverInfo.version 应为随包核心 3.9.0')
   assert.ok(result.capabilities?.tools, 'initialize 应声明 tools 能力')
   client.notify('notifications/initialized', {})
   console.log(`✓ ${label}: initialize 成功（server ${result.serverInfo.name} ${result.serverInfo.version}，protocol ${result.protocolVersion}）`)
@@ -232,7 +232,7 @@ const EXPECTED_TOOLS = [
   'find_implementations', 'find_overrides', 'find_references', 'find_related_tests', 'find_route',
   'find_symbol', 'find_usages', 'get_bean_dependencies', 'get_bean_dependents', 'get_call_graph',
   'get_code_metrics', 'get_file_info', 'get_type_hierarchy', 'health', 'index_status', 'list_modules',
-  'list_projects', 'reindex', 'search_all_projects', 'search_code', 'search_config', 'search_symbols', 'trace_config_key',
+  'list_projects', 'reindex', 'search_all_projects', 'search_code', 'search_config', 'search_symbols', 'trace_config_chain', 'trace_config_key',
 ]
 // McpServer.handleToolsList 只在多项目模式（projects.size() > 1）注册这两个工具。
 const MULTI_PROJECT_ONLY_TOOLS = ['list_projects', 'search_all_projects']
@@ -452,7 +452,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
 
     const health = await callTool(client, 'health')
     assert.equal(health.status, 'ok')
-    assert.equal(health.version, '3.8.2', 'health.version 应为随包核心 3.8.2')
+    assert.equal(health.version, '3.9.0', 'health.version 应为随包核心 3.9.0')
     assert.equal(health.projects, 1)
     const healthStats = Array.isArray(health.project_stats) ? health.project_stats[0] : null
     assert.ok(healthStats, 'health.project_stats 应含项目条目')
@@ -735,7 +735,7 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     const backslashHit = await callTool(client, 'search_config', { query: '\\' }, REQUEST_TIMEOUT_MS, true)
     assert.equal(backslashHit.total, 4, `2.9.0 search_config query=反斜杠 应字面命中 properties 原文的 4 个条目：${clip(JSON.stringify({ total: backslashHit.total, keys: backslashHit.config_entries?.map((entry) => entry.key) }))}`)
     assert.deepEqual(backslashHit.config_entries.map((entry) => entry.key).sort(), ['first', 'second', 'third', 'unicode'], '2.9.0 反斜杠字面量只应命中 application-demo.properties 的条目')
-    // 2.8.0：非法参数返回 JSON-RPC 顶层 error；核心 3.8.2 起 IllegalArgumentException 映射为 -32602 Invalid params（message 含可读的参数错误），不再是 result.isError 或 -32603。
+    // 2.8.0：非法参数返回 JSON-RPC 顶层 error；核心 3.9.0 起 IllegalArgumentException 映射为 -32602 Invalid params（message 含可读的参数错误），不再是 result.isError 或 -32603。
     const rpcErrorCases = [
       ['find_dependencies', { query: '*', dep_type: 'NPM' }, /dep_type 必须是 POM、GRADLE 或 IVY/],
       ['find_dependencies', { query: '*', limit: 0 }, /参数无效: limit/],
@@ -753,8 +753,8 @@ async function runSingleProject(tempRoot, homeDir, javaPath) {
     }
     console.log(`✓ 2.8.0/2.9.0 依赖/配置/错误语义通过：find_dependencies total=${depsAll.total}（POM ${pomDeps.total} + GRADLE ${gradleDeps.total} + IVY ${ivyDeps.total}，命名参数 named-args@${depByArtifact.get('named-args').version}，属性版本 property-version@${depByArtifact.get('property-version').version}，runtimeOnly→${depByArtifact.get('runtime-only').scope} / compileOnly→${depByArtifact.get('compile-only').scope} / testImplementation→${depByArtifact.get('test-only').scope}，IVY conf→scope：compile→${depByArtifact.get('ivy-compile').scope} / test→${depByArtifact.get('ivy-test').scope} / runtime→${depByArtifact.get('ivy-runtime').scope} / provided→${depByArtifact.get('ivy-provided').scope}，缺 org 回退 ${depByArtifact.get('ivy-default-org').group_id}@${depByArtifact.get('ivy-default-org').version}，notice 说明 Ant 静态解析限制），分页 limit=2 → total=${depsPage.total}、next_offset=${depsPage.next_offset}；search_config query=server total=${configFirst.total}，两页 returned=${configFirst.returned}+${configSecond.returned}，next_offset=${configFirst.next_offset}，content=整份原文；2.9.0 YAML 同名叶子行号 first.name=${yamlEntries.get('first.name').line}/second.name=${yamlEntries.get('second.name').line}，.properties 续行="${propEntries.get('first').value}"(line ${propEntries.get('first').line})、\\uXXXX→${propEntries.get('unicode').value}，.env export/#片段/引号内 #/空值解析正确；非法 dep_type 与 limit 均返回顶层 JSON-RPC error 且 message 可读`)
 
-    // 2.7.0/3.8.2 工作区变更端到端：修改已跟踪文件后，若 watcher 尚未完成增量，index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）；
-    // 若 watcher 已完成增量（snapshot_kind=watcher_incremental），核心 3.8.2 会同步 dirty digest 与提交元数据，此时必须报 fresh、摘要一致且提交可核对。两种状态都必须自洽。
+    // 2.7.0/3.9.0 工作区变更端到端：修改已跟踪文件后，若 watcher 尚未完成增量，index_status/health 报 stale + worktree_changed（索引摘要与当前摘要不同）；
+    // 若 watcher 已完成增量（snapshot_kind=watcher_incremental），核心 3.9.0 会同步 dirty digest 与提交元数据，此时必须报 fresh、摘要一致且提交可核对。两种状态都必须自洽。
     writeFileSync(join(demoDir, calculatorRel), calculatorSource.replace('return a + b;', 'return a + b + 1;'), 'utf8')
     let dirtyStatus = null
     for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -1393,7 +1393,7 @@ async function runCoreProfile(tempRoot, homeDir, javaPath) {
       await badClient.request('initialize', {
         protocolVersion: '2024-11-05',
         capabilities: {},
-      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.12.0' },
+      clientInfo: { name: 'dsh-jcodeindex-smoke', version: '1.13.0' },
       }, 8000)
     } catch (error) {
       startError = error
@@ -1564,7 +1564,7 @@ async function main() {
     await runCoreProfile(tempRoot, homeDir, resolved.javaPath)
     await runAutoRefresh(tempRoot, homeDir, resolved.javaPath)
     await runMultiProject(tempRoot, homeDir, resolved.javaPath)
-    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.8.2 进程）')
+    console.log('✓ smoke 全部通过（full 档单/多项目 + 默认 core 档 facade，真实 JCodeIndex 3.9.0 进程）')
   } catch (error) {
     console.error(`✗ smoke 失败：${error.stack ?? error}`)
     process.exitCode = 1

@@ -177,7 +177,7 @@ test('waitForCoreOverview retries transient control errors then returns the read
 })
 
 test('503 control_timeout is a retryable control-plane overload, not unavailability or a second-writer conflict', async () => {
-  const meta = controlMeta(5003, 'overload-token', { version: '3.8.2' })
+  const meta = controlMeta(5003, 'overload-token', { version: '3.9.0' })
   const payload = {
     error: 'control_timeout',
     timeout_ms: 3000,

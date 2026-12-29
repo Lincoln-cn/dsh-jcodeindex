@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "Bounded Java/Spring. Java 21+,projectRoot,projects,toolProfile,toolLoading. JCodeIndex 3.8.2/1.12.0: PROJECT_REQUIRED→-32602;low-noise hints;paths:direction/depth;tests:selector/bucket(direct/transitive)/confidence/covers,weak_candidates(name_only_path/name_pattern),suggested_commands(executed:false),covered/weak_only/no_test_found;summary_only,auto_refresh,index_notice,next.cursor {cursor},verify,negative_claim_safe,snapshot_kind,commit_verified,stale_reason,waited_ms,next_retry_after_ms,degraded;audit:review_bucket;local metrics:jcodeBytes/nativeFollowup/hintsByType/facadeParamErrors."
+    "description": "Bounded Java/Spring. Java 21+,projectRoot,projects,toolProfile,toolLoading. JCodeIndex 3.9.0/1.13.0: PROJECT_REQUIRED→-32602;low-noise hints;paths:direction/depth;tests:selector/bucket/confidence/covers;config chain:trace_config_chain→config_entries,bindings,chains,conditional_usages,gaps,value_reads/getter_refs/field_reads/environment_reads;summary_only,auto_refresh,index_notice,next.cursor {cursor},verify,negative_claim_safe,snapshot_kind,commit_verified,degraded;audit:review_bucket;local metrics:jcodeBytes/nativeFollowup/hintsByType/facadeParamErrors."
   }
 }
