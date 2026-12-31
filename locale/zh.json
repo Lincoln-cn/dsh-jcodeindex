@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JCodeIndex",
-    "description": "DSH 本地 Java/Spring 有界索引。Java 21+、projectRoot、projects、toolProfile、toolLoading。JCodeIndex 3.9.0 + 插件 1.13.0：PROJECT_REQUIRED→-32602；低噪提示、summary_only、auto_refresh、index_notice、next.cursor {cursor}；paths：direction/depth；tests：selector、bucket、confidence、covers；配置链 trace_config_chain→config_entries、bindings、chains、conditional_usages、gaps、value_reads/getter_refs/field_reads/environment_reads；verify、negative_claim_safe、snapshot_kind、commit_verified、degraded；审计 review_bucket；本地度量：jcodeBytes/nativeFollowup/hintsByType/facadeParamErrors。"
+    "description": "DSH 本地 Java/Spring 有界索引。Java 21+、projectRoot、projects、toolProfile、toolLoading。JCodeIndex 3.9.1 + 插件 1.14.0：PROJECT_REQUIRED→-32602；低噪提示、summary_only、auto_refresh、index_notice、next.cursor {cursor}；paths：direction/depth；tests：selector、bucket、confidence、covers；配置链 trace_config_chain→config_entries、bindings、chains、conditional_usages、gaps、value_reads/getter_refs/field_reads/environment_reads；verify（顶层+每条证据）、negative_claim_safe、snapshot_kind、commit_verified、degraded；审计 review_bucket；本地度量：jcodeBytes/nativeFollowup/hintsByType/facadeParamErrors、漏斗/采纳/Wilson 区间/版本分布、watchdog。"
   }
 }

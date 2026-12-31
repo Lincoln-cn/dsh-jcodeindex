@@ -1192,7 +1192,7 @@ test('M4 facade：summary_only counts/verify 与 index.fresh/negative_claim_safe
 })
 
 test('使用统计页派生模型：采用度 KPI、索引份额与工具分布只由已有计数器推导', () => {
-  const { summarizeUsageDashboard, formatMetricsRate } = loadClient().mod.__test
+  const { summarizeUsageDashboard, formatMetricsRate, formatMetricsInterval, formatMetricsVersions } = loadClient().mod.__test
   const empty = summarizeUsageDashboard(null)
   assert.equal(empty.available, false)
   assert.equal(empty.calls, null)
@@ -1207,8 +1207,11 @@ test('使用统计页派生模型：采用度 KPI、索引份额与工具分布�
       audits: { reportsGenerated: 2, reportsOpened: 1, auditsCompleted: 1, auditsFailed: 0 },
       totals: {
         sessions: 2, jcodeCalls: 10, jcodeBytes: 1000, jcodeBytesPerCall: 100, summaryOnlyCalls: 2,
-        hintsShown: 4, hintsConverted: 1, hintConversionRate: 0.25,
-        adoptionEligible: 4, adoptionAdopted: 1, adoptionRate: 0.25,
+        summaryOnlyFacadeCalls: 4, summaryOnlyDrilldowns: 1, summaryDrilldownRate: 0.25,
+        hintsShown: 4, hintsConverted: 1, hintConversionRate: 0.25, hintConversionInterval: [0.0456, 0.6994],
+        adoptionEligible: 4, adoptionAdopted: 1, adoptionRate: 0.25, adoptionUsed: 2, adoptionEdited: 1, adoptionVerifyRun: 1,
+        adoptionIntervals: { read: [0.0956, 0.9054], edited: [0.0456, 0.6994], verifyRun: [0.0456, 0.6994], used: [0.0956, 0.9054] },
+        versions: [{ version: '1.14.0', sessions: 2 }],
         native: { grep: 2, read: 3 }, nativeFollowup: { grep: 1, read: 2 },
         jcodeByTool: { jcode_impact: 6, jcode_routes: 4 }, jcodeBytesByTool: { jcode_impact: 700, jcode_routes: 300 },
         byMode: { eager: { sessions: 1, jcodeCalls: 7 }, 'on-demand': { sessions: 1, jcodeCalls: 3 } },
@@ -1231,6 +1234,15 @@ test('使用统计页派生模型：采用度 KPI、索引份额与工具分布�
   assert.equal(dash.adoptionEligible, 4)
   assert.equal(dash.adoptionAdopted, 1)
   assert.equal(dash.adoptionRate, 0.25)
+  assert.equal(dash.summaryOnlyFacadeCalls, 4)
+  assert.equal(dash.summaryOnlyDrilldowns, 1)
+  assert.equal(dash.summaryDrilldownRate, 0.25)
+  assert.equal(dash.adoptionUsed, 2)
+  assert.equal(dash.adoptionEdited, 1)
+  assert.equal(dash.adoptionVerifyRun, 1)
+  assert.deepEqual(dash.hintConversionInterval, [0.0456, 0.6994])
+  assert.deepEqual(dash.adoptionIntervals.verifyRun, [0.0456, 0.6994])
+  assert.deepEqual(dash.versions, [{ version: '1.14.0', sessions: 2 }])
   assert.deepEqual(dash.byMode, { eager: { sessions: 1, calls: 7 }, onDemand: { sessions: 1, calls: 3 } })
   assert.equal(dash.tools.length, 2)
   assert.equal(dash.tools[0].name, 'jcode_impact')
@@ -1254,15 +1266,26 @@ test('使用统计页派生模型：采用度 KPI、索引份额与工具分布�
   assert.equal(legacy.adoptionRate, null)
   assert.equal(legacy.summaryOnlyRate, null)
   assert.equal(legacy.nativeFollowupRate, null)
+  assert.equal(legacy.summaryOnlyFacadeCalls, null)
+  assert.equal(legacy.summaryDrilldownRate, null)
+  assert.equal(legacy.adoptionIntervals, null)
+  assert.equal(legacy.versions, null)
   // 非法值不得变成貌似可信的数字。
   const bad = summarizeUsageDashboard({ metrics: { totals: { jcodeCalls: '12', jcodeBytes: -1, jcodeByTool: { x: '3' } } } })
   assert.equal(bad.calls, null)
   assert.equal(bad.bytes, null)
   assert.deepEqual(bad.tools, [])
   assert.equal(bad.jcodeShare, null)
+  assert.equal(bad.hintConversionInterval, null)
   // 格式化：0.256→26%，非有限值为破折号。
   assert.equal(formatMetricsRate(0.256), '25.6%')
   assert.equal(formatMetricsRate(null), '—')
+  assert.equal(formatMetricsInterval([0.06149, 0.7924]), '6.1%–79.2%')
+  assert.equal(formatMetricsInterval(null), '—')
+  assert.equal(formatMetricsInterval([0.9, 0.1]), '—')
+  assert.equal(formatMetricsInterval([0, 1.2]), '—')
+  assert.equal(formatMetricsVersions([{ version: '1.14.0', sessions: 2 }, { version: '1.14.0', sessions: 1 }]), '1.14.0 × 2 · 1.14.0 × 1')
+  assert.equal(formatMetricsVersions(null), '')
 
   // 页面确实接入两个视图与以下渲染节点（防止只加模型不渲染）。
   for (const needle of ['summarizeUsageDashboard(overview)', 'usage.title', 'usage.kpi.calls', 'usage.kpi.adoption', 'usage.share.jcode', "view === 'usage' ? usageNode : statsRow", 'jci-index-tabs', 'jci-usage-kpis']) {

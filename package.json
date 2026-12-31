@@ -1,7 +1,7 @@
 {
   "name": "dsh-jcodeindex",
-  "version": "1.13.0",
-  "description": "JCodeIndex 3.9.0 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.13.0 bundles core 3.9.0 with jcode_impact mode=tests (selector, direct/transitive bucket, weak_candidates, suggested_commands never executed), bounded call paths and jcode_config mode=chain (trace_config_chain: config_entries, bindings, chains, conditional_usages, gaps; value_reads/getter_refs/field_reads/environment_reads). 3.9.0 fixes: control-plane read timeout and degraded overview; snapshot_kind/commit_verified provenance and negative_claim_safe; incremental wait hints; JSON-RPC -32602 for PROJECT_REQUIRED. Plugin 1.13.0: bounded auto-index retry, overload-aware warmup wait, hint dedup, facadeParamErrors.",
+  "version": "1.14.0",
+  "description": "JCodeIndex 3.9.1 for DeepSeek Harness: local Java/Spring index, 6 task facades and workspace-aware routing. Plugin 1.14.0 bundles core 3.9.1: evidence[] items carry a per-item verify command; jcode_impact mode=tests (selector, bucket, weak_candidates); bounded call paths; jcode_config mode=chain (config_entries, bindings, chains, gaps). Plugin 1.14.0: metrics v2 (summary_only follow-up funnel, adoption read/edit/verify signals, Wilson 95% intervals, sessions by plugin version); control-plane watchdog cleans a stale control file and re-registers the MCP server after the core dies.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -24,7 +24,7 @@
     "docs/SKILL-REFERENCE.md",
     "docs/benchmark-report.md",
     "docs/benchmark-results.json",
-    "vendor/java-code-indexer-3.9.0.jar",
+    "vendor/java-code-indexer-3.9.1.jar",
     "locale/*.json",
     "icon.svg",
     "README.md",
@@ -71,7 +71,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/config.test.mjs test/runtime.test.mjs test/core-client.test.mjs test/control.test.mjs test/overview.test.mjs test/plugin.test.mjs test/client.test.mjs test/proactive.test.mjs test/metrics.test.mjs test/audit.test.mjs test/plugin-m2.test.mjs",
+    "test": "node --test test/config.test.mjs test/runtime.test.mjs test/core-client.test.mjs test/control.test.mjs test/overview.test.mjs test/plugin.test.mjs test/client.test.mjs test/proactive.test.mjs test/metrics.test.mjs test/metrics-v2.test.mjs test/audit.test.mjs test/plugin-m2.test.mjs",
     "benchmark": "node scripts/benchmark/run.mjs",
     "smoke": "node scripts/smoke.mjs",
     "prepack": "node scripts/check-package.mjs"

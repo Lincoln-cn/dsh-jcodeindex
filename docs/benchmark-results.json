@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
   "experiment": "M3 core+eager vs full+on-demand（离线可复现；非真实模型评测）",
-  "generated_at": "2026-12-29T18:36:36.614Z",
+  "generated_at": "2026-12-31T18:29:14.760Z",
   "environment": {
     "node": "v24.11.1",
     "java": {
       "version": "21.0.7",
-      "source": "JAVA_HOME"
+      "source": "PATH"
     },
     "jar": {
-      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.9.0.jar",
-      "bytes": 25851635,
-      "sha256": "4763a514e19c17f4ccb447e742af639ba343ebed6518c5830efa0f32215fa255"
+      "path": "D:\\IdeaProjects\\dsh-jcodeindex\\vendor\\java-code-indexer-3.9.1.jar",
+      "bytes": 25851771,
+      "sha256": "d10a2c57c88ca7306776fac894b372f951c0538c153dc72885a271d56d67867c"
     },
     "routing_guidance": {
       "section": "dsh-jcodeindex-routing",
@@ -352,8 +352,54 @@
         "facadeServerErrors": 0,
         "facadeTimeouts": 0,
         "facadeNoEvidenceCalls": 2,
+        "facadeInfoCalls": 0,
+        "facadeCallsByFacade": {
+          "jcode_impact": 2,
+          "jcode_routes": 2,
+          "jcode_beans": 2,
+          "jcode_config": 2,
+          "jcode_audit": 2
+        },
+        "facadeNoEvidenceByFacade": {
+          "jcode_audit": 2
+        },
         "adoptionEligible": 8,
         "adoptionAdopted": 4,
+        "adoptionEdited": 0,
+        "adoptionVerifyRun": 0,
+        "adoptionUsed": 4,
+        "adoptionIntervals": {
+          "read": [
+            0.21521252682444186,
+            0.7847874731755582
+          ],
+          "edited": [
+            0,
+            0.3244156195108769
+          ],
+          "verifyRun": [
+            0,
+            0.3244156195108769
+          ],
+          "used": [
+            0.21521252682444186,
+            0.7847874731755582
+          ]
+        },
+        "hintsConversionInterval": [
+          0.34237195288961925,
+          1
+        ],
+        "summaryOnlyFacadeCalls": 0,
+        "summaryOnlyDrilldowns": 0,
+        "summaryDrilldownRate": null,
+        "facadeErrorRate": 0,
+        "versions": [
+          {
+            "version": "unknown",
+            "sessions": 1
+          }
+        ],
         "hintConversionRate": 1,
         "adoptionRate": 0.5,
         "byMode": {
@@ -532,8 +578,31 @@
         "facadeServerErrors": 0,
         "facadeTimeouts": 0,
         "facadeNoEvidenceCalls": 0,
+        "facadeInfoCalls": 0,
+        "facadeCallsByFacade": {},
+        "facadeNoEvidenceByFacade": {},
         "adoptionEligible": 0,
         "adoptionAdopted": 0,
+        "adoptionEdited": 0,
+        "adoptionVerifyRun": 0,
+        "adoptionUsed": 0,
+        "adoptionIntervals": {
+          "read": null,
+          "edited": null,
+          "verifyRun": null,
+          "used": null
+        },
+        "hintsConversionInterval": null,
+        "summaryOnlyFacadeCalls": 0,
+        "summaryOnlyDrilldowns": 0,
+        "summaryDrilldownRate": null,
+        "facadeErrorRate": null,
+        "versions": [
+          {
+            "version": "unknown",
+            "sessions": 1
+          }
+        ],
         "hintConversionRate": null,
         "adoptionRate": null,
         "byMode": {

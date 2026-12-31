@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -56,7 +57,7 @@ function withEnv(vars, fn) {
 function makeCtx({ mcpThrows = false, skillThrows = false } = {}) {
   const state = {
     loggerName: '', mcp: [], inject: [], skills: [], info: [], warn: [], error: [],
-    settingsConfigure: [], listeners: new Map(), effectLabels: [], disposed: 0,
+    settingsConfigure: [], listeners: new Map(), effectLabels: [], disposers: [], disposed: 0,
   }
   const fiber = { marker: 'jcodeindex-fiber' }
   state.fiber = fiber
@@ -107,6 +108,7 @@ function makeCtx({ mcpThrows = false, skillThrows = false } = {}) {
     effect(fn, label) {
       state.effectLabels.push(label)
       const dispose = fn()
+      if (typeof dispose === 'function') state.disposers.push({ label, dispose })
       return typeof dispose === 'function' ? dispose : () => {}
     },
     on(event, callback) {
@@ -515,8 +517,131 @@ test('volatile config updates hot-swap the MCP registration and invalid values w
   }
 })
 
+test('watchdog re-registers the MCP server after the core control plane dies (B1)', { skip: skipNoJava }, async () => {
+  const t = makeTemp()
+  try {
+    const demo = join(t.dir, 'demo')
+    mkdirSync(demo)
+    const jar = join(t.dir, 'fake.jar')
+    writeFileSync(jar, 'x')
+    const { ctx, state } = makeCtx()
+    const current = {
+      projectRoot: demo, projects: [], javaPath: realJava, jarPath: jar,
+      toolProfile: 'core', toolLoading: 'on-demand', env: {},
+    }
+    const refs = Object.fromEntries(Object.keys(current).map((key) => [key, { get: () => current[key] }]))
+    const probes = []
+    const coreClient = {
+      health: (dataDir) => new Promise((resolve, reject) => { probes.push({ dataDir, resolve, reject }) }),
+      overview: async () => ({
+        version: '3.9.1', default_project: 'demo', mode: 'single',
+        projects: [{ name: 'demo', root: demo, state: 'fresh', head_commit: 'abc12345' }],
+      }),
+      refresh: async () => ({ status: 'fresh', decision: 'noop', message: '索引已是最新' }),
+      reindex: async () => ({ job: { job_id: 'must-not-be-used', state: 'running' } }),
+    }
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const nextProbe = async () => {
+      const deadline = Date.now() + 3000
+      while (probes.length === 0) {
+        if (Date.now() > deadline) throw new Error('watchdog 未按预期探测 /v1/health')
+        await sleep(3)
+      }
+      return probes.shift()
+    }
+    const settle = async (predicate) => {
+      const deadline = Date.now() + 3000
+      while (!predicate()) {
+        if (Date.now() > deadline) throw new Error('等待看门狗处理超时')
+        await sleep(3)
+      }
+    }
+    const codeError = (code) => Object.assign(new Error(code), { code })
+    const controlDir = join(demo, '.jindexer')
+    const controlFile = join(controlDir, 'control.json')
+    const writeControl = (pid) => writeFileSync(controlFile, JSON.stringify({
+      service: 'jcodeindex-control', protocol_version: 1, version: '3.9.1', host: '127.0.0.1',
+      port: 52133, pid, token: 'tok', started_at: new Date().toISOString(), started_at_ms: Date.now(),
+    }))
+
+    await withEnv({ DSH_HOME: t.dir, JCODEINDEX_PROJECT_ROOT: undefined }, async () => {
+      apply(ctx, refs, { coreClient, watchdogMs: 5, watchdogFailures: 2, ...fastOptions })
+      // 健康的控制面：探针带正确的 dataDir，成功则保持现有注册。
+      const healthy = await nextProbe()
+      assert.equal(healthy.dataDir, controlDir)
+      healthy.resolve({ ok: true })
+      await sleep(12)
+      assert.equal(state.mcp.length, 1)
+      assert.equal(state.disposed, 0)
+
+      // 503/超时等“忙”错误不算死亡：连续三次也不重启。
+      for (let i = 0; i < 3; i++) {
+        const probe = await nextProbe()
+        probe.reject(codeError(i === 0 ? 'CONTROL_OVERLOADED' : 'CONTROL_TIMEOUT'))
+        await sleep(3)
+        assert.equal(state.mcp.length, 1, '核心忙碌/超时不会触发重启')
+        assert.equal(state.disposed, 0)
+      }
+
+      // 陈旧的 control.json 指向已退出的 pid。
+      const exited = spawnSync(process.execPath, ['-e', 'process.exit(0)'])
+      mkdirSync(controlDir, { recursive: true })
+      writeControl(exited.pid)
+
+      // 第一次“控制面不可达”只计失败，不重启也不删文件。
+      const deadOne = await nextProbe()
+      deadOne.reject(codeError('CONTROL_UNREACHABLE'))
+      await sleep(3)
+      assert.equal(state.mcp.length, 1)
+      assert.equal(state.disposed, 0)
+      assert.equal(existsSync(controlFile), true, '单次探测失败不应清理控制文件')
+
+      // 连续第二次失败：清理陈旧控制文件、注销旧注册并重新注册（宿主会重新 spawn 核心）。
+      const deadTwo = await nextProbe()
+      deadTwo.reject(codeError('CONTROL_UNREACHABLE'))
+      await settle(() => state.mcp.length === 2)
+      assert.equal(state.disposed, 1)
+      assert.equal(state.mcp[1].entry.cwd, demo)
+      assert.equal(existsSync(controlFile), false, 'pid 已死的 control.json 应被清理')
+      assert.equal(state.warn.some((line) => /控制面失联（CONTROL_UNREACHABLE，已清理陈旧控制文件）/.test(line)), true, JSON.stringify(state.warn))
+
+      // 控制文件指向存活进程时：仍可重新注册，但绝不删除控制文件。
+      writeControl(process.pid)
+      for (let i = 0; i < 2; i++) {
+        const probe = await nextProbe()
+        probe.reject(codeError('CONTROL_UNAVAILABLE'))
+        await sleep(3)
+      }
+      await settle(() => state.mcp.length === 3)
+      assert.equal(state.disposed, 2)
+      assert.equal(existsSync(controlFile), true, '存活进程的控制文件必须保留')
+
+      // 重注册后恢复正常：连续成功不再重启。
+      for (let i = 0; i < 3; i++) {
+        const probe = await nextProbe()
+        probe.resolve({ ok: true })
+        await sleep(3)
+      }
+      assert.equal(state.mcp.length, 3)
+
+      // 插件释放后 watchdog 停止探测。
+      const runtime = state.disposers.find((entry) => entry.label === 'dsh-jcodeindex: runtime recovery')
+      assert.ok(runtime, '应注册 runtime recovery 释放钩子')
+      runtime.dispose()
+      await sleep(10)
+      for (const pending of probes.splice(0)) pending.resolve({ ok: true })
+      await sleep(15)
+      assert.equal(probes.length, 0, '释放后不应再探测控制面')
+      assert.equal(state.mcp.length, 3)
+      assert.equal(state.disposed, 2)
+    })
+  } finally {
+    t.cleanup()
+  }
+})
+
 test('the bundled jar exists next to the package and is a non-trivial jar', () => {
-  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.9\.0\.jar$/)
+  assert.match(BUNDLED_JAR, /vendor[\\/]java-code-indexer-3\.9\.1\.jar$/)
   const bytes = readFileSync(BUNDLED_JAR)
   assert.ok(bytes.length > 1_000_000)
   assert.equal(bytes[0], 0x50)

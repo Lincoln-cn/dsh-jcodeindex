@@ -2,7 +2,7 @@
 name: jcodeindex
 description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：先按工作区路由，再用 6 个任务型 facade 查影响、路由、Bean、配置、误删审计与索引状态；优先读 answer、evidence、verify 与 next.cursor。
 ---
-# JCodeIndex（核心 3.9.0 · 插件 1.13.0；承接核心 3.8.2/插件 1.12.0、核心 3.8.1/插件 1.11.0）
+# JCodeIndex（核心 3.9.1 · 插件 1.14.0；承接核心 3.8.2/插件 1.12.0、核心 3.8.1/插件 1.11.0）
 
 默认 `tool_profile=core`：6 个 `mcp__jcodeindex__jcode_*` 可用；Java/Spring 改动、调用链、路由、Bean、配置或审计先调 facade，纯讨论用 `grep`/`read`。
 
@@ -21,7 +21,7 @@ description: 用 JCodeIndex 本地索引理解 Java/Spring 项目：先按工作
 7. **3.6.x 证据边界**：`jcode_config(mode:"trace")` 带 `match_type`/`field_path`；`parent_prefix_only:true` 仅父键前缀承接。`jcode_audit` 候选带 `reason_code`/`reason_label`/`review_bucket`，可按 `min_confidence` 过滤。`jcode_routes` 带 `http_method`/`java_method`/`handler`。brief `evidence[]` 省略带 `evidence_truncated:true`/`evidence_total`/`evidence_omitted`/`evidence_note`；审计零候选 `has_more:false`、`next:null`、`truncated:false`。
 8. **3.7.0 paths**：`jcode_impact {"mode":"paths","name":"Type.method","direction":"callers|callees|both","depth":3}` 给 `paths[]`，每跳 `kind`（`direct_call`/`interface_impl`/`override`）与位置；`depth` 默认 3 上限 5、≤200 节点。`cycles[]`/`unresolved[]` 不静默断链，`boundary_nodes[]`/`truncated_reason` 标截断；`entry_points[]` 给入口。静态有界。
 9. **3.8.x tests**：`jcode_impact {"mode":"tests","name":"Type.method"}` 或 `files`/`base`/`head`；旧参数报错。`tests[]` 带 `selector`/`bucket`（`direct`/`transitive`）/`confidence`/`covers[]`；`changes[]` 的 `status`：`covered`/`weak_only`/`no_test_found`。`name_only`/`name_pattern` 只进 `weak_candidates[]`（`name_only_path`）；`suggested_commands[]` 仅建议（`executed:false`）。仅 Java 方法 JUnit 4/5；零强关联不能跳过测试。3.8.1：`next` 为 `{cursor}`；`summary_only` 不提未返回 report；`changes_analyzed` 标截断；生命周期强关联；`@Nested` 用 `Outer$Inner`。3.8.2：`snapshot_kind`/`commit_verified` 定 `negative_claim_safe`；`degraded` 快照；`waited_ms`/`stale_reason`/`next_retry_after_ms`；-32602；`facadeParamErrors`/`facadeServerErrors`/`facadeTimeouts`。
-10. **3.9.0 config chain**：`jcode_config {"mode":"chain","config_key":"…"}`（full：`trace_config_chain`）返回 `config_entries`/`bindings`/`chains`/`conditional_usages`/`gaps`；绑定带 `value_reads`、`getter_refs`、`field_reads`、`environment_reads`；`parent_prefix` 不等于叶子键存在，零读取不证明未使用，反射/SpEL 标 unknown，不承诺运行时生效。
+10. **3.9.1 config chain**：`jcode_config {"mode":"chain","config_key":"…"}`（full：`trace_config_chain`）返回 `config_entries`/`bindings`/`chains`/`conditional_usages`/`gaps`；绑定带 `value_reads`、`getter_refs`、`field_reads`、`environment_reads`；`parent_prefix` 不等于叶子键存在，零读取不证明未使用，反射/SpEL 标 unknown，不承诺运行时生效。
 
 ## 隐私与边界
 本地度量可 `metricsEnabled:false` 关闭；只记计数/工具/原因/时间哈希，**不存源码**或项目/路径/查询/参数。提示自适应冷却（`hintAdaptiveCooldown`、`hintCooldownStep`、`hintMaxCooldownTurns`）；200 轮内同 facade+文件去重（窗口 3 轮），@Autowired 等不触发 Bean 提示，仅 facade 采纳清零未转化。见 `docs/benchmark-report.md` 和 `docs/ai-adoption-analysis.md`。

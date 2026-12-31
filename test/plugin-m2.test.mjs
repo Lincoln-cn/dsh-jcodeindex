@@ -833,7 +833,7 @@ test('M2 自动预热：核心降级总览（degraded stale 快照）按过载�
       overviewCalls += 1
       if (overviewCalls <= 2) {
         return {
-          version: '3.9.0',
+          version: '3.9.1',
           projects: [{
             name: 'demo', root: f.root, state: 'stale', indexing: false, degraded: true, degraded_reason: 'overview_timeout',
             error: '控制面只读查询暂时超时', job: null, head_commit: 'abcdef1234567890',
@@ -841,7 +841,7 @@ test('M2 自动预热：核心降级总览（degraded stale 快照）按过载�
         }
       }
       return {
-        version: '3.9.0',
+        version: '3.9.1',
         projects: [{ name: 'demo', root: f.root, state: 'fresh', indexing: false, head_commit: 'abcdef1234567890' }],
       }
     })

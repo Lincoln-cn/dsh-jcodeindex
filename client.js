@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': '例如 D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': '留空自动探测（JCODEINDEX_JAVA → JAVA_HOME → PATH）。显式填写时只使用该路径，不合格不会回退。',
       'advanced.jarPath.label': '自定义 JAR 路径',
-      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.9.0',
+      'advanced.jarPath.placeholder': '留空使用内置的 JCodeIndex 3.9.1',
       'advanced.jarPath.hint': '一般无需填写。指定的 JAR 必须能由该 Java 21+ 运行时执行。',
       'advanced.startup.label': '启动超时（秒）',
       'advanced.startup.hint': '1–300 秒，默认 60。',
@@ -150,7 +150,7 @@ window.__ModuleLoader__.load({
       'advanced.javaPath.placeholder': 'e.g. D:\\Java\\jdk-21\\bin\\java.exe',
       'advanced.javaPath.hint': 'Leave empty for auto-detection (JCODEINDEX_JAVA → JAVA_HOME → PATH). When set explicitly it is the only candidate and never falls back.',
       'advanced.jarPath.label': 'Custom JAR path',
-      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.9.0',
+      'advanced.jarPath.placeholder': 'Leave empty to use the bundled JCodeIndex 3.9.1',
       'advanced.jarPath.hint': 'Usually unnecessary. The specified JAR must run on the selected Java 21+ runtime.',
       'advanced.startup.label': 'Startup timeout (seconds)',
       'advanced.startup.hint': '1–300 seconds, default 60.',
@@ -371,6 +371,11 @@ window.__ModuleLoader__.load({
       'usage.signals.title': '提示与路由', 'usage.signals.hints': '提示转化率', 'usage.signals.hintsSub': '{converted} / {shown} 次提示在窗口内转为对应 facade 调用',
       'usage.signals.hintTypes': '提示类型（触发:facade:原因 → 转化 / 展示）', 'usage.signals.hintType': '{key} · {converted} / {shown}', 'usage.signals.noHintTypes': '尚无分类提示记录。',
       'usage.signals.diagnostics': 'Facade 调用 {calls} 次 · 错误 {errors} · 成功但无证据可采纳 {noEvidence} 次',
+      'usage.signals.summaryFunnel': '摘要先行 {calls} 次 · 之后同 facade 非摘要成功下钻 {drilldowns} 次（{rate}）',
+      'usage.signals.adoptionSignals': '证据使用信号：read {adopted} 条（{readRate}）· edit {edited} 条（{editRate}）· verify {verified} 条（{verifyRate}）· eligible {eligible}',
+      'usage.signals.adoptionCI': '95% Wilson 区间：read {readCI} · edit {editCI} · verify {verifyCI}（样本少时区间很宽）',
+      'usage.signals.hintCI': '转化率 95% Wilson 区间 {ci}',
+      'usage.signals.versions': '核心版本分布（会话数）：{versions}',
       'usage.signals.semantics': '口径：未展示 = hintsShown 为 0（不是漏报机会数）；已展示未转化 = hintsShown − hintsConverted；展示后转化 = hintsConverted。读取配置计入 read，原因区分为 config 或 config_binding。',
       'usage.signals.mode': '加载模式分布', 'usage.signals.eager': 'eager 常驻', 'usage.signals.onDemand': 'on-demand 按需', 'usage.signals.sessions': '{n} 会话', 'usage.signals.calls': '{n} 次调用',
       'usage.signals.audits': '一键审计：生成 {generated} 份报告 · 打开 {opened} 次', 'usage.signals.noAudits': '尚无审计报告记录',
@@ -456,6 +461,11 @@ window.__ModuleLoader__.load({
       'usage.signals.title': 'Hints & routing', 'usage.signals.hints': 'Hint conversion', 'usage.signals.hintsSub': '{converted} / {shown} hints turned into a matching facade call within the window',
       'usage.signals.hintTypes': 'Hint types (trigger:facade:reason → converted / shown)', 'usage.signals.hintType': '{key} · {converted} / {shown}', 'usage.signals.noHintTypes': 'No typed hint records yet.',
       'usage.signals.diagnostics': 'Facade calls {calls} · errors {errors} · successful calls with no eligible evidence {noEvidence}',
+      'usage.signals.summaryFunnel': 'Counts-first {calls} calls · drilled down by a later non-summary success on the same facade {drilldowns} times ({rate})',
+      'usage.signals.adoptionSignals': 'Evidence usage: read {adopted} ({readRate}) · edit {edited} ({editRate}) · verify {verified} ({verifyRate}) · eligible {eligible}',
+      'usage.signals.adoptionCI': '95% Wilson interval: read {readCI} · edit {editCI} · verify {verifyCI} (wide when samples are small)',
+      'usage.signals.hintCI': 'Conversion 95% Wilson interval {ci}',
+      'usage.signals.versions': 'Core versions (sessions): {versions}',
       'usage.signals.semantics': 'Definitions: never shown = hintsShown is 0 (not a count of missed chances); shown but unconverted = hintsShown − hintsConverted; converted after shown = hintsConverted. Config reads count as read and use reason config or config_binding.',
       'usage.signals.mode': 'Loading mode', 'usage.signals.eager': 'eager', 'usage.signals.onDemand': 'on-demand', 'usage.signals.sessions': '{n} sessions', 'usage.signals.calls': '{n} calls',
       'usage.signals.audits': 'One-click audits: {generated} reports generated · {opened} opened', 'usage.signals.noAudits': 'No audit reports recorded yet',
@@ -616,6 +626,11 @@ window.__ModuleLoader__.load({
       'metrics.jcodeBytesSub': '按返回文本估算的原始字节量（非 tokenizer）',
       'metrics.summaryOnly': 'summary-only 调用',
       'metrics.summaryOnlySub': '仅 count/verify · 之后 3 次原生调用 grep {grep} / read {read}',
+      'metrics.summaryFunnel': '摘要先行 → 同 facade 下钻',
+      'metrics.summaryFunnelSub': 'summary_only {calls} 次 · 之后 3 轮内非摘要成功调用',
+      'metrics.adoptionSignals': '证据使用 read {read} · edit {edited} · verify {verify}',
+      'metrics.adoptionCI': '95% CI {ci}',
+      'metrics.versions': '核心版本分布：{versions}',
       'metrics.byTool': 'jcode 工具分布',
       'metrics.byToolEmpty': '尚无 jcode 工具调用',
       'metrics.export': '导出 JSON',
@@ -681,6 +696,11 @@ window.__ModuleLoader__.load({
       'metrics.jcodeBytesSub': 'Raw returned text bytes, not a tokenizer count',
       'metrics.summaryOnly': 'summary-only calls',
       'metrics.summaryOnlySub': 'counts/verify only · native `grep` {grep} / `read` {read} in the next 3 calls',
+      'metrics.summaryFunnel': 'Counts first → same-facade drill-down',
+      'metrics.summaryFunnelSub': '{calls} summary_only calls · non-summary success within the next 3 rounds',
+      'metrics.adoptionSignals': 'Evidence usage read {read} · edit {edited} · verify {verify}',
+      'metrics.adoptionCI': '95% CI {ci}',
+      'metrics.versions': 'Core versions: {versions}',
       'metrics.byTool': 'JCodeIndex tool breakdown',
       'metrics.byToolEmpty': 'No JCodeIndex tool calls yet',
       'metrics.export': 'Export JSON',
@@ -1160,6 +1180,24 @@ window.__ModuleLoader__.load({
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '—'
       const pct = Math.max(0, Math.min(100, value * 100))
       return `${Math.round(pct * 10) / 10}%`
+    }
+
+    /** 95% Wilson 区间 [lo, hi] 的展示；数据不合法（非 0..1、缺项）返回 '—'，由调用方决定是否省略。 */
+    function formatMetricsInterval(interval) {
+      if (!Array.isArray(interval) || interval.length !== 2) return '—'
+      const [lo, hi] = interval
+      if (typeof lo !== 'number' || typeof hi !== 'number' || !Number.isFinite(lo) || !Number.isFinite(hi)) return '—'
+      if (lo < 0 || hi > 1 || lo > hi) return '—'
+      return `${formatMetricsRate(lo)}–${formatMetricsRate(hi)}`
+    }
+
+    /** 版本分布 → `1.14.0 × 3 · 1.14.0 × 1`（只读元数据，不涉及会话正文）。 */
+    function formatMetricsVersions(versions) {
+      if (!Array.isArray(versions)) return ''
+      return versions
+        .filter((row) => row && typeof row.version === 'string' && row.version)
+        .map((row) => `${row.version} × ${typeof row.sessions === 'number' && Number.isFinite(row.sessions) ? Math.max(0, Math.floor(row.sessions)) : 0}`)
+        .join(' · ')
     }
 
     function metricsExportLink(metrics) {
@@ -1928,6 +1966,11 @@ window.__ModuleLoader__.load({
       const metricsNative = metricsTotals && metricsTotals.native ? metricsTotals.native : { grep: 0, read: 0 }
       const metricsFollowup = metricsTotals && metricsTotals.nativeFollowup ? metricsTotals.nativeFollowup : { grep: 0, read: 0 }
       const metricsAudits = metricsSnap && metricsSnap.audits ? metricsSnap.audits : { reportsGenerated: 0, reportsOpened: 0, auditsCompleted: 0, auditsFailed: 0 }
+      const metricsAdoptionIntervals = metricsTotals && metricsTotals.adoptionIntervals && typeof metricsTotals.adoptionIntervals === 'object' ? metricsTotals.adoptionIntervals : null
+      const metricsVersions = formatMetricsVersions(metricsTotals && metricsTotals.versions)
+      const metricsAdoptionCI = metricsAdoptionIntervals
+        ? t('metrics.adoptionCI', { ci: `${formatMetricsInterval(metricsAdoptionIntervals.read)} · ${formatMetricsInterval(metricsAdoptionIntervals.edited)} · ${formatMetricsInterval(metricsAdoptionIntervals.verifyRun)}` })
+        : null
       const metricTile = (key, label, value, sub) => h(
         'div',
         { className: 'jci-metric', key },
@@ -1975,12 +2018,14 @@ window.__ModuleLoader__.load({
                   metricTile('jcode', t('metrics.jcodeCalls'), String(metricsTotals.jcodeCalls || 0), t('metrics.callsSub', { eager: metricsEager.jcodeCalls || 0, onDemand: metricsOnDemand.jcodeCalls || 0 })),
                   metricTile('native', t('metrics.native'), `${metricsNative.grep || 0} / ${metricsNative.read || 0}`, t('metrics.nativeSub')),
                   metricTile('hints', t('metrics.hints'), `${metricsTotals.hintsConverted || 0} / ${metricsTotals.hintsShown || 0}`, `${t('metrics.hintsSub')} · ${formatMetricsRate(metricsTotals.hintConversionRate)}`),
-                  metricTile('adoption', t('metrics.adoption'), `${metricsTotals.adoptionAdopted || 0} / ${metricsTotals.adoptionEligible || 0}`, `${t('metrics.adoptionSub')} · ${formatMetricsRate(metricsTotals.adoptionRate)}`),
+                  metricTile('adoption', t('metrics.adoption'), `${metricsTotals.adoptionAdopted || 0} / ${metricsTotals.adoptionEligible || 0}`, `${t('metrics.adoptionSub')} · ${formatMetricsRate(metricsTotals.adoptionRate)} · ${t('metrics.adoptionSignals', { read: metricsTotals.adoptionUsed || 0, edited: metricsTotals.adoptionEdited || 0, verify: metricsTotals.adoptionVerifyRun || 0 })}${metricsAdoptionCI ? ` · ${metricsAdoptionCI}` : ''}`),
                   metricTile('audits', t('metrics.audits'), `${metricsAudits.reportsGenerated || 0} / ${metricsAudits.reportsOpened || 0}`, t('metrics.auditsSub', { completed: metricsAudits.auditsCompleted || 0, failed: metricsAudits.auditsFailed || 0 })),
                   metricTile('bytes', t('metrics.jcodeBytes'), formatBytes(metricsTotals.jcodeBytes || 0), t('metrics.jcodeBytesSub')),
                   metricTile('summaryOnly', t('metrics.summaryOnly'), String(metricsTotals.summaryOnlyCalls || 0), t('metrics.summaryOnlySub', { grep: metricsFollowup.grep || 0, read: metricsFollowup.read || 0 })),
+                  metricTile('summaryFunnel', t('metrics.summaryFunnel'), `${metricsTotals.summaryOnlyDrilldowns || 0} / ${metricsTotals.summaryOnlyFacadeCalls || 0}`, `${t('metrics.summaryFunnelSub', { calls: metricsTotals.summaryOnlyFacadeCalls || 0 })} · ${formatMetricsRate(metricsTotals.summaryDrilldownRate)}`),
                 ),
                 h('p', { className: 'jci-metrics-tools' }, `${t('metrics.byTool')}: ${metricsTools || t('metrics.byToolEmpty')}`),
+                metricsVersions ? h('p', { className: 'jci-metrics-tools' }, t('metrics.versions', { versions: metricsVersions })) : null,
                 h('p', { className: 'jci-hint' }, t('metrics.footnote', { sessions: metricsSnap.retention && metricsSnap.retention.max_sessions ? metricsSnap.retention.max_sessions : 200, time: metricsTime || '—' })),
               )
             : h('p', { className: 'jci-hint' }, t('metrics.unavailable')),
@@ -2758,6 +2803,9 @@ window.__ModuleLoader__.load({
         hintsByType: null, byFacade: null, byTrigger: null, byReason: null,
         facadeCalls: null, facadeErrors: null, facadeNoEvidenceCalls: null,
         adoptionEligible: null, adoptionAdopted: null, adoptionRate: null,
+        summaryOnlyFacadeCalls: null, summaryOnlyDrilldowns: null, summaryDrilldownRate: null,
+        adoptionUsed: null, adoptionEdited: null, adoptionVerifyRun: null,
+        hintConversionInterval: null, adoptionIntervals: null, versions: null,
         byMode: null, tools: [], audits: null, retention: null,
       }
       if (!totals) return empty
@@ -2788,6 +2836,26 @@ window.__ModuleLoader__.load({
       const facadeNoEvidenceCalls = count(totals.facadeNoEvidenceCalls)
       const adoptionEligible = count(totals.adoptionEligible)
       const adoptionAdopted = count(totals.adoptionAdopted)
+      const summaryOnlyFacadeCalls = count(totals.summaryOnlyFacadeCalls)
+      const summaryOnlyDrilldowns = count(totals.summaryOnlyDrilldowns)
+      const adoptionUsed = count(totals.adoptionUsed)
+      const adoptionEdited = count(totals.adoptionEdited)
+      const adoptionVerifyRun = count(totals.adoptionVerifyRun)
+      // 95% Wilson 区间由核心层计算；客户端只做 0..1、有序、成对的合法性校验。
+      const intervalOf = (value) => (Array.isArray(value) && value.length === 2
+        && value.every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1) && value[0] <= value[1]
+        ? [value[0], value[1]] : null)
+      const hintConversionInterval = intervalOf(totals.hintConversionInterval)
+      const rawAdoptionIntervals = totals.adoptionIntervals && typeof totals.adoptionIntervals === 'object' ? totals.adoptionIntervals : null
+      const adoptionIntervals = rawAdoptionIntervals
+        ? {
+            read: intervalOf(rawAdoptionIntervals.read), edited: intervalOf(rawAdoptionIntervals.edited),
+            verifyRun: intervalOf(rawAdoptionIntervals.verifyRun), used: intervalOf(rawAdoptionIntervals.used),
+          }
+        : null
+      const versions = Array.isArray(totals.versions)
+        ? totals.versions.filter((row) => row && typeof row.version === 'string' && row.version).map((row) => ({ version: row.version, sessions: count(row.sessions) || 0 }))
+        : null
       const rawByTool = totals.jcodeByTool && typeof totals.jcodeByTool === 'object' ? totals.jcodeByTool : null
       const rawBytesByTool = totals.jcodeBytesByTool && typeof totals.jcodeBytesByTool === 'object' ? totals.jcodeBytesByTool : null
       const names = new Set()
@@ -2832,6 +2900,9 @@ window.__ModuleLoader__.load({
         hintsShown, hintsConverted, hintsUnconverted, hintConversionRate: rate(totals.hintConversionRate) != null ? rate(totals.hintConversionRate) : ratio(hintsConverted, hintsShown),
         hintsByType, byFacade, byTrigger, byReason, facadeCalls, facadeErrors, facadeNoEvidenceCalls,
         adoptionEligible, adoptionAdopted, adoptionRate: rate(totals.adoptionRate) != null ? rate(totals.adoptionRate) : ratio(adoptionAdopted, adoptionEligible),
+        summaryOnlyFacadeCalls, summaryOnlyDrilldowns,
+        summaryDrilldownRate: rate(totals.summaryDrilldownRate) != null ? rate(totals.summaryDrilldownRate) : ratio(summaryOnlyDrilldowns, summaryOnlyFacadeCalls),
+        adoptionUsed, adoptionEdited, adoptionVerifyRun, hintConversionInterval, adoptionIntervals, versions,
         byMode, tools, audits,
         retention: {
           maxSessions: count(metrics.retention && metrics.retention.max_sessions),
@@ -3240,11 +3311,34 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'jci-usage-hinttypes' },
               h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.hintTypes')),
               ...hintTypeRows.map(([key, row]) => h('p', { key, className: 'jci-usage-card-sub' }, t('usage.signals.hintType', { key, converted: dashCount(row.converted), shown: dashCount(row.shown) }))))
+        const dashIntervalText = (iv) => (iv == null ? unknown : formatMetricsInterval(iv))
+        const dashRatio = (a, b) => (a == null || b == null || b <= 0 ? null : a / b)
+        const adoptionSubs = [
+          h('p', { key: 'funnel', className: 'jci-usage-card-sub' }, t('usage.signals.summaryFunnel', { calls: dashCount(ud.summaryOnlyFacadeCalls), drilldowns: dashCount(ud.summaryOnlyDrilldowns), rate: dashRate(ud.summaryDrilldownRate) })),
+          h('p', { key: 'adoption-signals', className: 'jci-usage-card-sub' }, t('usage.signals.adoptionSignals', {
+            adopted: dashCount(ud.adoptionUsed), edited: dashCount(ud.adoptionEdited), verified: dashCount(ud.adoptionVerifyRun), eligible: dashCount(ud.adoptionEligible),
+            readRate: dashRate(dashRatio(ud.adoptionUsed, ud.adoptionEligible)),
+            editRate: dashRate(dashRatio(ud.adoptionEdited, ud.adoptionEligible)),
+            verifyRate: dashRate(dashRatio(ud.adoptionVerifyRun, ud.adoptionEligible)),
+          })),
+          ud.adoptionIntervals
+            ? h('p', { key: 'adoption-ci', className: 'jci-usage-card-sub' }, t('usage.signals.adoptionCI', {
+                readCI: dashIntervalText(ud.adoptionIntervals.read), editCI: dashIntervalText(ud.adoptionIntervals.edited), verifyCI: dashIntervalText(ud.adoptionIntervals.verifyRun),
+              }))
+            : null,
+          ud.hintConversionInterval
+            ? h('p', { key: 'hint-ci', className: 'jci-usage-card-sub' }, t('usage.signals.hintCI', { ci: formatMetricsInterval(ud.hintConversionInterval) }))
+            : null,
+          ud.versions && ud.versions.length > 0
+            ? h('p', { key: 'versions', className: 'jci-usage-card-sub' }, t('usage.signals.versions', { versions: formatMetricsVersions(ud.versions) }))
+            : null,
+        ].filter(Boolean)
         const signalsCard = h('section', { className: 'jci-usage-card' },
           h('h3', { className: 'jci-usage-card-title' }, t('usage.signals.title')),
           h('div', { className: 'jci-usage-signal-row' }, h('span', { className: 'jci-usage-signal-label' }, t('usage.signals.hints')), h('span', { className: 'jci-usage-signal-value' }, dashRate(ud.hintConversionRate))),
           h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.hintsSub', { converted: dashCount(ud.hintsConverted), shown: dashCount(ud.hintsShown) })),
           h('p', { className: 'jci-usage-card-sub' }, t('usage.signals.diagnostics', { calls: dashCount(ud.facadeCalls), errors: dashCount(ud.facadeErrors), noEvidence: dashCount(ud.facadeNoEvidenceCalls) })),
+          ...adoptionSubs,
           hintTypes,
           h('p', { className: 'jci-index-note' }, t('usage.signals.semantics')),
           h('div', { className: 'jci-usage-divider' }),
@@ -3868,7 +3962,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'contextMenus'],
       apply,
-    __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, summarizeUsage, summarizeUsageDashboard, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, metricsExportLink, JCodeIndexFacadeView },
+    __test: { makeDraft, draftEquals, parseEnv, parseSeconds, validateDraft, canonicalConfig, configsEqual, desiredConfig, buildOps, isDownloadBusy, pathKey, jobForPath, formatBytes, formatElapsed, formatIndexTime, formatDurationMs, summarizeProjects, summarizeUsage, summarizeUsageDashboard, filterOverviewProjects, phaseLabel, formatJobProgress, canScheduleIndex, overviewPollInterval, freshnessNotice, jobDiagnostics, maintenanceStatusLabel, maintenanceTriggerLabel, canCheckpointWal, autoMaintenanceNotice, INDEX_PANEL_ID, FACADE_WIRE_NAMES, FACADE_TOOL_NAMES, facadeRawText, parseFacadePayload, facadeErrorHintKey, summarizeFacadeReport, summarizeFacadeCounts, formatMetricsRate, formatMetricsInterval, formatMetricsVersions, metricsExportLink, JCodeIndexFacadeView },
     }
   },
 })

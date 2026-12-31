@@ -5,7 +5,7 @@
 
 [English](README.md) · **简体中文**
 
-**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.9.0 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
+**把 Java/Spring 代码理解带进 DeepSeek Harness（DSH）。** 插件随包提供 JCodeIndex 3.9.1 核心与一个本地 MCP 服务：用结构化的任务型查询看懂符号、路由、Bean、配置与改动影响，并在「代码索引」面板管理索引、查看本地采用度量。
 
 ![DSH 中的代码索引面板](docs/screenshots/overview.png)
 
@@ -22,17 +22,17 @@
 | 项 | 要求 |
 | --- | --- |
 | **DSH** | Desktop `0.3.0-rc.4` 及以上（`engines.dsh`） |
-| **Java** | Java 21+（内置 JCodeIndex 3.9.0 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
+| **Java** | Java 21+（内置 JCodeIndex 3.9.1 核心需要）。默认 JDK 较旧时在插件设置填写 `javaPath`。 |
 | **系统** | Windows 已验证；其他 DSH 桌面端尚未端到端验证。 |
 
-原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.9.0。
+原生 GraalVM 可执行文件可选，通过 `nativePath` 指定。托管原生下载独立锁定已校验的官方 3.2.0；随包的 Java 核心为 3.9.1。
 
 ## 安装
 
 1. 在 DSH 插件市场搜索 **JCodeIndex** 安装（以实际上架状态为准），或使用 [GitHub Releases](https://github.com/Lincoln-cn/dsh-jcodeindex/releases) 中的发布包。
 2. 更新后若界面仍是旧版，按一次 DSH 右上角的刷新按钮；运行中的会话会保留。
 
-当前包版本为 **1.13.0**（随包 `java-code-indexer-3.9.0`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前包版本为 **1.14.0**（随包 `java-code-indexer-3.9.1`）。完整变更与验证记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速开始
 
@@ -62,12 +62,13 @@
 
 `core` brief 默认返回 `answer`、`evidence[]`（最多 5 条 `file:line`）、`verify[]`、`next.cursor`、`index`、`truncated` 与 `report` 计数，默认 5 条 / 12 KB。`summary_only:true` 只返回 `answer`、`counts`、`verify` 与 `next`/`index`，不带证据列表；`jcode_index` 透传给索引状态结果。把 `next.cursor` 原样回传同一 facade 并保持查询条件不变；`verbose:true` 或 `detail:"full"` 获取完整平铺字段。
 
-## 当前版本能力（JCodeIndex 3.9.0 + 插件 1.13.0）
+## 当前版本能力（JCodeIndex 3.9.1 + 插件 1.14.0）
 
 ### 先证据、后结论：配置、审计与路由
 
 - `jcode_config(mode:"trace")` 在 brief `evidence[]` 中保留命中的绑定，逐条标注 `match_type`（`exact` / `parent_prefix` / `child_binding`）、可归属字段时的完整 `field_path` 与可读说明。`value_reads:0` 只表示未发现静态可解析的 `@Value` 读取点，不能据此断言字段未用。
 - **3.9.0 配置到行为链路**：`jcode_config(mode:"chain", config_key:"…")`（full 档：`trace_config_chain`）一次返回 `config_entries`、`bindings`、`chains`、`conditional_usages` 与 `gaps`；每个绑定给出 `value_reads`、`getter_refs`、`field_reads`、`environment_reads`。`parent_prefix` 不代表叶子键存在，零静态读取不代表未使用，反射/SpEL 标 unknown；只描述静态接线，不承诺运行期生效。
+- **3.9.1 / 插件 1.14.0**：brief 的每条 `evidence[]` 自带可复核的 `verify` 命令（`read <file>:<line>` 或 `git grep -n -F '…'`）；顶层 `verify[]` 继续给最先可执行的命令。
 - `jcode_audit` 候选新增稳定 `reason_code`、可读 `reason_label`、`review_priority`、`review_bucket`（`likely_safe_to_delete` / `needs_review` / `probably_still_used`）与 `confidence_reason`；摘要附原因分布；可按 `min_confidence`（`medium` / `high`）与 `reason` 过滤。候选、`uncertain[]` 与框架/反射用途都只是线索，需核验后处理。
 - `jcode_routes` 证据包含 `http_method`、`full_path`、`java_method`、`handler`、`controller`、`signature`、`parameters` 与 `return_type`；同一 controller 的多个路由可按 handler 方法区分。零结果在答案中直接说明 `negative_claim_safe` 及依据：只有索引 `fresh` 且 AST 用法证据完整才可作为静态否定证据。
 - **省略要自描述**：brief `evidence[]` 上限 5 条；条目多于实际列出时返回 `evidence_truncated:true`、`evidence_total`、`evidence_omitted` 与 `evidence_note`；`verbose:true` / `detail:"full"` 给出完整列表。`truncated` 只表示分页/结果字节截断，不表示展示省略。
@@ -91,13 +92,13 @@
 
 ### 自动刷新与后台任务
 
-`auto_refresh` 默认 `true`：查询入口遇到过期/空/旧格式索引时按核心策略在后台单飞刷新，本次结果照常返回并带 `index.refreshing:true` 与 `index_notice`（含 `job_id`）；任意规模的增量刷新（含进行中增量任务的单飞复用，受 `coreIncrementalWaitMs` 预算控制，默认 3 秒）最多等待 3 秒，超时则非阻塞返回并带 `waited_ms`；`stale` 结果不可当作当前事实，`stale_reason` 与 `next_retry_after_ms` 给出来源与建议重试时间。自愈只调用核心 `/v1/refresh`；显式「重建索引」仍强制全量。后台任务显示真实阶段、已处理/总数、耗时与日志，离开面板不取消任务。
+`auto_refresh` 默认 `true`：查询入口遇到过期/空/旧格式索引时按核心策略在后台单飞刷新，本次结果照常返回并带 `index.refreshing:true` 与 `index_notice`（含 `job_id`）；任意规模的增量刷新（含进行中增量任务的单飞复用，受 `coreIncrementalWaitMs` 预算控制，默认 3 秒）最多等待 3 秒，超时则非阻塞返回并带 `waited_ms`；`stale` 结果不可当作当前事实，`stale_reason` 与 `next_retry_after_ms` 给出来源与建议重试时间。自愈只调用核心 `/v1/refresh`；显式「重建索引」仍强制全量。后台任务显示真实阶段、已处理/总数、耗时与日志，离开面板不取消任务。控制面 watchdog：`/v1/health` 连续两次判定核心不可达时，仅在 control.json 的 pid 已不存在时删除陈旧控制文件并重新注册 MCP 服务，无需重启应用即可恢复工具。
 
 `autoIndex` 预热、`promptGuidance` 路由规则与 `proactiveHints` 原生提示默认都开启，可单独关闭；自动索引预热失败按 1s→2s→4s 退避重试 3 次（`autoIndexRetry` 可调），恢复与最终失败都会提示。面板的「一键审计」支持 `dead-code`、`half-wired`、`config` 与 `all`，调用核心 `audit` CLI（底层 `detect_dead_code`）把 MD/JSON 报告写入 `reportsDir`（默认 `.jindexer/reports`，自动加入 `.gitignore`）。
 
 ### 本地采用度量
 
-度量只在本机（`metricsEnabled` 默认开）：`DSH_HOME/jcodeindex/metrics.json` 最多 200 个哈希会话键，只存计数、工具名、分类与时间，**不存源码**、项目、路径、查询或参数。跟踪调用（core facade 与 full）、字节 `jcodeBytes`（返回文本字节，不是精确 tokenizer 计数）、`summary_only`、原生 `grep`/`read`、`nativeFollowup`（调用后 3 轮内的原生跟随）、3 轮内证据到同文件 `read` 的采纳，以及审计报告等。分面含 `hintsByType`（`trigger:facade:reason`）、`byTrigger`/`byFacade`/`byReason`、`facadeCalls`/`facadeErrors`（细分 `facadeParamErrors`/`facadeServerErrors`/`facadeTimeouts`）/`facadeNoEvidenceCalls`；仍不存项目名。**代码索引**面板分「项目与索引」「AI 使用统计」，未知值显示 `—`，可离线导出 JSON；`metricsEnabled:false` 停止采集和写入。
+度量只在本机（`metricsEnabled` 默认开）：`DSH_HOME/jcodeindex/metrics.json` 最多 200 个哈希会话键，只存计数、工具名、分类与时间，**不存源码**、项目、路径、查询或参数。跟踪调用（core facade 与 full）、字节 `jcodeBytes`（返回文本字节，不是精确 tokenizer 计数）、`summary_only`、原生 `grep`/`read`、`nativeFollowup`（调用后 3 轮内的原生跟随）、3 轮内证据到同文件 `read` 的采纳，以及审计报告等。分面含 `hintsByType`（`trigger:facade:reason`）、`byTrigger`/`byFacade`/`byReason`、`facadeCalls`/`facadeErrors`（细分 `facadeParamErrors`/`facadeServerErrors`/`facadeTimeouts`）/`facadeNoEvidenceCalls`；仍不存项目名。**代码索引**面板分「项目与索引」「AI 使用统计」，未知值显示 `—`，可离线导出 JSON；`metricsEnabled:false` 停止采集和写入。度量 v2（1.14.0）新增摘要下钻漏斗（`summaryOnlyFacadeCalls`/`summaryOnlyDrilldowns`/`summaryDrilldownRate`）、采纳信号（`adoptionUsed`/`adoptionEdited`/`adoptionVerifyRun`）、Wilson 95% 区间、按插件版本分布 `versions` 与 `facadeNoEvidenceByFacade`；设置页与用量仪表盘展示。
 
 `node scripts/benchmark/run.mjs` 在 10 个固定任务上离线比较 `core+eager` 与 `full+on-demand`：记录真实 MCP schema 大小、人工最小调用计划与固定事件回放。真实模型成功率与真实用户采纳率**未测**；数字、局限与默认值依据见 [docs/benchmark-report.md](docs/benchmark-report.md)。
 

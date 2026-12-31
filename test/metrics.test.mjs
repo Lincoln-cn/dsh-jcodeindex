@@ -52,7 +52,8 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     store.observe(step(a, 'grep', { pattern: 'password' }), { value: { matches: [{ path: 'src/Foo.java', lineNumber: 1, line: secretLine }] } }, { tracked: true, root: ROOT })
     store.observe(step(a, 'read', { file_path: join(ROOT, 'README.md') }), { value: { lines: [{ number: 1, text: secretLine }] } }, { tracked: true, root: ROOT })
     assert.equal(store.observe(step(a, 'grep'), { value: {} }, { tracked: false }), null)
-    assert.equal(store.observe(step(a, 'write'), { value: {} }, { tracked: true, root: ROOT }), null)
+    // 3.9 起 write 是「证据被使用」的信号工具：返回 native/edit，但不计入 native grep/read 调用数，也不产生采纳机会。
+    assert.deepEqual(store.observe(step(a, 'write'), { value: {} }, { tracked: true, root: ROOT }), { kind: 'native', tool: 'edit' })
     // full 会话的 MCP 工具也计入 jcode 调用（只计调用，不参与 facade 提示转化/证据采纳），与另一个 session 分开计数。
     store.observe(step(b, 'search_code'), { value: {} }, { tracked: true, root: ROOT, toolProfile: 'full', toolLoading: 'on-demand' })
     store.observe(step(b, 'mcp__jcodeindex__find_symbol', { name: 'pay' }), { value: {} }, { tracked: true, root: ROOT, toolProfile: 'full', toolLoading: 'on-demand' })
@@ -141,11 +142,12 @@ test('metrics：按 session 统计各 jcode 工具调用、模式与原生 grep/
     })
     assert.equal(snap.sessions[0].session, sessionMetricKey('secret-session-alpha')) // 最近一次提示后 alpha 的 lastSeenAt 最新
     assert.deepEqual(Object.keys(snap.sessions[0]).sort(), [
-      'adoptionAdopted', 'adoptionEligible', 'facadeCalls', 'facadeErrors', 'facadeNoEvidenceCalls',
-      'facadeParamErrors', 'facadeServerErrors', 'facadeTimeouts', 'firstSeenAt',
-      'hintsByType', 'hintsConverted', 'hintsShown', 'jcodeBytes',
-      'jcodeBytesByTool', 'jcodeCalls', 'jcodeTools', 'lastSeenAt', 'native', 'nativeFollowup',
-      'session', 'summaryOnlyCalls', 'toolLoading', 'toolProfile',
+      'adoptionAdopted', 'adoptionEdited', 'adoptionEligible', 'adoptionUsed', 'adoptionVerifyRun',
+      'facadeCalls', 'facadeCallsByFacade', 'facadeErrors', 'facadeInfoCalls', 'facadeNoEvidenceByFacade',
+      'facadeNoEvidenceCalls', 'facadeParamErrors', 'facadeServerErrors', 'facadeTimeouts',
+      'firstSeenAt', 'firstVersion', 'hintsByType', 'hintsConverted', 'hintsShown', 'jcodeBytes',
+      'jcodeBytesByTool', 'jcodeCalls', 'jcodeTools', 'lastSeenAt', 'lastVersion', 'native', 'nativeFollowup',
+      'session', 'summaryOnlyCalls', 'summaryOnlyDrilldowns', 'summaryOnlyFacadeCalls', 'toolLoading', 'toolProfile',
     ])
 
     // 新实例从磁盘恢复同样的聚合。
